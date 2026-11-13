@@ -22,7 +22,7 @@ Three places use it, so they cannot disagree:
 2. **The pre-push hook** (`sdlc/cli.py`, `cmd_pre_push`). For each pushed branch ref, it judges both names git gives it: the local ref (`refs/heads/<name>` being pushed) and the remote ref it lands on (the destination in a refspec such as `fix-wheels:11-foo`). If `lacks_ticket` is true for either name, it adds a problem naming that branch and pointing at `/sdlc:triage`. For a plain `git push origin <branch>` the two names are the same. `main` is judged like any other branch, so a project that turns the setting on without exempting `main` cannot push it; `init` warns about this. This runs for any branch ref being created or updated, even when none of its commits fail the commit-message checks. Deleting a branch and pushing tags are skipped as they are today.
 3. **The session-start message** (`sdlc/session.py`, `summary`). When `lacks_ticket` is true for the current branch, it returns one line saying the branch has no ticket, that source edits are refused, and to run `/sdlc:triage`. When the branch has a ticket, the message is as it is now.
 
-**`sdlc start`** (`sdlc/cli.py`, `cmd_start`). When `require_ticket` is on, before it creates anything, it asks the tracker for the issue (`tracker.get(...).get_issue`, the call `sdlc issue view` already makes) and refuses if the issue is missing or its state is not `OPEN`. With the setting off it makes no such call, as today.
+**`sdlc start`** (`sdlc/cli.py`, `cmd_start`). When `require_ticket` is on, before it creates anything, it asks the tracker for the issue (`tracker.get(...).get_issue`, the call `sdlc issue view` already makes) and refuses if the issue's state is not `OPEN`. Any `TrackerError` (a missing issue, an unreachable or unauthenticated `gh`) is one refusal, `could not confirm that issue N is open: <the tracker's own message>`; the existing top-level handler in `sdlc/cli.py` already turns a `TrackerError` into an error exit, so `cmd_start` doesn't catch it. The check runs before any branch or folder is made. With the setting off it makes no such call, as today.
 
 **Settings** (`sdlc/config.py`, `templates/sdlc.yaml`). Two new keys: `require_ticket` (a boolean, default `false`) and `exempt_branches` (a list of globs, default empty). A non-boolean `require_ticket` is a `ConfigError`, like the other bad values. `exempt_branches` is added to the list keys. The template carries both keys with a comment each.
 
@@ -45,7 +45,7 @@ Three places use it, so they cannot disagree:
 - **R8.** A numbered branch is judged as it is today, whether or not it has a feature folder. In particular a tier 0 branch (numbered, no folder) is not blocked.
 - **R9.** On a detached head (`HEAD`) or outside a repository, the gate does not block on account of a missing ticket.
 - **R10.** With it on, `sdlc pre-push` fails when either the local or the remote name of a pushed branch ref has no ticket and is not exempt. Its message names the branch and `/sdlc:triage`. This holds when the branch's commits are otherwise valid. Pushing a tag, or deleting a branch, is not affected.
-- **R11.** With it on, `sdlc start --ticket N` exits with an error, and creates no branch or folder, when issue N does not exist or its state is not `OPEN`. When issue N is open, it proceeds as today.
+- **R11.** With it on, `sdlc start --ticket N` exits with an error, and creates no branch or folder, when issue N is not `OPEN` or the tracker can't confirm it (a missing issue and an unreachable tracker are the same refusal, with the tracker's message). When issue N is open, it proceeds as today.
 - **R12.** With it on, on a branch without a ticket that is not exempt, the session-start message is a single line that names the branch, says source edits are refused, and names `/sdlc:triage`. On a numbered branch with no folder it still prints nothing.
 - **R13.** `templates/sdlc.yaml` contains `require_ticket: false` and `exempt_branches: []`, each with a comment, and loads without error.
 - **R14.** `skills/init` asks about both settings, warns that `main` is refused on push unless it is exempted, says where they are written, and says that once the setting is on, the file can be edited on a branch with no ticket only after the author runs `/sdlc:bypass`; `skills/triage` says what a "no ticket" refusal means and points the author at triage as the remedy.
@@ -53,7 +53,7 @@ Three places use it, so they cannot disagree:
 ## Failure handling
 
 - A broken or unreadable settings file: the gate and the session hook behave as now (a warning, never a block). The pre-push hook and `sdlc start` already stop on a `ConfigError`, as they do today.
-- The tracker is unreachable or `gh` fails during `sdlc start` with the setting on: it refuses, says it could not check the issue, and creates nothing. The author can retry or turn the setting off. It does not guess.
+- The tracker is unreachable, `gh` fails, or the issue is missing, during `sdlc start` with the setting on: it refuses with the tracker's message and creates nothing. Starting a ticket offline therefore stops working while the setting is on. The author can retry or turn the setting off. It does not guess.
 - A ticket number in the branch name for an issue that doesn't exist, on a branch that was not made by `sdlc start`: the gate and the push hook accept it, because they check the name only. The CI check split out in #14 covers that.
 - A project with an unusual `ticket_pattern`: the predicate uses the same `ticket_from_branch` that the rest of the plugin uses, so it agrees with it.
 
@@ -63,7 +63,7 @@ Three places use it, so they cannot disagree:
 - Gate tests in `tests/test_gate.py`, on a temporary repository with each branch shape: block outside `open_paths`, allow inside, allow with a bypass, allow on tier 0, setting off changes nothing (R2 to R9).
 - A gate test that an edit to `.claude/sdlc.yaml` on a ticketless branch is blocked, that the message names `/sdlc:bypass`, and that it passes once a bypass is granted (R3, R5).
 - A pre-push test that feeds ref lines on stdin: an unnumbered branch is refused, an exempt one passes, a refspec with a ticketless local or remote name is refused in each direction, a tag and a deletion pass, and the setting off changes nothing (R2, R7, R10).
-- A `sdlc start` test with a fake tracker: a missing issue and a closed issue are refused and leave no branch; an open issue proceeds; setting off makes no tracker call (R2, R11).
+- A `sdlc start` test with a fake tracker: a closed issue and a tracker that raises `TrackerError` (which stands for a missing issue and for an unreachable `gh`) are each refused with a non-zero exit and leave no branch or folder; an open issue proceeds; setting off makes no tracker call (R2, R11).
 - Session tests for the line, the exempt case and the numbered-no-folder case (R12).
 - Config and template tests: the defaults, the bad type, and the template loading (R1, R13).
 - Not tested automatically: the wording of the `init` and `triage` skills (R14). The plugin's skill text is checked by reading it in review, and by `tests/test_templates.py` only for structure.

@@ -104,13 +104,16 @@
 - recommendation: Add tests: (a) the gate with an invalid require_ticket on an unnumbered branch gives a warning and no block; (b) the session hook gives its "can not read" line; (c) sdlc start with a tracker that raises TrackerError creates no branch or folder and exits non-zero; (d) pre-push with a bad config stops.
 
 ### G11 sdlc start cannot tell a missing issue from an unreachable tracker, and the OPEN check is underspecified
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
 - targets: spec.md sdlc start paragraph, R11, Failure handling bullet 2
 - why: tracker.get_issue runs gh issue view and raises TrackerError on any non-zero exit, so missing and unreachable look the same. The spec gives them different outcomes and tests only missing and closed. It does not say whether TrackerError is caught in cmd_start or left to the top-level handler. Offline sdlc start works today and will stop with the setting on.
 - recommendation: Say that any TrackerError is one refusal with the underlying message, or say how the two are told apart. Say where the exception is caught. Add the test.
+- stance: fix
+- resolution: Any TrackerError is one refusal with the tracker's message, handled by the existing top-level handler; R11, Failure handling and Testing updated.
+- applied: yes
 
 ### G12 Exempt-glob and branch-name edge cases are undefined
 - status: open
