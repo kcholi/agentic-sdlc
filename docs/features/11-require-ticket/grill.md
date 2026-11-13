@@ -469,10 +469,13 @@
 - recommendation: Say that paths outside the repository root stay allowed, and add one gate test for it.
 
 ### G42 Bypass on a ticketless branch leaves no committed record of the reason
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: spec.md Bypass on a branch with no ticket, R15; sdlc/bypass.py grant
 - why: Today bypass records the reason and date in the committed status.yaml. In the new case the reason goes only into the gitignored .sdlc/bypass marker. That case can edit .claude/sdlc.yaml and turn the setting off, and it leaves no trace in git. The spec gives no reason for dropping the audit record.
 - recommendation: Say this is accepted and why: there is no ticket folder to hold the record, and the settings change itself shows in the commit.
+- stance: fix
+- resolution: Risks states the missing committed record as accepted, with the reason.
+- applied: yes
