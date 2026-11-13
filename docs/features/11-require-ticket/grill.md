@@ -403,13 +403,16 @@
 - recommendation: Merge the bad-config checks into one bullet. Keep the no-commits case, because R9 names it. Drop the worktree test unless this change touches root handling.
 
 ### G35 Which ticket is meant: a name-prefix id, an issue, or a feature folder?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 3
 - targets: spec.md Summary; Existing pieces edit gate bullet; Failure handling (99-foo)
 - why: Ticket means a name-prefix id in the predicate, but elsewhere it means the issue, the feature folder, or the whole unit of work. On a branch like 99-foo with no issue the spec says the branch has a ticket for the gate. A newcomer cannot tell which meaning a test should check.
 - recommendation: Define ticket once and say which sense applies where. Say that has a ticket in the predicate means only that the name begins with an id, and use issue and feature folder for the other two.
+- stance: fix
+- resolution: Existing pieces defines ticket, issue and feature folder, and says has a ticket means the name test only.
+- applied: yes
 
 ### G36 What does pre-push do for ref lines whose local ref is not under refs/heads/?
 - status: resolved

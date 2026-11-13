@@ -10,6 +10,7 @@ A project can set `require_ticket: true` in `.claude/sdlc.yaml`. A branch then n
 
 The project's settings file is `.claude/sdlc.yaml`. These settings and commands already exist:
 
+- **Ticket, issue, feature folder.** A *ticket* is a unit of work, identified by an id such as `11`. The *issue* is its record in the tracker. The *feature folder* is its folder in the repository. In this spec, a branch "has a ticket" only when its name starts with a ticket id (the name-only test); `99-foo` has one even if issue 99 doesn't exist.
 - **`ticket_pattern`**: a regular expression for the ticket id at the start of a branch name. Default `\d+`, so `11-require-ticket` has ticket `11`.
 - **`open_paths`**: globs of repo-relative paths that may be edited before a ticket's plan is accepted. Default `docs/**`.
 - **`breaking_paths`**: globs of paths whose commits must be marked breaking (`!` after the type, or a `BREAKING CHANGE:` footer). Default none. This repo lists `skills/**`, `hooks/**`, `templates/**` and others.
