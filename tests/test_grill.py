@@ -481,3 +481,37 @@ def test_accept_module_checks_the_grill_gate(feature: Path):
     (feature / "plan.md").write_text("# plan\n")
     with pytest.raises(accept.AcceptError, match="grill"):
         accept.accept(repo, feature, "plan", date="2026-11-16")
+
+
+def test_a_duplicate_is_closed_in_favour_of_the_branch_that_stays():
+    doc = new_doc("naive-reader", "critic")
+    add(doc, severity="major", reviewer="naive-reader")
+    add(doc, severity="blocker", reviewer="critic")
+    grill.duplicate(doc, "G1", of="G2")
+    assert doc.branch("G1").fields["status"] == "rejected"
+    assert doc.branch("G1").fields["resolution"] == "duplicate of G2"
+    assert doc.branch("G2").fields["status"] == "open"
+
+
+def test_the_branch_that_stays_must_be_at_least_as_severe():
+    doc = new_doc("naive-reader", "critic")
+    add(doc, severity="major", reviewer="naive-reader")
+    add(doc, severity="blocker", reviewer="critic")
+    with pytest.raises(grill.GrillError, match="severe"):
+        grill.duplicate(doc, "G2", of="G1")
+
+
+def test_a_branch_is_not_its_own_duplicate():
+    doc = new_doc()
+    add(doc)
+    with pytest.raises(grill.GrillError):
+        grill.duplicate(doc, "G1", of="G1")
+
+
+def test_the_duplicate_command(feature: Path):
+    repo = put(feature, 3, "grill-spec", accepted=["intent"])
+    ok("grill", "round", cwd=repo)
+    ok("grill", "add", "--title", "A", *FINDING, cwd=repo)
+    ok("grill", "add", "--title", "A again", *FINDING, cwd=repo)
+    assert "G2" in ok("grill", "duplicate", "G2", "--of", "G1", cwd=repo)
+    assert status.load(feature)["grill"]["spec"]["open"] == 1

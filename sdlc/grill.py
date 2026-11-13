@@ -291,6 +291,20 @@ def reject(doc: Doc, branch_id: str, reason: str) -> None:
     _settle(doc, branch_id, "rejected", reason, "rejecting")
 
 
+def duplicate(doc: Doc, branch_id: str, of: str) -> None:
+    """Close a branch that says the same as another. The one that stays is the more severe."""
+    branch, kept = doc.branch(branch_id), doc.branch(of)
+    if branch_id == of:
+        raise GrillError("a branch can't be a duplicate of itself")
+    rank = SEVERITIES.index
+    if rank(kept.fields["severity"]) > rank(branch.fields["severity"]):
+        raise GrillError(
+            f"{of} is less severe than {branch_id}. Keep the more severe one: "
+            f"`sdlc grill duplicate {of} --of {branch_id}`"
+        )
+    reject(doc, branch_id, f"duplicate of {of}")
+
+
 def reopen(doc: Doc, branch_id: str, reason: str) -> None:
     branch = doc.branch(branch_id)
     if branch.fields["status"] in ("deferred", "rejected"):

@@ -361,6 +361,11 @@ def cmd_grill(args: argparse.Namespace) -> int:
     elif action == "reopen":
         grill.reopen(doc, args.id, args.reason or "")
         print(f"reopened: {args.id}")
+    elif action == "duplicate":
+        if not args.of:
+            raise UsageError("`grill duplicate <id>` needs --of <the branch that stays>")
+        grill.duplicate(doc, args.id, of=args.of)
+        print(f"duplicate: {args.id} is closed in favour of {args.of}")
     elif action == "decline-nits":
         print("declined: " + (", ".join(grill.decline_nits(doc)) or "none"))
     elif action == "apply":
@@ -478,7 +483,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument(
         "action",
         choices=["next", "show", "counts", "round", "reviewer", "add", "stance", "resolve",
-                 "apply", "defer", "reject", "reopen", "decline-nits"],
+                 "apply", "defer", "reject", "reopen", "duplicate", "decline-nits"],
     )  # fmt: skip
     sub.add_argument("id", nargs="?", help="a branch id such as G3.1, or a reviewer's name")
     sub.add_argument("--extra", action="store_true", help="a round past the third")
@@ -492,6 +497,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--why")
     sub.add_argument("--recommendation")
     sub.add_argument("--parent")
+    sub.add_argument("--of", help="for `duplicate`: the branch that stays")
     sub.add_argument("--stance", choices=list(grill.STANCES))
     sub.add_argument("--evidence")
     sub.add_argument("--resolution")

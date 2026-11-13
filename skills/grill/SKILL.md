@@ -70,7 +70,7 @@ Find the draft's commit with `git log --format=%h --grep="draft for the grill" -
 
 **Record what comes back.** A reviewer returns `FINDING ... END` blocks, or `NO FINDINGS`.
 
-1. Merge duplicates. Two reviewers who found the same thing make one branch: keep the higher severity and name the first reviewer.
+1. Merge duplicates. Two reviewers who found the same thing make one branch: record the more severe one. If the same thing is already recorded from another reviewer, don't add it again. If you find two recorded branches that say the same thing, close the less severe one: `sdlc grill duplicate <id> --of <the one that stays>`.
 2. Compare with the record (`sdlc grill show`). A finding that repeats a deferred or rejected branch is dropped. A finding that says an earlier fix is wrong reopens that branch: `sdlc grill reopen <id> --reason "<what is still wrong>"`.
 3. Add each remaining finding, copying the reviewer's words and its severity exactly:
 
