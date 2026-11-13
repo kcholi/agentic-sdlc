@@ -441,13 +441,15 @@
 - applied: yes
 
 ### G38 Where does the bypass session id come from, and how do the CLI and the gate share it?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 3
 - targets: spec.md Existing pieces Bypass bullet; Approach bypass paragraph
 - why: The text says the marker is for the current session id but not where the id comes from, or how sdlc bypass run from the CLI learns the id of Claude session. The new ticketless route depends on it.
 - recommendation: Add one sentence on where the session id comes from and how the CLI and the gate share it.
+- resolution: The bypass paragraph says where the session id comes from and adds skills/bypass/SKILL.md to the files that change.
+- applied: yes
 
 ### G39 What are stale git hooks, and what does sdlc accept do?
 - status: open
