@@ -473,13 +473,15 @@
 - applied: yes
 
 ### G41 Gate on a ticketless branch: what about a path outside the repository root?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: spec.md R3, Approach item 1; sdlc/gate.py decide
 - why: The existing code allows any path not under the repo root (relative_to raises ValueError and decide returns Decision()). R3 says the gate blocks a path that matches none of open_paths, so an edit to ~/.claude/... matches none and two people would test it differently.
 - recommendation: Say that paths outside the repository root stay allowed, and add one gate test for it.
+- resolution: Testing adds a gate test for a path outside the repository root.
+- applied: yes
 
 ### G42 Bypass on a ticketless branch leaves no committed record of the reason
 - status: resolved

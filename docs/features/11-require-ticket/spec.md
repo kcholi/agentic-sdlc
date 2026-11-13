@@ -86,7 +86,7 @@ Three places use it, so they cannot disagree:
 ## Testing
 
 - Unit tests for `lookup.lacks_ticket`: setting off; setting on with numbered, unnumbered, `main`, exempt, nested-exempt (`release/1.2/rc` against `release/*` and against `release/**`), prefixed (`feature/11-x`), digit-led with a dash (`2024-cleanup`, ticketed), and without a dash or with another separator (`2024cleanup`, `11_fix`, ticketless), `HEAD` and `None` branches (R1, R2, R6, R7, R8, R9).
-- Gate tests in `tests/test_gate.py`, on a temporary repository with each branch shape: block outside `open_paths`, allow inside, allow with a bypass, allow on tier 0, setting off changes nothing (R2 to R9).
+- Gate tests in `tests/test_gate.py`, on a temporary repository with each branch shape: block outside `open_paths`, allow inside, allow a path outside the repository root, allow with a bypass, allow on tier 0, setting off changes nothing (R2 to R9).
 - A gate test that an edit to `.claude/sdlc.yaml` on a ticketless branch is blocked, that the message names `/sdlc:bypass`, and that it passes once a bypass is granted with `sdlc bypass` run on that branch (R3, R5, R15).
 - Bypass tests: on a ticketless branch with the setting on, `sdlc bypass` writes a marker and no `status.yaml`; with the setting off, or with a numbered branch with no folder, it still refuses as today (R2, R15).
 - A pre-push test that feeds ref lines on stdin: an unnumbered remote branch is refused, an exempt one passes, `fix-wheels:11-foo` passes and `11-foo:fix-wheels` is refused, a sha pushed to `refs/heads/fix-wheels` is refused and to `refs/heads/11-x` passes, a tag, a push to `refs/for/main` and a deletion are not judged, and the setting off changes nothing (R2, R7, R10).
