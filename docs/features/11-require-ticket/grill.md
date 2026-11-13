@@ -90,13 +90,15 @@
 - applied: yes
 
 ### G8 Why is tier 0 a numbered branch with no folder, and what are tiers?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Set aside (Requiring a feature folder), R8
 - why: "Tier 0 has no folder" is used as a reason with no explanation of tiers. CLAUDE.md mentions tiers only in passing.
 - recommendation: Define tiers in a line, or link to docs/design.md.
+- resolution: Existing pieces defines tiers and links the design doc.
+- applied: yes
 
 ### G9 Can Claude turn the setting on at all, given the gate blocks edits to .claude/sdlc.yaml?
 - status: resolved
