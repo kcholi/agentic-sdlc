@@ -430,13 +430,15 @@
 - applied: yes
 
 ### G37 What is a tracker, and what does built mean for one?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 3
 - targets: spec.md sdlc start paragraph; R11
 - why: tracker is a settings key and tracker.get a call, but neither is described in Existing pieces. Built is used in an unusual sense.
 - recommendation: Add an Existing pieces bullet for the tracker setting. Replace built with has an implementation.
+- resolution: built is replaced with has an implementation, and Existing pieces says what the tracker setting is.
+- applied: yes
 
 ### G38 Where does the bypass session id come from, and how do the CLI and the gate share it?
 - status: open
