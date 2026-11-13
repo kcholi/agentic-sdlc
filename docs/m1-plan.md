@@ -39,7 +39,7 @@ agentic-sdlc/
     cli.py                  `sdlc <command>`, used by skills and hooks
   bin/sdlc                  the wrapper that puts the helper on the Bash tool's path
   hooks/hooks.json, gate.py, session_start.py
-  githooks/prepare-commit-msg, commit-msg, pre-push   installed by init, each a call to `sdlc`
+    githooks.py             write git's commit-msg and pre-push hooks, each a call to `sdlc`
   skills/init, triage, brainstorm, grill, build, ship, next, bypass
   agents/zoom-out.md, naive-reader.md, critic.md, readiness.md
   templates/intent.md, spec.md, plan.md, grill.md, summary.md, sdlc.yaml, REVIEW.md, pull_request_template.md
@@ -80,7 +80,7 @@ Each batch is marked as the design asks: `red-first`, `after` or `none`.
 - `tiers.py`: the hard rules. Given the rubric's tier and the paths and flags an issue names, return the tier and which rule raised it. It never lowers.
 - `worktree.py`: `never`, `when-busy`, `always`; the path from the `dir` setting; the setup commands.
 - `tracker.py`: the one module that calls `gh`. It creates or adopts an issue, creates the `tier:0` to `tier:3` and `stage:*` labels, sets one of each on an issue, and links the draft PR. The rest of the code calls it through a small interface and never calls `gh` itself. Tested against a fake `gh` on the path.
-- `skills/init` and `skills/triage`, with the rubric written into `triage` as a table of four scores and worked examples. `init` also writes the PR template (Testing, Risk, How to revert) and the `REVIEW.md` template from `templates/`, installs the three git hooks, and adds the message check to the project's CI workflow.
+- `skills/init` and `skills/triage`, with the rubric written into `triage` as a table of four scores and worked examples. `init` also writes the PR template (Testing, Risk, How to revert) and the `REVIEW.md` template from `templates/`, installs the two git hooks (`commit-msg`, which also adds the footer, and `pre-push`), and offers to add the message check to the project's CI workflow.
 - `commits.py`, the message half: parse a conventional message; check the type, the `Refs:` footer against the branch's ticket, and the breaking mark on `breaking_paths`; add the footer from the branch's name.
 - Tests first for the message check: each type; no ticket, a wrong ticket, a branch with no ticket; a schema path with and without the breaking mark; the footer added once and not twice.
 - Tests first for the three modules: a schema path gives T3 from any start; a protected path gives at least T2; a clean, a dirty and a busy checkout under each worktree mode; a failing setup command leaves the worktree and reports.

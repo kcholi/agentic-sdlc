@@ -4,14 +4,50 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import re
 import sys
 from pathlib import Path
 
-from sdlc import bypass, config, gate, lookup, session, status
+from sdlc import (
+    bypass,
+    commits,
+    config,
+    gate,
+    githooks,
+    lookup,
+    session,
+    status,
+    tiers,
+    tracker,
+    worktree,
+)
+
+SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+ERRORS = (
+    status.StatusError,
+    config.ConfigError,
+    lookup.FolderError,
+    bypass.BypassError,
+    tiers.TierError,
+    tracker.TrackerError,
+    worktree.WorktreeError,
+    githooks.HooksError,
+)
+
+
+class UsageError(ValueError):
+    """The command was asked for something it can't do here."""
 
 
 def _today() -> str:
     return datetime.date.today().isoformat()
+
+
+def _root() -> Path:
+    root = lookup.repo_root(Path.cwd())
+    if root is None:
+        raise UsageError("this is not a git repository")
+    return root
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -42,33 +78,266 @@ def cmd_bypass(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def cmd_tier(args: argparse.Namespace) -> int:
+    cfg = config.load(_root())
+    result = tiers.apply_rules(args.rubric, args.path or [], args.needs_adr, cfg)
+    print(f"tier: {result.tier}")
+    print(f"rubric: {args.rubric}")
+    for reason in result.raised_by:
+        print(f"raised: {reason}")
+    print(f"artifacts: {', '.join(tiers.artifacts_for(result.tier)) or 'none'}")
+    print(f"stages: {', '.join(tiers.stages_for(result.tier))}")
+    return 0
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    root = _root()
+    cfg = config.load(root)
+    if not re.fullmatch(cfg["ticket_pattern"], args.ticket):
+        raise UsageError(
+            f"`{args.ticket}` doesn't match this project's ticket_pattern, "
+            f"`{cfg['ticket_pattern']}`"
+        )
+    if not SLUG.match(args.slug):
+        raise UsageError(f"the slug `{args.slug}` must be lower-case words joined by `-`")
+    existing = lookup.find_folder(root, cfg, args.ticket)
+    if existing is not None:
+        raise UsageError(f"ticket {args.ticket} already has a folder: {existing.name}")
+
+    data = status.new(args.ticket, args.slug, args.tier, args.reason or [])
+    branch = f"{args.ticket}-{args.slug}"
+    base = args.base or worktree.default_base(root)
+    choice = worktree.decide(root, cfg)
+    if choice.use_worktree:
+        where = worktree.create(root, cfg, branch, base)
+    else:
+        worktree.create_branch(root, branch, base)
+        where = root
+
+    print(f"branch: {branch} (from {base})")
+    if choice.use_worktree:
+        print(f"worktree: {where} ({choice.reason}). The work happens there: open a session there.")
+    else:
+        print(f"checkout: {where} ({choice.reason})")
+    if args.tier == 0:
+        print("folder: none (tier 0 needs an issue and a PR, no documents)")
+        return 0
+    folder = where / cfg["features_dir"] / branch
+    folder.mkdir(parents=True)
+    status.set_stage(data, tiers.next_stage(args.tier, "triage"))
+    status.save(folder, data)
+    print(f"folder: {folder}")
+    print(f"stage: {data['stage']}")
+    return 0
+
+
+def cmd_commit_msg(args: argparse.Namespace) -> int:
+    root = _root()
+    cfg = config.load(root)
+    branch = lookup.current_branch(root)
+    ticket = lookup.ticket_from_branch(branch, cfg["ticket_pattern"]) if branch else None
+    path = Path(args.file)
+    original = path.read_text(encoding="utf-8")
+    message = commits.add_refs(original, ticket)
+    if message != original:
+        path.write_text(message, encoding="utf-8")
+    problems = commits.check(message, ticket, commits.staged_paths(root), cfg)
+    if problems:
+        print("sdlc: this commit message was refused.", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+        print("  The form is `feat(scope): subject`, with footers after a blank line.",
+              file=sys.stderr)  # fmt: skip
+        return 1
+    return 0
+
+
+def _report(problems: list[str]) -> int:
+    if not problems:
+        return 0
+    print("sdlc: these commits can't go as they are.", file=sys.stderr)
+    for problem in problems:
+        print(f"  - {problem}", file=sys.stderr)
+    return 1
+
+
+def cmd_commit_check(args: argparse.Namespace) -> int:
+    root = _root()
+    cfg = config.load(root)
+    branch = args.branch or lookup.current_branch(root)
+    ticket = lookup.ticket_from_branch(branch, cfg["ticket_pattern"]) if branch else None
+    problems = []
+    for sha in commits.commits_in(root, args.range):
+        problems += commits.check_commit(root, sha, ticket, cfg, args.allow_working)
+    return _report(problems)
+
+
+def cmd_pre_push(args: argparse.Namespace) -> int:
+    root = _root()
+    cfg = config.load(root)
+    problems = []
+    for line in sys.stdin.read().splitlines():
+        parts = line.split()
+        if len(parts) != 4:
+            continue
+        local_ref, local_sha, _remote_ref, remote_sha = parts
+        if local_sha == commits.ZERO or not local_ref.startswith("refs/heads/"):
+            continue
+        ticket = lookup.ticket_from_branch(local_ref[len("refs/heads/") :], cfg["ticket_pattern"])
+        if remote_sha != commits.ZERO:
+            shas = commits.commits_in(root, f"{remote_sha}..{local_sha}")
+        else:
+            known = ["--remotes", *commits.base_refs(root, local_ref)]
+            shas = commits.commits_in(root, local_sha, "--not", *known)
+        for sha in shas:
+            problems += commits.check_commit(root, sha, ticket, cfg)
+    return _report(problems)
+
+
+def cmd_hooks(args: argparse.Namespace) -> int:
+    root = _root()
+    if args.action == "status":
+        print(githooks.state(root))
+        return 0
+    folder = githooks.install(root)
+    print(f"git hooks installed in {folder}: {', '.join(githooks.HOOKS)}")
+    return 0
+
+
+def cmd_issue(args: argparse.Namespace) -> int:
+    root = _root()
+    remote = tracker.get(config.load(root), root)
+    if args.action == "create":
+        print(remote.create_issue(args.title, args.body or ""))
+        return 0
+    issue = remote.get_issue(args.id)
+    print(f"id: {issue.id}\ntitle: {issue.title}\nstate: {issue.state}")
+    print(f"labels: {', '.join(issue.labels) or 'none'}")
+    print(f"\n{issue.body}")
+    return 0
+
+
+def cmd_labels(args: argparse.Namespace) -> int:
+    root = _root()
+    remote = tracker.get(config.load(root), root)
+    if args.action == "ensure":
+        remote.ensure_labels()
+        print("labels: tier:0 to tier:3 and one per stage are in place")
+        return 0
+    if args.action == "set":
+        if args.issue is None or args.tier is None or args.stage is None:
+            raise UsageError("`labels set` needs --issue, --tier and --stage")
+        if args.stage not in status.STAGES:
+            raise UsageError(f"`{args.stage}` is not a stage: {status.STAGES}")
+        remote.set_labels(args.issue, args.tier, args.stage)
+        print(f"labels: issue {args.issue} carries tier:{args.tier} and stage:{args.stage}")
+        return 0
+    found = lookup.locate(root)
+    if found.folder is None:
+        raise UsageError("this branch has no feature folder to sync labels from")
+    data = status.load(found.folder)
+    remote.set_labels(data["issue"], data["tier"], data["stage"])
+    print(f"labels: issue {data['issue']} carries tier:{data['tier']} and stage:{data['stage']}")
+    return 0
+
+
+def cmd_retier(args: argparse.Namespace) -> int:
+    found = lookup.locate(Path.cwd())
+    if found.folder is None:
+        raise UsageError("this branch has no feature folder. Start the ticket with `sdlc start`.")
+    data = status.load(found.folder)
+    tiers.retier(data, args.tier, args.reason, lower=args.lower)
+    status.save(found.folder, data)
+    owed = [a for a in tiers.artifacts_for(args.tier) if a not in data["accepted"]]
+    print(f"tier: {args.tier}")
+    print(f"stage: {data['stage']}")
+    print(f"owed: {', '.join(owed) or 'nothing'}")
+    return 0
+
+
+def cmd_pr(args: argparse.Namespace) -> int:
+    root = _root()
+    remote = tracker.get(config.load(root), root)
+    branch = lookup.current_branch(root)
+    base = args.base or worktree.default_base(root)
+    print(remote.create_draft_pr(branch=branch, base=base, title=args.title, issue=args.issue))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sdlc", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("status", help="where the current branch's ticket stands").set_defaults(
-        run=cmd_status
-    )
+    def add(name: str, run, help_text: str) -> argparse.ArgumentParser:
+        sub = commands.add_parser(name, help=help_text)
+        sub.set_defaults(run=run)
+        return sub
 
-    gate_parser = commands.add_parser("gate", help="may this file be edited now? exit 2 if not")
-    gate_parser.add_argument("--file", required=True)
-    gate_parser.add_argument("--session")
-    gate_parser.set_defaults(run=cmd_gate)
+    add("status", cmd_status, "where the current branch's ticket stands")
 
-    bypass_parser = commands.add_parser("bypass", help="open the gate for one session")
-    bypass_parser.add_argument("--session", required=True)
-    bypass_parser.add_argument("--reason", required=True)
-    bypass_parser.set_defaults(run=cmd_bypass)
+    sub = add("gate", cmd_gate, "may this file be edited now? exit 2 if not")
+    sub.add_argument("--file", required=True)
+    sub.add_argument("--session")
 
-    args = parser.parse_args(argv)
+    sub = add("bypass", cmd_bypass, "open the gate for one session")
+    sub.add_argument("--session", required=True)
+    sub.add_argument("--reason", required=True)
+
+    sub = add("tier", cmd_tier, "apply the project's hard rules to the rubric's tier")
+    sub.add_argument("--rubric", type=int, required=True)
+    sub.add_argument("--path", action="append", help="a path the work will touch; repeatable")
+    sub.add_argument("--needs-adr", action="store_true")
+
+    sub = add("start", cmd_start, "make the branch (or worktree), the folder and status.yaml")
+    sub.add_argument("--ticket", required=True)
+    sub.add_argument("--slug", required=True)
+    sub.add_argument("--tier", type=int, required=True)
+    sub.add_argument("--reason", action="append", help="why this tier; repeatable")
+    sub.add_argument("--base", help="the branch to start from; default main")
+
+    sub = add("commit-msg", cmd_commit_msg, "git's commit-msg hook: add the ticket, then check")
+    sub.add_argument("file")
+
+    sub = add("commit-check", cmd_commit_check, "check every commit in a range")
+    sub.add_argument("--range", required=True)
+    sub.add_argument("--branch", help="take the ticket from this branch name, not the current one")
+    sub.add_argument("--allow-working", action="store_true")
+
+    sub = add("pre-push", cmd_pre_push, "git's pre-push hook: no working or malformed commits")
+    sub.add_argument("ignored", nargs="*")
+
+    sub = add("hooks", cmd_hooks, "install git's hooks, or say whether they are installed")
+    sub.add_argument("action", choices=["install", "status"])
+
+    sub = add("issue", cmd_issue, "create or read a ticket")
+    sub.add_argument("action", choices=["create", "view"])
+    sub.add_argument("id", nargs="?")
+    sub.add_argument("--title")
+    sub.add_argument("--body")
+
+    sub = add("labels", cmd_labels, "create the tier and stage labels, or sync a ticket's")
+    sub.add_argument("action", choices=["ensure", "sync", "set"])
+    sub.add_argument("--issue")
+    sub.add_argument("--tier", type=int)
+    sub.add_argument("--stage")
+
+    sub = add("retier", cmd_retier, "change a started ticket's tier")
+    sub.add_argument("--tier", type=int, required=True)
+    sub.add_argument("--reason", required=True)
+    sub.add_argument("--lower", action="store_true", help="allow a lower tier: the author's call")
+
+    sub = add("pr", cmd_pr, "open a draft PR for the current branch")
+    sub.add_argument("--title", required=True)
+    sub.add_argument("--issue", required=True)
+    sub.add_argument("--base")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     try:
         return args.run(args)
-    except (
-        status.StatusError,
-        config.ConfigError,
-        lookup.FolderError,
-        bypass.BypassError,
-    ) as error:
+    except (*ERRORS, UsageError) as error:
         print(f"sdlc: {error}", file=sys.stderr)
         return 1
 

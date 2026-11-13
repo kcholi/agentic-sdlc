@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sdlc import config, lookup, status
+from sdlc import config, githooks, lookup, status
 
 
 def summary(cwd: Path) -> str | None:
@@ -30,4 +30,10 @@ def summary(cwd: Path) -> str | None:
     ]
     for name in status.mismatches(data, found.folder):
         lines.append(f"sdlc: {name}.md changed since it was accepted. Accept it again.")
+    hooks = githooks.state(found.root)
+    if hooks != "installed":
+        lines.append(
+            f"sdlc: the git hooks that check commit messages are {hooks} here. "
+            "Run /sdlc:init to install them."
+        )
     return "\n".join(lines)

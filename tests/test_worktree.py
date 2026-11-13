@@ -1,0 +1,194 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from sdlc import config, status, worktree
+from tests.conftest import git
+
+ROOT = Path(__file__).resolve().parent.parent
+SDLC = ROOT / "bin" / "sdlc"
+
+
+def cfg(mode: str, **over):
+    out = config.load("/nonexistent")
+    out["worktrees"] = {"mode": mode, "dir": "../{repo}-worktrees", "setup": [], **over}
+    return out
+
+
+def on_other_ticket(repo: Path, stage: str) -> None:
+    git(repo, "switch", "-q", "-c", "12-other")
+    folder = repo / "docs" / "features" / "12-other"
+    folder.mkdir(parents=True)
+    data = status.new(issue="12", slug="other", tier=1, reasons=[])
+    status.set_stage(data, stage)
+    status.save(folder, data)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "docs: other")
+
+
+@pytest.mark.parametrize("state", ["clean", "dirty", "busy"])
+def test_never_always_uses_the_main_checkout(repo: Path, state):
+    if state == "dirty":
+        (repo / "x.txt").write_text("x")
+    if state == "busy":
+        on_other_ticket(repo, "build")
+    assert not worktree.decide(repo, cfg("never")).use_worktree
+
+
+@pytest.mark.parametrize("state", ["clean", "dirty", "busy"])
+def test_always_always_uses_a_worktree(repo: Path, state):
+    if state == "dirty":
+        (repo / "x.txt").write_text("x")
+    if state == "busy":
+        on_other_ticket(repo, "build")
+    assert worktree.decide(repo, cfg("always")).use_worktree
+
+
+def test_when_busy_uses_the_checkout_when_it_is_clean_and_free(repo: Path):
+    choice = worktree.decide(repo, cfg("when-busy"))
+    assert not choice.use_worktree
+    assert "clean" in choice.reason
+
+
+def test_when_busy_uses_a_worktree_when_the_checkout_is_dirty(repo: Path):
+    (repo / "x.txt").write_text("x")
+    choice = worktree.decide(repo, cfg("when-busy"))
+    assert choice.use_worktree
+    assert "uncommitted" in choice.reason
+
+
+def test_when_busy_uses_a_worktree_when_another_ticket_is_unfinished(repo: Path):
+    on_other_ticket(repo, "build")
+    choice = worktree.decide(repo, cfg("when-busy"))
+    assert choice.use_worktree
+    assert "12-other" in choice.reason
+
+
+def test_when_busy_uses_the_checkout_when_the_other_ticket_is_done(repo: Path):
+    on_other_ticket(repo, "done")
+    assert not worktree.decide(repo, cfg("when-busy")).use_worktree
+
+
+def test_the_worktree_sits_beside_the_repo(repo: Path):
+    path = worktree.path_for(repo, cfg("always"), "34-build-mode")
+    assert path == repo.parent / "repo-worktrees" / "34-build-mode"
+
+
+def test_the_path_is_named_after_the_main_checkout_even_from_a_worktree(repo: Path):
+    first = worktree.create(repo, cfg("always"), "34-build-mode", base="main")
+    path = worktree.path_for(first, cfg("always"), "35-next")
+    assert path == repo.parent / "repo-worktrees" / "35-next"
+
+
+def test_create_makes_the_branch_in_a_worktree_and_runs_setup(repo: Path):
+    (repo / ".env").write_text("KEY=1\n")
+    settings = cfg("always", setup=["cp {main}/.env .env", "touch installed"])
+    path = worktree.create(repo, settings, "34-build-mode", base="main")
+    assert git(path, "rev-parse", "--abbrev-ref", "HEAD") == "34-build-mode"
+    assert (path / ".env").read_text() == "KEY=1\n"
+    assert (path / "installed").exists()
+    assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+
+
+def test_a_failing_setup_command_reports_and_leaves_the_worktree(repo: Path):
+    settings = cfg("always", setup=["touch first", "echo broke >&2; exit 3", "touch never"])
+    with pytest.raises(worktree.WorktreeError) as caught:
+        worktree.create(repo, settings, "34-build-mode", base="main")
+    message = str(caught.value)
+    assert "exit 3" in message or "broke" in message
+    path = repo.parent / "repo-worktrees" / "34-build-mode"
+    assert message.count(str(path)) >= 1
+    assert (path / "first").exists()
+    assert not (path / "never").exists()
+
+
+def test_a_branch_that_exists_is_refused(repo: Path):
+    git(repo, "branch", "34-build-mode")
+    with pytest.raises(worktree.WorktreeError, match="34-build-mode"):
+        worktree.create(repo, cfg("always"), "34-build-mode", base="main")
+
+
+def sdlc(*args: str, cwd: Path):
+    return subprocess.run(
+        [sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True
+    )
+
+
+def test_start_in_the_main_checkout_makes_branch_folder_and_status(repo: Path):
+    result = sdlc(
+        "start", "--ticket", "34", "--slug", "build-mode", "--tier", "2",
+        "--reason", "new behaviour", "--reason", "one package", cwd=repo,
+    )
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "34-build-mode"
+    folder = repo / "docs" / "features" / "34-build-mode"
+    data = status.load(folder)
+    assert data["tier"] == 2
+    assert data["tier_reasons"] == ["new behaviour", "one package"]
+    assert data["stage"] == "intent"
+    assert str(folder) in result.stdout
+
+
+@pytest.mark.parametrize(("tier", "stage"), [(1, "plan"), (2, "intent"), (3, "intent")])
+def test_start_sets_the_first_stage_the_tier_has(repo: Path, tier, stage):
+    sdlc("start", "--ticket", "34", "--slug", "x", "--tier", str(tier), cwd=repo)
+    assert status.load(repo / "docs" / "features" / "34-x")["stage"] == stage
+
+
+def test_start_at_tier_zero_makes_a_branch_and_no_folder(repo: Path):
+    result = sdlc("start", "--ticket", "34", "--slug", "typo", "--tier", "0", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "34-typo"
+    assert not (repo / "docs" / "features").exists()
+
+
+def test_start_in_a_worktree_when_the_policy_says_so(repo: Path):
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("worktrees:\n  mode: always\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "chore: settings")
+    result = sdlc("start", "--ticket", "34", "--slug", "build-mode", "--tier", "2", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    tree = repo.parent / "repo-worktrees" / "34-build-mode"
+    assert status.load(tree / "docs" / "features" / "34-build-mode")["tier"] == 2
+    assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "main"
+    assert str(tree) in result.stdout
+    assert "open a session there" in result.stdout
+
+
+def test_start_refuses_a_ticket_that_does_not_match_the_pattern(repo: Path):
+    result = sdlc("start", "--ticket", "PROJ-1", "--slug", "x", "--tier", "1", cwd=repo)
+    assert result.returncode == 1
+    assert "ticket_pattern" in result.stderr
+
+
+def test_start_refuses_a_slug_that_is_not_kebab_case(repo: Path):
+    result = sdlc("start", "--ticket", "34", "--slug", "Build Mode", "--tier", "1", cwd=repo)
+    assert result.returncode == 1
+    assert "slug" in result.stderr
+
+
+def test_start_refuses_a_ticket_that_already_has_a_folder(feature: Path):
+    repo = feature.parents[2]
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "docs: status")
+    git(repo, "switch", "-q", "main")
+    git(repo, "merge", "-q", "34-build-mode")
+    result = sdlc("start", "--ticket", "34", "--slug", "again", "--tier", "1", cwd=repo)
+    assert result.returncode == 1
+    assert "34-build-mode" in result.stderr
+
+
+def test_the_tier_command_applies_the_hard_rules(repo: Path):
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text(
+        'tier_rules:\n  - {paths: ["schemas/**"], min_tier: 3}\n'
+    )
+    result = sdlc("tier", "--rubric", "1", "--path", "schemas/part.py", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[0] == "tier: 3"
+    assert "schemas/**" in result.stdout
+    plain = sdlc("tier", "--rubric", "1", "--path", "src/a.py", cwd=repo)
+    assert plain.stdout.splitlines()[0] == "tier: 1"
