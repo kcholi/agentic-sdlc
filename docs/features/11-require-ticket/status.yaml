@@ -2,9 +2,10 @@ issue: "11"
 slug: require-ticket
 tier: 3
 tier_reasons: ["blast 3: gate, hooks, CLI, skills and a CI check change, and projects see the new setting", "newness 3: a new setting and a new rule for what counts as no ticket", "reversibility 2: off by default, but adopting projects rely on it", "hard rule: paths under hooks/**, templates/** and skills/** need tier 3"]
-stage: grill-spec
+stage: plan
 accepted:
   intent: {hash: 5ac47762dc883674, date: 2026-11-14}
+  spec: {hash: f848b0fcb06fe45a, date: 2026-11-14}
 grill:
   spec: {round: 3, open: 0, deferred: 0, not_run: []}
 build: {}

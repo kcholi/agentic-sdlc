@@ -388,13 +388,15 @@
 - applied: yes
 
 ### G33 Summary carries the intent restatement and the #14 note already in intent.md and Out of scope
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 3
 - targets: spec.md Summary last two sentences (G6)
 - why: The sentences duplicate intent.md and the Out of scope section.
 - recommendation: Keep only a link to intent.md and a pointer to #14 in Out of scope.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### G34 Are the extra test bullets for gate edge states and bad config duplicated?
 - status: resolved
