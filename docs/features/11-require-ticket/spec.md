@@ -35,6 +35,16 @@ Three places use it, so they cannot disagree:
 
 1. **The edit gate** (`sdlc/gate.py`, `decide`). Today it returns "allowed" early when the branch has no ticket. When `lacks_ticket` is true, it instead judges the file: a path matching `open_paths`, or a granted bypass, passes; any other path is blocked, with a message that names the branch, says the project requires a ticket, and points at `/sdlc:triage`. The message also says that the settings file `.claude/sdlc.yaml` is under the same gate (it is not in `open_paths` by default), and that only the author can open the gate, with `/sdlc:bypass <reason>`. There is no special allowance for the settings file, so Claude cannot turn the setting off or widen `exempt_branches` for itself. Everything else in `decide` is untouched, so a numbered branch (including tier 0, which has no feature folder) behaves as it does now. `hooks/gate.py` already turns a blocked decision into exit 2 and prints the message, so it needs no change.
 2. **The pre-push hook** (`sdlc/cli.py`, `cmd_pre_push`). For each ref line, it judges the remote ref, the name that lands on the server, and only when it is under `refs/heads/` (the prefix is stripped). If `lacks_ticket` is true for that name, it adds a problem naming the branch and pointing at `/sdlc:triage`. The local ref is not judged: `git push origin fix-wheels:11-foo` passes because the name that lands has a ticket, and `git push origin 11-foo:fix-wheels` is refused. This runs for any push to a branch, even when none of its commits fail the commit-message checks. `main` is judged like any other branch, so a project that turns the setting on without exempting `main` cannot push it; `skills/init` warns about this (see Skills below). A remote ref that is not under `refs/heads/` (a tag, `refs/for/...`) is not judged, and a deletion (local sha all zeros) is skipped, as today.
+
+   What each ref line gets (the commit-message checks are the ones the hook runs today; they need a local branch ref, so they do not run when the local ref is a sha):
+
+   | Local ref | Remote ref | Ticket check on the remote name | Commit-message checks |
+   | --- | --- | --- | --- |
+   | `refs/heads/fix-wheels` | `refs/heads/fix-wheels` | refused | run |
+   | `refs/heads/fix-wheels` | `refs/heads/11-foo` | passes | run |
+   | a sha or `HEAD~1` | `refs/heads/fix-wheels` | refused | not run |
+   | any | `refs/tags/x`, `refs/for/main` | not judged | as today |
+   | local sha all zeros (a deletion) | any | skipped | skipped |
 3. **The session-start message** (`sdlc/session.py`, `summary`). When `lacks_ticket` is true for the current branch, it returns one line saying the branch has no ticket, that source edits are refused, and to run `/sdlc:triage`. When the branch has a ticket, the message is as it is now.
 
 **Bypass on a branch with no ticket** (`sdlc/cli.py` `cmd_bypass`, `sdlc/bypass.py`). With the setting on, on a branch that `lacks_ticket` judges ticketless, `sdlc bypass` no longer refuses. It writes only the session marker, with the reason in it, and records nothing in `status.yaml`, since there is none. In every other case `sdlc bypass` is unchanged. Without this, the route that the refusal message names (`/sdlc:bypass`) would not work on the branches where the refusal happens.

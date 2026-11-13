@@ -409,13 +409,16 @@
 - recommendation: Define ticket once and say which sense applies where. Say that has a ticket in the predicate means only that the name begins with an id, and use issue and feature folder for the other two.
 
 ### G36 What does pre-push do for ref lines whose local ref is not under refs/heads/?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 3
 - targets: spec.md Approach item 2 and R10
 - why: The rule is spread over several sentences. The text never says how the existing commit-message checks treat a sha local ref, or whether a deletion is skipped on the local sha alone. A newcomer cannot tell what the existing hook does for these inputs.
 - recommendation: Add a short table of ref-line cases (local ref, remote ref, result). Say which of the existing checks still run when the local ref is a sha.
+- stance: fix
+- resolution: Approach item 2 has a table of ref-line cases and says which checks run when the local ref is a sha.
+- applied: yes
 
 ### G37 What is a tracker, and what does built mean for one?
 - status: open
