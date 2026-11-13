@@ -300,13 +300,16 @@
 - stance: fix
 
 ### G27 Does the sdlc start not-OPEN check handle a pull request number or an unexpected state value?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 2
 - targets: spec.md sdlc start paragraph, R11
 - why: gh issue view N also resolves numbers that belong to PRs. The check is state != OPEN, so a PR number would pass and a project could start a ticket on a PR number. A KeyError or JSON error from raw["state"] in the tracker is not a TrackerError either, so it would escape the one-refusal handling.
 - recommendation: Say whether PR numbers are accepted. State that any tracker failure to read the state is the same refusal. Add a test for a malformed tracker response.
+- stance: fix
+- resolution: get_issue turns an unreadable response into a TrackerError; PR numbers are stated as out of scope for start and left to #14; Testing adds the malformed-response case.
+- applied: yes
 
 ### G28 Git failures that return None in a real repository fail open silently
 - status: open
