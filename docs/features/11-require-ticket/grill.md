@@ -122,13 +122,16 @@
 - recommendation: State in the spec and in the init text that * does not cross / and ** does. Add predicate tests for a nested exempt name and for a prefixed branch such as feature/11-x.
 
 ### G13 Pre-push judges only the local ref name and applies to every branch including main, with no stated outcome
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
 - targets: spec.md Approach item 2, R10, R6
 - why: The hook takes the name from local_ref. git push origin fix-wheels:11-foo is refused while git push origin 11-foo:fix-wheels is accepted. A project that sets require_ticket without exempting main cannot push main at all. The intent may allow this, but the first push after enabling will fail, so the spec should say so.
 - recommendation: State which side (local or remote ref) is judged, and add a test for a mismatched refspec. Have init warn that main is refused until it is exempted, and test that.
+- stance: fix
+- resolution: Pre-push judges both the local and the remote name; main is judged like any branch and init warns; R10 and Testing updated.
+- applied: yes
 
 ### G14 Edge states for the branch lookup are not tested or stated
 - status: open
