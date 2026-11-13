@@ -116,13 +116,16 @@
 - applied: yes
 
 ### G12 Exempt-glob and branch-name edge cases are undefined
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
 - targets: spec.md predicate paragraph, R6, R7
 - why: paths.matches treats * as one path segment, so release/* does not exempt release/1.2/rc, and dependabot/* does not exempt dependabot/npm_and_yarn/foo. A branch like feature/11-foo is ticketless, because ticket_from_branch anchors at the start, and nothing says so. A numbered branch such as 2024-cleanup counts as ticketed. That is accepted by the name-only design but not stated.
 - recommendation: State in the spec and in the init text that * does not cross / and ** does. Add predicate tests for a nested exempt name and for a prefixed branch such as feature/11-x.
+- stance: fix
+- resolution: The glob rule (* does not cross /), the start-of-name ticket rule and the init text are stated; predicate tests added.
+- applied: yes
 
 ### G13 Pre-push judges only the local ref name and applies to every branch including main, with no stated outcome
 - status: resolved

@@ -14,7 +14,7 @@ A project can set `require_ticket: true` in `.claude/sdlc.yaml`. A branch then n
 def lacks_ticket(cfg: dict, branch: str | None) -> bool
 ```
 
-It is true only when all of these hold: `cfg["require_ticket"]` is on; `branch` is a name (not `None`, which means outside a repository, and not `HEAD`, which git reports for a detached head); `ticket_from_branch(branch, cfg["ticket_pattern"])` finds nothing; and the branch matches none of the globs in `cfg["exempt_branches"]`. Exempt globs are matched against the whole branch name with the existing `paths.matches_any`, so `release/*` covers `release/1.2` and `main` covers `main`.
+It is true only when all of these hold: `cfg["require_ticket"]` is on; `branch` is a name (not `None`, which means outside a repository, and not `HEAD`, which git reports for a detached head); `ticket_from_branch(branch, cfg["ticket_pattern"])` finds nothing; and the branch matches none of the globs in `cfg["exempt_branches"]`. Exempt globs are matched against the whole branch name with the existing `paths.matches_any`, so `release/*` covers `release/1.2` and `main` covers `main`. In these globs `*` stays inside one `/` segment and `**` crosses them, so `release/*` does not cover `release/1.2/rc`; that needs `release/**`. The ticket id must start the branch name, so `feature/11-foo` has no ticket, and a name that merely begins with something matching `ticket_pattern`, such as `2024-cleanup` under the default `\d+`, has one. That follows from the name-only test.
 
 Three places use it, so they cannot disagree:
 
@@ -48,7 +48,7 @@ Three places use it, so they cannot disagree:
 - **R11.** With it on, `sdlc start --ticket N` exits with an error, and creates no branch or folder, when issue N is not `OPEN` or the tracker can't confirm it (a missing issue and an unreachable tracker are the same refusal, with the tracker's message). When issue N is open, it proceeds as today.
 - **R12.** With it on, on a branch without a ticket that is not exempt, the session-start message is a single line that names the branch, says source edits are refused, and names `/sdlc:triage`. On a numbered branch with no folder it still prints nothing.
 - **R13.** `templates/sdlc.yaml` contains `require_ticket: false` and `exempt_branches: []`, each with a comment, and loads without error.
-- **R14.** `skills/init` asks about both settings, warns that `main` is refused on push unless it is exempted, says where they are written, and says that once the setting is on, the file can be edited on a branch with no ticket only after the author runs `/sdlc:bypass`; `skills/triage` says what a "no ticket" refusal means and points the author at triage as the remedy.
+- **R14.** `skills/init` asks about both settings, explains the glob rule above (`*` does not cross `/`, `**` does), warns that `main` is refused on push unless it is exempted, says where they are written, and says that once the setting is on, the file can be edited on a branch with no ticket only after the author runs `/sdlc:bypass`; `skills/triage` says what a "no ticket" refusal means and points the author at triage as the remedy.
 
 ## Failure handling
 
@@ -59,7 +59,7 @@ Three places use it, so they cannot disagree:
 
 ## Testing
 
-- Unit tests for `lookup.lacks_ticket`: setting off; setting on with numbered, unnumbered, `main`, exempt, `HEAD` and `None` branches (R1, R2, R6, R7, R8, R9).
+- Unit tests for `lookup.lacks_ticket`: setting off; setting on with numbered, unnumbered, `main`, exempt, nested-exempt (`release/1.2/rc` against `release/*` and against `release/**`), prefixed (`feature/11-x`), digit-led (`2024-cleanup`), `HEAD` and `None` branches (R1, R2, R6, R7, R8, R9).
 - Gate tests in `tests/test_gate.py`, on a temporary repository with each branch shape: block outside `open_paths`, allow inside, allow with a bypass, allow on tier 0, setting off changes nothing (R2 to R9).
 - A gate test that an edit to `.claude/sdlc.yaml` on a ticketless branch is blocked, that the message names `/sdlc:bypass`, and that it passes once a bypass is granted (R3, R5).
 - A pre-push test that feeds ref lines on stdin: an unnumbered branch is refused, an exempt one passes, a refspec with a ticketless local or remote name is refused in each direction, a tag and a deletion pass, and the setting off changes nothing (R2, R7, R10).
