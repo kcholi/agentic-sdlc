@@ -10,6 +10,9 @@
 | 2 | grill-spec | zoom-out | ran | |
 | 2 | grill-spec | naive-reader | ran | |
 | 2 | grill-spec | critic | ran | |
+| 3 | grill-spec | zoom-out | ran | |
+| 3 | grill-spec | naive-reader | ran | |
+| 3 | grill-spec | critic | ran | |
 
 ## Branches
 
@@ -188,31 +191,37 @@
 - applied: yes
 
 ### G16 Do the three bad-settings-file failure tests re-test behaviour this change does not touch?
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 2
 - targets: spec.md Testing Failure tests bullet; Failure handling first bullet
 - why: lookup.locate loads settings first and the gate, session hook and pre-push already catch ConfigError. The only new thing is that a non-boolean require_ticket raises it, which R1 and the config test cover. Three more end-to-end tests add little.
 - recommendation: Keep the config test for require_ticket: maybe. Keep at most one integration test, on the gate. Drop the session and pre-push variants.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### G17 Does the R14 init skill text carry too many obligations, with the glob rule duplicated?
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 2
 - targets: spec.md R14; Approach exempt-glob paragraph
 - why: R14 requires skills/init to explain the glob rule, warn about main, say where the settings are written, and explain the bypass. Its wording cannot be tested automatically, and the glob rule is already stated in the Approach.
 - recommendation: Put the glob rule and the main warning in the exempt_branches comment in templates/sdlc.yaml, which R13 already tests. Have R14 say only that init asks about both settings and points at that comment.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### G18 Do the new Summary sentences and the breaking_paths bullet add anything?
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 2
 - targets: spec.md Summary (intent restatement and #14 sentence); Existing pieces, breaking_paths bullet
 - why: The Summary restates the intent, which is a link away. The breaking_paths bullet defines a setting that only the Risks bullet on breaking paths uses, and that bullet defines it again in passing.
 - recommendation: Cut the intent restatement and keep the one-line pointer to #14. Drop the breaking_paths bullet and leave the explanation in the Risks bullet.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### G19 What does "open the gate" and "granted bypass" mean, and is it per session or per branch?
 - status: resolved
@@ -341,3 +350,123 @@
 - stance: fix
 - resolution: sdlc start skips the issue check, with a note, when the tracker isn't built; R11 and Testing say so; wording uses ticket id.
 - applied: yes
+
+### G30 Is the pre-push judge-both-names logic worth its weight?
+- status: resolved
+- severity: major
+- reviewer: zoom-out
+- round: 3
+- targets: spec.md Approach item 2 (pre-push), R10, the pre-push test bullet
+- why: G13 and G25 grew a two-name check, a refs/heads/ prefix rule, and sha, HEAD~1 and refs/for/ cases. The name that matters for a push is the remote one, because that is what lands on the server. The local name adds a second judgement and a local-is-a-sha branch for little gain.
+- recommendation: Judge only the remote ref, and only when it is under refs/heads/. That covers fix-wheels:11-foo, sha pushes and refs/for/ with one rule and about half the tests. Keep the local-name check only if a concrete bypass of the remote-only rule is named.
+- stance: fix
+- resolution: Pre-push judges only the remote ref, when under refs/heads/; R10 and the pre-push test rewritten.
+- applied: yes
+
+### G31 Is the new R15 bypass path on ticketless branches a new mechanism where a message change would do?
+- status: open
+- severity: major
+- reviewer: zoom-out
+- round: 3
+- targets: spec.md Bypass on a branch with no ticket, R15, bypass tests
+- why: It changes cmd_bypass and bypass.py to add a second mode, marker only with no status.yaml, only to make the .claude/sdlc.yaml and refusal-message route work. The author can already turn the setting off by editing the file directly, outside Claude gate.
+- recommendation: Either accept R15 as the one change that makes the R3 message true, or drop it and cut the /sdlc:bypass promise from the R3 message and R14. Pick one, not both a bypass mode and a hand-edit route.
+
+### G32 The Existing pieces section is long and repeats the Approach
+- status: open
+- severity: major
+- reviewer: zoom-out
+- round: 3
+- targets: spec.md Existing pieces this relies on (G2, G3, G5, G20, G21 additions)
+- why: About 12 lines restate code behaviour: tier definitions, pre-push stdin format, the accept flow, what lookup returns. Several points repeat in Approach, R9, R12 and Failure handling. The spec carries a copy of the code behaviour that will drift.
+- recommendation: Cut each bullet to the one sentence this change depends on, and link to docs/design.md and the source files for the rest. Drop the tier definition and the accept-flow narrative.
+
+### G33 Summary carries the intent restatement and the #14 note already in intent.md and Out of scope
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 3
+- targets: spec.md Summary last two sentences (G6)
+- why: The sentences duplicate intent.md and the Out of scope section.
+- recommendation: Keep only a link to intent.md and a pointer to #14 in Out of scope.
+
+### G34 Are the extra test bullets for gate edge states and bad config duplicated?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 3
+- targets: spec.md Testing, Edge states, Failure tests, Config and template tests
+- why: The bad require_ticket value is tested in the Failure tests bullet and again in the Config bullet. The no-commits and worktree cases test existing lookup behaviour this change does not alter.
+- recommendation: Merge the bad-config checks into one bullet. Keep the no-commits case, because R9 names it. Drop the worktree test unless this change touches root handling.
+
+### G35 Which ticket is meant: a name-prefix id, an issue, or a feature folder?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md Summary; Existing pieces edit gate bullet; Failure handling (99-foo)
+- why: Ticket means a name-prefix id in the predicate, but elsewhere it means the issue, the feature folder, or the whole unit of work. On a branch like 99-foo with no issue the spec says the branch has a ticket for the gate. A newcomer cannot tell which meaning a test should check.
+- recommendation: Define ticket once and say which sense applies where. Say that has a ticket in the predicate means only that the name begins with an id, and use issue and feature folder for the other two.
+
+### G36 What does pre-push do for ref lines whose local ref is not under refs/heads/?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md Approach item 2 and R10
+- why: The rule is spread over several sentences. The text never says how the existing commit-message checks treat a sha local ref, or whether a deletion is skipped on the local sha alone. A newcomer cannot tell what the existing hook does for these inputs.
+- recommendation: Add a short table of ref-line cases (local ref, remote ref, result). Say which of the existing checks still run when the local ref is a sha.
+
+### G37 What is a tracker, and what does built mean for one?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md sdlc start paragraph; R11
+- why: tracker is a settings key and tracker.get a call, but neither is described in Existing pieces. Built is used in an unusual sense.
+- recommendation: Add an Existing pieces bullet for the tracker setting. Replace built with has an implementation.
+
+### G38 Where does the bypass session id come from, and how do the CLI and the gate share it?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md Existing pieces Bypass bullet; Approach bypass paragraph
+- why: The text says the marker is for the current session id but not where the id comes from, or how sdlc bypass run from the CLI learns the id of Claude session. The new ticketless route depends on it.
+- recommendation: Add one sentence on where the session id comes from and how the CLI and the gate share it.
+
+### G39 What are stale git hooks, and what does sdlc accept do?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md Existing pieces session-start bullet and edit gate bullet
+- why: Stale is never defined. sdlc accept is used as a known command, and its relation to the grill and to the accepted-document lines is not explained.
+- recommendation: Give stale a short gloss. Add a line on sdlc accept and the accepted-document-changed check.
+
+### G40 Is 11_foo or 2024cleanup ticketed? The spec description of starts with an id does not match ticket_from_branch
+- status: open
+- severity: major
+- reviewer: critic
+- round: 3
+- targets: spec.md Approach predicate paragraph, Summary, Testing bullet 1; sdlc/lookup.py ticket_from_branch
+- why: The real function is re.match("(pattern)(?:-/$)", branch), so the id must be followed by - or the end of the name. 11_fix, 11.x, 2024cleanup and 11foo have no ticket and would be refused on the gate and the push. The spec says any name that begins with a match has one, so a tester following it will expect 11_fix to pass.
+- recommendation: State the delimiter rule (id, then - or end of name). Add 11_fix and 2024cleanup to the unit-test list as ticketless, and say the refusal for 11_fix is intended.
+
+### G41 Gate on a ticketless branch: what about a path outside the repository root?
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md R3, Approach item 1; sdlc/gate.py decide
+- why: The existing code allows any path not under the repo root (relative_to raises ValueError and decide returns Decision()). R3 says the gate blocks a path that matches none of open_paths, so an edit to ~/.claude/... matches none and two people would test it differently.
+- recommendation: Say that paths outside the repository root stay allowed, and add one gate test for it.
+
+### G42 Bypass on a ticketless branch leaves no committed record of the reason
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md Bypass on a branch with no ticket, R15; sdlc/bypass.py grant
+- why: Today bypass records the reason and date in the committed status.yaml. In the new case the reason goes only into the gitignored .sdlc/bypass marker. That case can edit .claude/sdlc.yaml and turn the setting off, and it leaves no trace in git. The spec gives no reason for dropping the audit record.
+- recommendation: Say this is accepted and why: there is no ticket folder to hold the record, and the settings change itself shows in the commit.
