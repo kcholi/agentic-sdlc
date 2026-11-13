@@ -51,3 +51,22 @@ def test_a_skill_points_only_at_templates_that_exist(skill):
     text = (ROOT / "skills" / skill / "SKILL.md").read_text()
     for name in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/templates/([\w.-]+)", text):
         assert (ROOT / "templates" / name).is_file(), name
+
+
+def test_the_intent_template_has_the_playbooks_five_sections():
+    text = (ROOT / "templates" / "intent.md").read_text()
+    for heading in ("## Problem", "## Proposed outcome", "## Affected users and systems",
+                    "## Constraints", "## Open questions"):  # fmt: skip
+        assert heading in text
+
+
+def test_the_spec_template_numbers_its_requirements():
+    text = (ROOT / "templates" / "spec.md").read_text()
+    assert "- **R1.**" in text
+    assert "## Risks" in text
+
+
+def test_the_plan_template_asks_for_mark_files_and_tests_per_batch():
+    text = (ROOT / "templates" / "plan.md").read_text()
+    for part in ("**Mark:** red-first", "**Files:**", "**Tests:**", "## How to revert"):
+        assert part in text

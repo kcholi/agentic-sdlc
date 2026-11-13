@@ -1,0 +1,8 @@
+agentic-sdlc
+
+Parts of this plugin are adapted from other open-source work.
+
+- skills/brainstorm: the dialogue's shape (one question at a time, two or three
+  approaches with a recommendation, a self-review of the written document) follows
+  the brainstorming skill of the Superpowers project, https://github.com/obra/superpowers,
+  MIT License, Copyright (c) Jesse Vincent. The text here is rewritten for this plugin.

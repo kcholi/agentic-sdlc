@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from sdlc import (
+    accept,
     bypass,
     commits,
     config,
@@ -32,6 +33,7 @@ ERRORS = (
     tracker.TrackerError,
     worktree.WorktreeError,
     githooks.HooksError,
+    accept.AcceptError,
 )
 
 
@@ -241,6 +243,40 @@ def cmd_labels(args: argparse.Namespace) -> int:
     return 0
 
 
+def _sync_labels(root: Path, data: dict) -> None:
+    """Mirror the tier and stage on the ticket. The file is the truth, so a failure only warns."""
+    try:
+        remote = tracker.get(config.load(root), root)
+        remote.set_labels(data["issue"], data["tier"], data["stage"])
+    except tracker.TrackerError as error:
+        print(f"sdlc: the labels weren't synced ({error}). /sdlc:next will try again.",
+              file=sys.stderr)  # fmt: skip
+
+
+def _ticket_folder() -> tuple[Path, Path]:
+    found = lookup.locate(Path.cwd())
+    if found.folder is None:
+        raise UsageError("this branch has no feature folder. Start the ticket with /sdlc:triage.")
+    return found.root, found.folder
+
+
+def cmd_accept(args: argparse.Namespace) -> int:
+    root, folder = _ticket_folder()
+    data = accept.accept(root, folder, args.artifact, _today())
+    print(f"accepted: {args.artifact} ({data['accepted'][args.artifact]['hash']})")
+    print(f"stage: {data['stage']}")
+    _sync_labels(root, data)
+    return 0
+
+
+def cmd_advance(args: argparse.Namespace) -> int:
+    root, folder = _ticket_folder()
+    data = accept.advance(root, folder)
+    print(f"stage: {data['stage']}")
+    _sync_labels(root, data)
+    return 0
+
+
 def cmd_retier(args: argparse.Namespace) -> int:
     found = lookup.locate(Path.cwd())
     if found.folder is None:
@@ -320,6 +356,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--issue")
     sub.add_argument("--tier", type=int)
     sub.add_argument("--stage")
+
+    sub = add("accept", cmd_accept, "accept an artifact: one commit with its hash and a footer")
+    sub.add_argument("artifact", choices=list(status.ARTIFACTS))
+
+    add("advance", cmd_advance, "move a finished draft on to its grill")
 
     sub = add("retier", cmd_retier, "change a started ticket's tier")
     sub.add_argument("--tier", type=int, required=True)
