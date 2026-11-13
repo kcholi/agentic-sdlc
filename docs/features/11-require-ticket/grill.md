@@ -297,6 +297,7 @@
 - targets: spec.md Settings paragraph, R1, Failure handling first bullet
 - why: R1 and the Settings paragraph validate only that require_ticket is a boolean. config.load only checks that a list key is a list. exempt_branches: [2024] parses as an int through yamlish, and paths._compile then fails on pattern.startswith with AttributeError, not ConfigError, inside lacks_ticket after locate has returned. The gate and session catch only ConfigError and FolderError, so the fail-open guarantee does not hold, and pre-push would crash with a traceback.
 - recommendation: Require every exempt_branches entry to be a string and raise ConfigError naming the key if not. Add it to R1 and to the config tests. Alternatively say lacks_ticket coerces entries to str.
+- stance: fix
 
 ### G27 Does the sdlc start not-OPEN check handle a pull request number or an unexpected state value?
 - status: open
@@ -315,3 +316,15 @@
 - targets: spec.md R9, Testing edge states
 - why: lookup._git returns None on a timeout or OSError, and when git rev-parse fails in a repo with no commits. R9 covers outside a repository, but a git timeout inside one is also treated as no branch and fails open silently, so the refusal vanishes with no warning.
 - recommendation: Say that a failed branch lookup in a repository is also treated as unknown and allowed, and test it, or accept it as a stated risk.
+
+### G29 The sdlc start issue check and the spec wording assume GitHub numbers
+- status: resolved
+- severity: major
+- reviewer: author
+- round: 2
+- targets: spec.md sdlc start paragraph, R11, wording of #N and issue number
+- why: ticket_pattern allows Jira-style ids such as PROJ-123, but tracker.get only builds github. With require_ticket on, sdlc start would stop on tracker not built for a non-GitHub project, and the spec says issue number and #N throughout.
+- recommendation: Run the issue check in sdlc start only when the tracker is built; otherwise skip it with a one-line note. Say ticket id instead of issue number.
+- stance: fix
+- resolution: sdlc start skips the issue check, with a note, when the tracker isn't built; R11 and Testing say so; wording uses ticket id.
+- applied: yes
