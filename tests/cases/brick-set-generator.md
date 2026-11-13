@@ -1,0 +1,30 @@
+# Tier cases: brick-set-generator, PRs #19 to #32
+
+Labelled by the author on 2026-11-14, as the tier each piece of work should have had. The rubric column is a fresh agent's score from the same day, made from each PR's title, body and file list without seeing the author's labels, with the hard rules "a path under `packages/**/schemas/**` is tier 3" and "needs an ADR is tier 3".
+
+The author said the labels are a best judgment, not certain. Milestone 4 turns this table into an eval.
+
+| PR | Work | Author | Rubric | Scores (blast, new, reverse) | Note |
+| --- | --- | --- | --- | --- | --- |
+| 19 | Building techniques: curves, tapers, big rounds, skins (ADR 17) | T3 | T3 | 3, 3, 3 | |
+| 20 | Building techniques batch 6: detail parts, textures, railings | T3 | T3 | 3, 2, 3 | A later batch of #19's work |
+| 21 | Building techniques batch 7: Technic panels, long rails | T3 | T3 | 3, 2, 3 | A later batch of #19's work |
+| 22 | Building techniques batch 8: shaping prompt, three fixtures | T2 | T2 | 2, 2, 2 | |
+| 23 | Vehicle proportions: wheel size and wheelbase rules | T1 | T2 | 2, 2, 2 | Miss by one. Prompt rules that change generated designs |
+| 24 | Pick a Brick: newest element IDs, an avoid list, spares | T2 | T2 | 2, 2, 2 | |
+| 25 | CI: the full suite on every pull request | T0 | T2 | 2, 2, 1 | Miss by two. Tooling only: the product runs the same |
+| 26 | MCP surface: engine API, MCP server, viewer | T3 | T3 | 3, 3, 3 | |
+| 27 | CI time cuts, and build.empty for a design with no parts | T0 | T2 | 2, 2, 1 | Miss by two. Mostly tooling, plus one new blocking diagnostic |
+| 28 | MCP batch 4: reaching claude.ai through a tunnel | T3 | T3 | 3, 3, 2 | |
+| 29 | The manual starts from the model's front | T1 | T3 | 3, 2, 2 | Miss by two. Three packages touched lightly; the schema rule fired on a two-line change |
+| 30 | Round shapes: inverted curves, round corners (ADR 18) | T3 | T3 | 3, 3, 3 | |
+| 31 | Angled joints and concentric round tiles (ADR 19) | T3 | T3 | 3, 3, 3 | |
+| 32 | Stamp the joint parts and ring tiles; accept ADR 19 | T3 | T1 | 1, 1, 1 | Miss by two. The closing step of #31's work, not a piece of work of its own |
+
+Agreement: 9 of 14. The five misses have three causes, and the rubric was changed for each on 2026-11-14:
+
+1. **Tooling had no row** (#25, #27). CI, build scripts and test plumbing that leave the product's behaviour alone now score 0 for blast.
+2. **Blast was counted in packages** (#29). It is now scored by what others see change, so a small coordinated change across packages is a 2.
+3. **Continuation work was scored alone** (#32, and #20 and #21 by luck agreed). Triage now asks first whether the work continues an open ticket; if it does, it is a batch of that ticket and gets no tier of its own.
+
+Left open with the author: whether any touch of a schema path should force tier 3 (#29), and the labels of #23 and #27.

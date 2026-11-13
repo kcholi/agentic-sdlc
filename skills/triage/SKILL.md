@@ -24,6 +24,8 @@ If `.claude/sdlc.yaml` doesn't exist, stop and tell the author to run `/sdlc:ini
 
 If the folder for this issue already exists, this is a re-triage: go to section 7.
 
+**Does this continue a ticket that is already open?** A later batch of a feature, its closing step, a follow-up the plan already listed: these belong to that ticket. Don't give them a tier of their own. Tell the author which ticket it belongs to, and that the work goes on there with `/sdlc:next`. If the open ticket's plan doesn't cover it, the plan changes, in that ticket.
+
 ## 3. Learn enough to judge
 
 Read what the issue touches: the code it names, the ADRs in the project's docs, and the settings in `.claude/sdlc.yaml`. Keep this short. You need to know which paths will change and whether a decision is being made, not how to build it. List the paths you expect the work to touch.
@@ -34,10 +36,12 @@ Score each of the first three from 0 to 3. The rubric's tier is the highest of t
 
 | Score | Blast radius | Newness | Reversibility |
 | --- | --- | --- | --- |
-| 0 | Nothing runs differently: docs, comments, a patch-level dependency bump | No behaviour changes | Undone by deleting a line |
+| 0 | The product runs the same: docs, comments, a patch-level dependency bump, and CI, build or test tooling | No behaviour changes | Undone by deleting a line |
 | 1 | One module, behind its existing interface | Existing behaviour is corrected | A revert undoes it |
-| 2 | One package or area, including what others see of it | New behaviour inside an existing design | A revert, plus cleanup such as regenerated data |
+| 2 | One package or area, including what others see of it; or a small coordinated change across packages | New behaviour inside an existing design | A revert, plus cleanup such as regenerated data |
 | 3 | Several packages, a public surface, or an agreed schema | A new concept, surface or decision that deserves an ADR | Others will depend on it: stored data, a schema, a published interface |
+
+Score blast radius by **what others see change**, not by how many folders the diff touches. Two lines in each of three packages, to keep them in step, is a 2. A new surface that others will call is a 3, even in one file.
 
 Then judge **size**, which doesn't set the tier: if the work is more than about a week or has parts that could ship alone, propose splitting it into several issues before going on.
 
@@ -47,7 +51,9 @@ Worked examples:
 | --- | --- | --- | --- | --- |
 | Fix a typo in the README | 0 | 0 | 0 | T0 |
 | Bump a dependency by a patch version | 0 | 0 | 0 | T0 |
+| Add or speed up a CI workflow; the product is untouched | 0 | 0 | 0 | T0 |
 | Fix an off-by-one in one function | 1 | 1 | 1 | T1 |
+| Flip a convention that three packages share, a few lines in each | 2 | 1 | 1 | T2 |
 | Add a batch of entries to a data catalog that a lint already checks | 1 | 1 | 1 | T1 |
 | Change how one package picks a part, with new tests | 2 | 2 | 1 | T2 |
 | Add an option to an existing command | 2 | 2 | 1 | T2 |
