@@ -273,13 +273,15 @@
 - applied: yes
 
 ### G24 Why does a numbered branch with no feature folder get no check?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md Existing pieces, edit gate bullet; R8
 - why: The claim that tier 0 is indistinguishable from a not-yet-started ticket is given without saying what such a branch may do. A reader does not see why allowing it is acceptable.
 - recommendation: Say what the gate does today for a numbered branch with no folder (allows every edit), and that this change leaves it that way.
+- resolution: The gate bullet says a numbered branch with no folder is allowed every edit and stays so.
+- applied: yes
 
 ### G25 Can a ticketless remote name slip past pre-push when the pushed source is not a refs/heads/ ref?
 - status: resolved
