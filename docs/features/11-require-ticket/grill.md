@@ -364,13 +364,16 @@
 - applied: yes
 
 ### G31 Is the new R15 bypass path on ticketless branches a new mechanism where a message change would do?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: zoom-out
 - round: 3
 - targets: spec.md Bypass on a branch with no ticket, R15, bypass tests
 - why: It changes cmd_bypass and bypass.py to add a second mode, marker only with no status.yaml, only to make the .claude/sdlc.yaml and refusal-message route work. The author can already turn the setting off by editing the file directly, outside Claude gate.
 - recommendation: Either accept R15 as the one change that makes the R3 message true, or drop it and cut the /sdlc:bypass promise from the R3 message and R14. Pick one, not both a bypass mode and a hand-edit route.
+- stance: fix
+- resolution: Bypass is the one route past a refusal: Risks drops the hand-edit mention and the bypass paragraph says so; R15 stays.
+- applied: yes
 
 ### G32 The Existing pieces section is long and repeats the Approach
 - status: open
