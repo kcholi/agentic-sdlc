@@ -40,7 +40,7 @@ Three places use it, so they cannot disagree:
 
 **`sdlc start`** (`sdlc/cli.py`, `cmd_start`). When `require_ticket` is on, before it creates anything, it asks the tracker for the issue (`tracker.get(...).get_issue`, the call `sdlc issue view` already makes) and refuses if the issue's state is not `OPEN`. Any `TrackerError` (a missing issue, an unreachable or unauthenticated `gh`) is one refusal, `could not confirm that issue N is open: <the tracker's own message>`; the existing top-level handler in `sdlc/cli.py` already turns a `TrackerError` into an error exit, so `cmd_start` doesn't catch it. `tracker.get_issue` (in `sdlc/tracker.py`) also turns a response it can't read (invalid JSON, or no `state` field) into a `TrackerError`, so that case gets the same refusal. A number that belongs to a pull request is not specially handled: the check judges only the state it is given, and the CI check in #14 is where that belongs. The check runs before any branch or folder is made. Where the project's `tracker` is not one that is built (today only `github` is, so a Jira project with a `ticket_pattern` such as `[A-Z]+-\d+` has none), the check is skipped and `sdlc start` prints a one-line note that the ticket was not confirmed; the name-only checks still apply. With the setting off it makes no such call, as today.
 
-**Settings** (`sdlc/config.py`, `templates/sdlc.yaml`). Two new keys: `require_ticket` (a boolean, default `false`) and `exempt_branches` (a list of globs, default empty). A non-boolean `require_ticket` is a `ConfigError`, like the other bad values. `exempt_branches` is added to the list keys. The template carries both keys with a comment each.
+**Settings** (`sdlc/config.py`, `templates/sdlc.yaml`). Two new keys: `require_ticket` (a boolean, default `false`) and `exempt_branches` (a list of globs, default empty). A non-boolean `require_ticket`, or an `exempt_branches` entry that is not a string (YAML reads `2024` as a number and `1.10` as 1.1, so converting could exempt the wrong branch), is a `ConfigError` naming the key, like the other bad values. `exempt_branches` is added to the list keys. The template carries both keys with a comment each.
 
 **Skills.** `skills/init` asks whether to require a ticket and, if so, which branches are exempt, and writes the answers into `.claude/sdlc.yaml`. `skills/triage` gains a short note on what a "no ticket" refusal means and that triage is the way out.
 
@@ -51,7 +51,7 @@ Three places use it, so they cannot disagree:
 
 ## Requirements
 
-- **R1.** `require_ticket` defaults to `false` and `exempt_branches` to an empty list. A `require_ticket` that is not a boolean makes `config.load` raise `ConfigError` naming the key.
+- **R1.** `require_ticket` defaults to `false` and `exempt_branches` to an empty list. A `require_ticket` that is not a boolean, or an `exempt_branches` entry that is not a string, makes `config.load` raise `ConfigError` naming the key.
 - **R2.** With `require_ticket` off, the gate's decisions, the pre-push hook's results, `sdlc start`'s behaviour (including making no tracker call) and the session-start message are the same as before this change, on every branch.
 - **R3.** With it on, on a branch whose name has no ticket and is not exempt, the gate blocks an edit to a path that matches none of `open_paths`. The message names the branch and `/sdlc:triage`, and says that `.claude/sdlc.yaml` is also refused and that only the author can open the gate with `/sdlc:bypass`.
 - **R4.** In the same case, an edit to a path matching `open_paths` is allowed.
@@ -85,7 +85,7 @@ Three places use it, so they cannot disagree:
 - Session tests for the line (with the git hooks installed and with them missing, so the line is the only output), the exempt case and the numbered-no-folder case (R12).
 - Edge states for the gate (R9): a repository with no commits yet (git can't name the branch, so the lookup returns none and the gate allows the edit), and a linked worktree (the worktree's own top is the root used to match `open_paths`).
 - Failure tests: the gate with `require_ticket: maybe` (not a boolean) on an unnumbered branch warns and does not block; the session-start message prints its "can't read this project's state" line in the same case; `sdlc pre-push` with the same bad file stops with the error (R1, and Failure handling).
-- Config and template tests: the defaults, the bad type, and the template loading (R1, R13).
+- Config and template tests: the defaults, the bad types (`require_ticket: maybe`, `exempt_branches: [2024]`), and the template loading (R1, R13).
 - Not tested automatically: the wording of the `init` and `triage` skills (R14). The plugin's skill text is checked by reading it in review, and by `tests/test_templates.py` only for structure.
 
 ## Out of scope

@@ -290,7 +290,7 @@
 - applied: yes
 
 ### G26 Is a non-string entry in exempt_branches a ConfigError, or a crash?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 2
@@ -298,6 +298,8 @@
 - why: R1 and the Settings paragraph validate only that require_ticket is a boolean. config.load only checks that a list key is a list. exempt_branches: [2024] parses as an int through yamlish, and paths._compile then fails on pattern.startswith with AttributeError, not ConfigError, inside lacks_ticket after locate has returned. The gate and session catch only ConfigError and FolderError, so the fail-open guarantee does not hold, and pre-push would crash with a traceback.
 - recommendation: Require every exempt_branches entry to be a string and raise ConfigError naming the key if not. Add it to R1 and to the config tests. Alternatively say lacks_ticket coerces entries to str.
 - stance: fix
+- resolution: A non-string exempt_branches entry is a ConfigError naming the key; R1, Settings and the config tests say so.
+- applied: yes
 
 ### G27 Does the sdlc start not-OPEN check handle a pull request number or an unexpected state value?
 - status: resolved
