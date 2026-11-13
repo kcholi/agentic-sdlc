@@ -95,13 +95,16 @@
 - applied: yes
 
 ### G10 The gate fail-open on a bad settings file has no test, and neither do the new failure paths
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
 - targets: spec.md Failure handling and Testing
 - why: The spec promises that a broken settings file or a bad require_ticket value makes the gate and the session hook warn and not block, and that sdlc start refuses cleanly when gh is down. No listed test covers any of these. locate raises ConfigError before lacks_ticket runs, so a mistake in the ordering would block edits or crash.
 - recommendation: Add tests: (a) the gate with an invalid require_ticket on an unnumbered branch gives a warning and no block; (b) the session hook gives its "can not read" line; (c) sdlc start with a tracker that raises TrackerError creates no branch or folder and exits non-zero; (d) pre-push with a bad config stops.
+- stance: fix
+- resolution: Failure tests for a bad require_ticket added to Testing (gate, session hook, pre-push); the start/TrackerError test came with G11.
+- applied: yes
 
 ### G11 sdlc start cannot tell a missing issue from an unreachable tracker, and the OPEN check is underspecified
 - status: resolved
