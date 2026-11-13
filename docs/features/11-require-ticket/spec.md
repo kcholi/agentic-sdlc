@@ -93,8 +93,8 @@ Three places use it, so they cannot disagree:
 - A `sdlc start` test with a fake tracker: with a tracker that has no implementation the check is skipped with a note and `start` proceeds; a closed issue, a tracker response that can't be read (the `get_issue` test), and a tracker that raises `TrackerError` (which stands for a missing issue and for an unreachable `gh`) are each refused with a non-zero exit and leave no branch or folder; an open issue proceeds; setting off makes no tracker call (R2, R11).
 - Session tests for the line (with the git hooks installed and with them missing, so the line is the only output), the exempt case and the numbered-no-folder case (R12).
 - Edge states for the gate (R9): a repository with no commits yet (git can't name the branch, so the lookup returns none and the gate allows the edit), and a linked worktree (the worktree's own top is the root used to match `open_paths`).
-- Failure tests: the gate with `require_ticket: maybe` (not a boolean) on an unnumbered branch warns and does not block; the session-start message prints its "can't read this project's state" line in the same case; `sdlc pre-push` with the same bad file stops with the error (R1, and Failure handling).
-- Config and template tests: the defaults, the bad types (`require_ticket: maybe`, `exempt_branches: [2024]`), and the template loading (R1, R13).
+- Bad settings (R1 and Failure handling): `config.load` rejects `require_ticket: maybe` and `exempt_branches: [2024]` with a `ConfigError` naming the key; with the first of these on an unnumbered branch the gate warns and does not block, the session-start message prints its "can't read this project's state" line, and `sdlc pre-push` stops with the error.
+- Defaults and template: `require_ticket` is false and `exempt_branches` empty when absent, and the template loads (R1, R13).
 - Not tested automatically: the wording of the `init` and `triage` skills (R14). The plugin's skill text is checked by reading it in review, and by `tests/test_templates.py` only for structure.
 
 ## Out of scope

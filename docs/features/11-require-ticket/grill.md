@@ -397,13 +397,15 @@
 - recommendation: Keep only a link to intent.md and a pointer to #14 in Out of scope.
 
 ### G34 Are the extra test bullets for gate edge states and bad config duplicated?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 3
 - targets: spec.md Testing, Edge states, Failure tests, Config and template tests
 - why: The bad require_ticket value is tested in the Failure tests bullet and again in the Config bullet. The no-commits and worktree cases test existing lookup behaviour this change does not alter.
 - recommendation: Merge the bad-config checks into one bullet. Keep the no-commits case, because R9 names it. Drop the worktree test unless this change touches root handling.
+- resolution: The bad-settings tests are merged into one bullet; the no-commits and worktree cases stay.
+- applied: yes
 
 ### G35 Which ticket is meant: a name-prefix id, an issue, or a feature folder?
 - status: resolved
@@ -452,13 +454,15 @@
 - applied: yes
 
 ### G39 What are stale git hooks, and what does sdlc accept do?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 3
 - targets: spec.md Existing pieces session-start bullet and edit gate bullet
 - why: Stale is never defined. sdlc accept is used as a known command, and its relation to the grill and to the accepted-document lines is not explained.
 - recommendation: Give stale a short gloss. Add a line on sdlc accept and the accepted-document-changed check.
+- resolution: The Existing pieces trim (G32) glosses stale hooks and sdlc accept; no further change.
+- applied: yes
 
 ### G40 Is 11_foo or 2024cleanup ticketed? The spec description of starts with an id does not match ticket_from_branch
 - status: resolved
