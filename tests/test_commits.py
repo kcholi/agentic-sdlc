@@ -1,0 +1,351 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from sdlc import commits, config
+from tests.conftest import git
+
+ROOT = Path(__file__).resolve().parent.parent
+SDLC = ROOT / "bin" / "sdlc"
+
+
+def cfg(**over):
+    out = config.load("/nonexistent")
+    out.update(over)
+    return out
+
+
+def sdlc(*args: str, cwd: Path, stdin: str = ""):
+    return subprocess.run(
+        [sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True, text=True
+    )
+
+
+@pytest.mark.parametrize(
+    "kind", ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore",
+             "revert"]
+)
+def test_each_conventional_type_is_accepted(kind):
+    assert commits.check(f"{kind}: do a thing\n\nRefs: #34\n", "34", [], cfg()) == []
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["feat(engine): axles stop inside a wheel's hole", "fix(gate)!: block earlier", "feat!: new"],
+)
+def test_scope_and_breaking_mark_are_accepted(header):
+    assert commits.check(f"{header}\n\nRefs: #34\n", "34", [], cfg()) == []
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["update stuff", "Feat: capital type", "feature: not a type", "feat:no space", "feat: ",
+     "feat(): empty scope"],
+)
+def test_a_header_outside_the_conventional_form_is_a_problem(header):
+    problems = commits.check(f"{header}\n\nRefs: #34\n", "34", [], cfg())
+    assert any("conventional" in problem for problem in problems)
+
+
+def test_a_missing_ticket_is_a_problem_on_a_ticket_branch():
+    problems = commits.check("feat: a thing\n", "34", [], cfg())
+    assert any("Refs: #34" in problem for problem in problems)
+
+
+def test_the_wrong_ticket_is_a_problem():
+    problems = commits.check("feat: a thing\n\nRefs: #35\n", "34", [], cfg())
+    assert any("#34" in problem for problem in problems)
+
+
+def test_several_tickets_may_be_named_if_the_branchs_is_among_them():
+    assert commits.check("feat: a thing\n\nRefs: #12, #34\n", "34", [], cfg()) == []
+
+
+def test_a_branch_with_no_ticket_needs_only_the_form():
+    assert commits.check("feat: a thing\n", None, [], cfg()) == []
+    assert commits.check("a thing\n", None, [], cfg()) != []
+
+
+def test_a_jira_style_ticket_has_no_hash():
+    assert commits.check("feat: a thing\n\nRefs: PROJ-123\n", "PROJ-123", [], cfg()) == []
+    problems = commits.check("feat: a thing\n", "PROJ-123", [], cfg())
+    assert any("Refs: PROJ-123" in problem for problem in problems)
+
+
+BREAKING = dict(breaking_paths=["packages/**/schemas/**"])
+SCHEMA = ["packages/engine/src/schemas/part.py"]
+
+
+def test_a_breaking_path_needs_the_breaking_mark():
+    problems = commits.check("feat: widen RailLength\n\nRefs: #34\n", "34", SCHEMA, cfg(**BREAKING))
+    assert any("breaking" in problem for problem in problems)
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "feat!: widen RailLength\n\nRefs: #34\n",
+        "feat: widen RailLength\n\nBREAKING CHANGE: RailLength goes to 32\nRefs: #34\n",
+    ],
+)
+def test_either_breaking_mark_satisfies_a_breaking_path(message):
+    assert commits.check(message, "34", SCHEMA, cfg(**BREAKING)) == []
+
+
+def test_another_path_needs_no_breaking_mark():
+    message = "feat: a thing\n\nRefs: #34\n"
+    assert commits.check(message, "34", ["src/a.py"], cfg(**BREAKING)) == []
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["Merge branch 'main' into 34-build-mode\n", "Merge pull request #9 from x/y\n",
+     'Revert "feat: a thing"\n\nThis reverts commit abc.\n'],
+)
+def test_merges_and_git_reverts_are_not_checked(message):
+    assert commits.check(message, "34", [], cfg()) == []
+
+
+def test_git_comment_lines_are_ignored():
+    message = "feat: a thing\n\nRefs: #34\n# Please enter the commit message\n# On branch x\n"
+    assert commits.check(message, "34", [], cfg()) == []
+
+
+def test_the_footer_is_added_once():
+    once = commits.add_refs("feat: a thing\n", "34")
+    assert once == "feat: a thing\n\nRefs: #34\n"
+    assert commits.add_refs(once, "34") == once
+
+
+def test_the_footer_joins_existing_footers():
+    message = "feat: a thing\n\nBody text.\n\nCo-authored-by: A <a@example.invalid>\n"
+    assert commits.add_refs(message, "34") == (
+        "feat: a thing\n\nBody text.\n\nCo-authored-by: A <a@example.invalid>\nRefs: #34\n"
+    )
+
+
+def test_the_footer_goes_before_gits_comments():
+    message = "feat: a thing\n\n# Please enter the commit message\n"
+    assert commits.add_refs(message, "34") == (
+        "feat: a thing\n\nRefs: #34\n\n# Please enter the commit message\n"
+    )
+
+
+def test_an_empty_message_gets_no_footer():
+    message = "\n# Please enter the commit message\n"
+    assert commits.add_refs(message, "34") == message
+
+
+def test_another_tickets_footer_is_left_for_the_check_to_report():
+    message = "feat: a thing\n\nRefs: #35\n"
+    assert commits.add_refs(message, "34") == message
+
+
+def test_no_ticket_means_no_footer():
+    assert commits.add_refs("feat: a thing\n", None) == "feat: a thing\n"
+
+
+@pytest.mark.parametrize(
+    ("message", "working"),
+    [
+        ("test: red tests for batch 2\n\nWorking: red\nRefs: #34\n", True),
+        ("fixup! feat: a thing\n", True),
+        ("squash! feat: a thing\n", True),
+        ("wip: half way\n", True),
+        ("WIP half way\n", True),
+        ("feat: a thing\n\nRefs: #34\n", False),
+        ("docs: what working means\n\nRefs: #34\n", False),
+    ],
+)
+def test_working_commits_are_told_apart(message, working):
+    assert commits.is_working(message) is working
+
+
+def test_a_working_commit_passes_the_message_check():
+    message = "test: red tests for batch 2\n\nWorking: red\nRefs: #34\n"
+    assert commits.check(message, "34", [], cfg()) == []
+
+
+# The commands, as git's hooks run them.
+
+
+def test_commit_msg_adds_the_footer_and_passes(feature: Path):
+    repo = feature.parents[2]
+    file = repo / ".git" / "COMMIT_EDITMSG"
+    file.write_text("feat: a thing\n")
+    result = sdlc("commit-msg", str(file), cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert file.read_text() == "feat: a thing\n\nRefs: #34\n"
+
+
+def test_commit_msg_rejects_a_bad_header_and_says_why(feature: Path):
+    repo = feature.parents[2]
+    file = repo / ".git" / "COMMIT_EDITMSG"
+    file.write_text("did a thing\n")
+    result = sdlc("commit-msg", str(file), cwd=repo)
+    assert result.returncode == 1
+    assert "conventional" in result.stderr
+    assert "feat(scope): subject" in result.stderr
+
+
+def test_commit_msg_checks_staged_paths_for_the_breaking_mark(feature: Path):
+    repo = feature.parents[2]
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text('breaking_paths: ["schemas/**"]\n')
+    (repo / "schemas").mkdir()
+    (repo / "schemas" / "part.py").write_text("x = 1\n")
+    git(repo, "add", "schemas")
+    file = repo / ".git" / "COMMIT_EDITMSG"
+    file.write_text("feat: widen\n")
+    assert sdlc("commit-msg", str(file), cwd=repo).returncode == 1
+    file.write_text("feat!: widen\n")
+    assert sdlc("commit-msg", str(file), cwd=repo).returncode == 0
+
+
+def test_commit_msg_off_a_ticket_branch_checks_only_the_form(repo: Path):
+    file = repo / ".git" / "COMMIT_EDITMSG"
+    file.write_text("feat: a thing\n")
+    assert sdlc("commit-msg", str(file), cwd=repo).returncode == 0
+    assert file.read_text() == "feat: a thing\n"
+
+
+def commit(repo: Path, message: str, name: str = "a.txt") -> str:
+    path = repo / name
+    path.write_text((path.read_text() if path.exists() else "") + message)
+    git(repo, "add", name)
+    git(repo, "commit", "-q", "-m", message)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def test_commit_check_passes_a_clean_range(feature: Path):
+    repo = feature.parents[2]
+    commit(repo, "feat: a thing\n\nRefs: #34")
+    commit(repo, "docs: explain it\n\nRefs: #34")
+    result = sdlc("commit-check", "--range", "main..HEAD", cwd=repo)
+    assert result.returncode == 0, result.stderr
+
+
+def test_commit_check_names_each_bad_commit(feature: Path):
+    repo = feature.parents[2]
+    commit(repo, "feat: a thing\n\nRefs: #34")
+    bad = commit(repo, "did another thing")
+    working = commit(repo, "test: red\n\nWorking: red\nRefs: #34")
+    result = sdlc("commit-check", "--range", "main..HEAD", cwd=repo)
+    assert result.returncode == 1
+    assert bad[:7] in result.stderr
+    assert working[:7] in result.stderr
+    assert "working commit" in result.stderr
+
+
+def test_commit_check_allows_working_commits_when_asked(feature: Path):
+    repo = feature.parents[2]
+    commit(repo, "test: red\n\nWorking: red\nRefs: #34")
+    args = ["commit-check", "--range", "main..HEAD", "--allow-working"]
+    assert sdlc(*args, cwd=repo).returncode == 0
+
+
+def test_commit_check_takes_the_ticket_from_a_named_branch(feature: Path):
+    repo = feature.parents[2]
+    commit(repo, "feat: a thing\n\nRefs: #34")
+    git(repo, "switch", "-q", "--detach")
+    args = ["commit-check", "--range", "main..HEAD", "--branch", "34-build-mode"]
+    assert sdlc(*args, cwd=repo).returncode == 0
+    args[-1] = "35-other"
+    assert sdlc(*args, cwd=repo).returncode == 1
+
+
+ZERO = "0" * 40
+
+
+def test_pre_push_rejects_a_working_commit(feature: Path):
+    repo = feature.parents[2]
+    commit(repo, "feat: a thing\n\nRefs: #34")
+    head = commit(repo, "test: red\n\nWorking: red\nRefs: #34")
+    line = f"refs/heads/34-build-mode {head} refs/heads/34-build-mode {ZERO}\n"
+    result = sdlc("pre-push", cwd=repo, stdin=line)
+    assert result.returncode == 1
+    assert "working commit" in result.stderr
+    assert "sdlc tidy" in result.stderr
+
+
+def test_pre_push_passes_tidy_commits(feature: Path):
+    repo = feature.parents[2]
+    head = commit(repo, "feat: a thing\n\nRefs: #34")
+    line = f"refs/heads/34-build-mode {head} refs/heads/34-build-mode {ZERO}\n"
+    assert sdlc("pre-push", cwd=repo, stdin=line).returncode == 0
+
+
+def test_pre_push_checks_only_what_the_remote_lacks(feature: Path):
+    repo = feature.parents[2]
+    old = commit(repo, "an old bad message that was pushed long ago")
+    head = commit(repo, "feat: a thing\n\nRefs: #34")
+    line = f"refs/heads/34-build-mode {head} refs/heads/34-build-mode {old}\n"
+    assert sdlc("pre-push", cwd=repo, stdin=line).returncode == 0
+
+
+def test_pre_push_ignores_a_branch_deletion_and_tags(feature: Path):
+    repo = feature.parents[2]
+    head = commit(repo, "not conventional")
+    lines = (
+        f"(delete) {ZERO} refs/heads/34-build-mode {head}\n"
+        f"refs/tags/v1 {head} refs/tags/v1 {ZERO}\n"
+    )
+    assert sdlc("pre-push", cwd=repo, stdin=lines).returncode == 0
+
+
+def test_hooks_install_then_git_runs_them(feature: Path):
+    repo = feature.parents[2]
+    git(repo, "config", "--unset", "core.hooksPath")
+    result = sdlc("hooks", "install", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert sdlc("hooks", "status", cwd=repo).stdout.strip() == "installed"
+
+    (repo / "a.txt").write_text("a\n")
+    git(repo, "add", "a.txt")
+    bad = subprocess.run(
+        ["git", "commit", "-q", "-m", "did a thing"], cwd=repo, capture_output=True, text=True
+    )
+    assert bad.returncode != 0
+    assert "conventional" in bad.stderr
+    git(repo, "commit", "-q", "-m", "feat: a thing")
+    assert git(repo, "log", "-1", "--format=%B").strip() == "feat: a thing\n\nRefs: #34"
+
+
+def test_hooks_status_before_install_is_missing(repo: Path):
+    git(repo, "config", "--unset", "core.hooksPath")
+    assert sdlc("hooks", "status", cwd=repo).stdout.strip() == "missing"
+
+
+def test_hooks_install_leaves_someone_elses_hook_alone(repo: Path):
+    git(repo, "config", "--unset", "core.hooksPath")
+    theirs = repo / ".git" / "hooks" / "commit-msg"
+    theirs.parent.mkdir(exist_ok=True)
+    theirs.write_text("#!/bin/sh\nexit 0\n")
+    result = sdlc("hooks", "install", cwd=repo)
+    assert result.returncode == 1
+    assert "commit-msg" in result.stderr
+    assert theirs.read_text() == "#!/bin/sh\nexit 0\n"
+
+
+def test_hooks_install_twice_is_fine(repo: Path):
+    git(repo, "config", "--unset", "core.hooksPath")
+    assert sdlc("hooks", "install", cwd=repo).returncode == 0
+    assert sdlc("hooks", "install", cwd=repo).returncode == 0
+
+
+def test_installed_hooks_serve_a_worktree_too(feature: Path, tmp_path: Path):
+    repo = feature.parents[2]
+    git(repo, "config", "--unset", "core.hooksPath")
+    sdlc("hooks", "install", cwd=repo)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "docs: status")
+    git(repo, "switch", "-q", "main")
+    tree = tmp_path / "trees" / "34-build-mode"
+    git(repo, "worktree", "add", "-q", str(tree), "34-build-mode")
+    assert sdlc("hooks", "status", cwd=tree).stdout.strip() == "installed"
+    (tree / "b.txt").write_text("b\n")
+    git(tree, "add", "b.txt")
+    git(tree, "commit", "-q", "-m", "feat: from the worktree")
+    assert "Refs: #34" in git(tree, "log", "-1", "--format=%B")

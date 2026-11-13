@@ -1,0 +1,442 @@
+import json
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from sdlc import status, tiers
+from tests.conftest import git
+
+ROOT = Path(__file__).resolve().parent.parent
+SDLC = ROOT / "bin" / "sdlc"
+
+FAKE_GH = """#!/usr/bin/env python3
+import json, os, sys
+with open(os.environ["FAKE_GH_LOG"], "a") as handle:
+    handle.write(json.dumps(sys.argv[1:]) + "\\n")
+args = sys.argv[1:]
+if args[:2] == ["issue", "view"]:
+    print(json.dumps({"number": 34, "title": "Build mode", "body": "", "state": "OPEN",
+                      "labels": [{"name": "tier:1"}, {"name": "stage:review"}]}))
+elif args[:2] == ["pr", "view"]:
+    print(json.dumps({"number": 40, "state": "OPEN", "isDraft": True, "url": "u"}))
+"""
+
+
+@pytest.fixture
+def gh(tmp_path: Path, monkeypatch):
+    bin_dir = tmp_path / "fake-bin"
+    bin_dir.mkdir()
+    script = bin_dir / "gh"
+    script.write_text(FAKE_GH)
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "gh.log"
+    log.write_text("")
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("FAKE_GH_LOG", str(log))
+    return lambda: [json.loads(line) for line in log.read_text().splitlines()]
+
+
+def sdlc(*args: str, cwd: Path):
+    return subprocess.run(
+        [sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True
+    )
+
+
+def ok(*args: str, cwd: Path) -> str:
+    result = sdlc(*args, cwd=cwd)
+    assert result.returncode == 0, result.stderr + result.stdout
+    return result.stdout
+
+
+def building(feature: Path, gates: list[str] | None = None, tier: int = 1) -> Path:
+    """The ticket at its build stage, with a plan accepted and the project's gates set."""
+    repo = feature.parents[2]
+    (feature / "plan.md").write_text("# plan\n")
+    data = status.new(issue="34", slug="build-mode", tier=tier, reasons=[])
+    status.record_acceptance(data, feature, "plan", date="2026-11-15")
+    status.set_stage(data, "build")
+    status.save(feature, data)
+    (repo / ".claude").mkdir(exist_ok=True)
+    lines = "".join(f"  - {gate}\n" for gate in gates or ["test -f src/app.py"])
+    (repo / ".claude" / "sdlc.yaml").write_text(f"gates:\n{lines}")
+    (repo / "src").mkdir()
+    (repo / "tests").mkdir()
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "docs(plan): accept the plan\n\nAccepted: plan\nRefs: #34")
+    return repo
+
+
+def count(repo: Path) -> int:
+    return int(git(repo, "rev-list", "--count", "HEAD"))
+
+
+RED = "test -f src/app.py"  # fails until the code exists
+
+
+def test_red_records_the_failing_tests_in_a_working_commit(feature: Path):
+    repo = building(feature)
+    (repo / "tests" / "test_app.sh").write_text(RED + "\n")
+    (repo / "stray.txt").write_text("not part of the batch\n")
+    before = count(repo)
+    out = ok("batch", "red", "--batch", "1", "--test", RED, "--path", "tests/test_app.sh", cwd=repo)
+    assert "red" in out
+    assert count(repo) == before + 1
+    message = git(repo, "log", "-1", "--format=%B")
+    assert message.splitlines()[0] == "test: red tests for batch 1"
+    assert "Working: red" in message
+    assert "Refs: #34" in message
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert sorted(files) == ["docs/features/34-build-mode/status.yaml", "tests/test_app.sh"]
+    assert status.load(feature)["build"] == {"batch": 1, "phase": "red", "failed": [RED]}
+
+
+def test_red_refuses_a_test_that_passes_before_the_code_exists(feature: Path):
+    repo = building(feature)
+    (repo / "tests" / "test_app.sh").write_text("true\n")
+    before = count(repo)
+    result = sdlc(
+        "batch", "red", "--batch", "1", "--test", "true", "--test", RED,
+        "--path", "tests/test_app.sh", cwd=repo,
+    )  # fmt: skip
+    assert result.returncode == 1
+    assert "passes before the code exists" in result.stderr
+    assert "`true`" in result.stderr
+    assert count(repo) == before
+    assert status.load(feature)["build"] == {}
+
+
+def test_red_needs_a_test_and_a_path(feature: Path):
+    repo = building(feature)
+    assert sdlc("batch", "red", "--batch", "1", cwd=repo).returncode != 0
+
+
+def test_red_is_refused_outside_the_build_stage(feature: Path):
+    repo = building(feature)
+    data = status.load(feature)
+    status.set_stage(data, "plan")
+    status.save(feature, data)
+    result = sdlc("batch", "red", "--batch", "1", "--test", RED, "--path", "tests", cwd=repo)
+    assert result.returncode == 1
+    assert "build" in result.stderr
+
+
+def red_then_code(repo: Path) -> None:
+    (repo / "tests" / "test_app.sh").write_text(RED + "\n")
+    ok("batch", "red", "--batch", "1", "--test", RED, "--path", "tests/test_app.sh", cwd=repo)
+    (repo / "src" / "app.py").write_text("x = 2\n")
+
+
+def test_green_folds_the_batch_into_one_commit(feature: Path):
+    repo = building(feature)
+    before = count(repo)
+    red_then_code(repo)
+    out = ok("batch", "green", "--batch", "1", "--message", "feat(app): set x to 2", cwd=repo)
+    assert "one commit" in out
+    assert count(repo) == before + 1
+    message = git(repo, "log", "-1", "--format=%B")
+    assert message.splitlines()[0] == "feat(app): set x to 2"
+    assert "Refs: #34" in message
+    assert "Working:" not in message
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert sorted(files) == [
+        "docs/features/34-build-mode/status.yaml", "src/app.py", "tests/test_app.sh",
+    ]  # fmt: skip
+    assert git(repo, "status", "--porcelain") == ""
+    assert status.load(feature)["build"] == {"batch": 1, "phase": "green", "failed": []}
+    assert status.load(feature)["stage"] == "build"
+    assert sdlc("commit-check", "--range", "main..HEAD", cwd=repo).returncode == 0
+
+
+def test_green_refuses_a_failing_gate_and_changes_nothing(feature: Path):
+    repo = building(feature, gates=["true", "echo lint broke >&2; exit 4", "true"])
+    red_then_code(repo)
+    before = git(repo, "rev-parse", "HEAD")
+    result = sdlc("batch", "green", "--batch", "1", "--message", "feat(app): set x", cwd=repo)
+    assert result.returncode == 1
+    assert "exit 4" in result.stderr
+    assert "lint broke" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == before
+    assert status.load(feature)["build"]["phase"] == "red"
+    assert (repo / "src" / "app.py").exists()
+
+
+def test_green_refuses_a_message_outside_the_form_before_doing_anything(feature: Path):
+    repo = building(feature)
+    red_then_code(repo)
+    before = git(repo, "rev-parse", "HEAD")
+    result = sdlc("batch", "green", "--batch", "1", "--message", "set x to 2", cwd=repo)
+    assert result.returncode == 1
+    assert "conventional" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == before
+
+
+def test_green_with_no_gates_says_so_and_goes_on(feature: Path):
+    repo = building(feature)
+    (repo / ".claude" / "sdlc.yaml").write_text("gates: []\n")
+    git(repo, "commit", "-qam", "chore: no gates\n\nRefs: #34")
+    red_then_code(repo)
+    result = sdlc("batch", "green", "--batch", "1", "--message", "feat(app): set x", cwd=repo)
+    assert result.returncode == 0
+    assert "no gate commands" in result.stderr
+
+
+def test_the_last_batch_moves_the_ticket_to_review(feature: Path):
+    repo = building(feature)
+    red_then_code(repo)
+    out = ok("batch", "green", "--batch", "1", "--message", "feat(app): set x", "--last", cwd=repo)
+    assert "stage: review" in out
+    assert status.load(feature)["stage"] == "review"
+
+
+def test_a_batch_with_tests_after_or_none_is_one_plain_commit(feature: Path):
+    repo = building(feature)
+    before = count(repo)
+    (repo / "src" / "app.py").write_text("x = 2\n")
+    ok("batch", "green", "--batch", "1", "--message", "docs(app): explain x", cwd=repo)
+    assert count(repo) == before + 1
+
+
+def test_green_with_nothing_to_commit_is_refused(feature: Path):
+    repo = building(feature, gates=["true"])
+    result = sdlc("batch", "green", "--batch", "1", "--message", "feat(app): nothing", cwd=repo)
+    assert result.returncode == 1
+    assert "nothing to commit" in result.stderr
+
+
+def working(repo: Path, name: str) -> None:
+    (repo / name).write_text(name)
+    git(repo, "add", name)
+    git(repo, "commit", "-q", "-m", f"test: wip {name}\n\nWorking: wip\nRefs: #34")
+
+
+def test_tidy_folds_several_working_commits(feature: Path):
+    repo = building(feature)
+    before = count(repo)
+    working(repo, "a.txt")
+    working(repo, "b.txt")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "fixup! test: wip a.txt")
+    ok("tidy", "--message", "feat(app): a and b", cwd=repo)
+    assert count(repo) == before + 1
+    assert sorted(git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()) == [
+        "a.txt", "b.txt",
+    ]  # fmt: skip
+
+
+def test_tidy_leaves_a_pushed_commit_alone(feature: Path, tmp_path: Path):
+    repo = building(feature)
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    working(repo, "a.txt")
+    git(repo, "push", "-q", "-u", "origin", "34-build-mode")
+    pushed = git(repo, "rev-parse", "HEAD")
+    working(repo, "b.txt")
+    ok("tidy", "--message", "feat(app): b", cwd=repo)
+    assert git(repo, "rev-parse", "HEAD~1") == pushed
+    assert git(repo, "show", "--name-only", "--format=", "HEAD").splitlines() == ["b.txt"]
+
+
+def test_tidy_refuses_when_an_acceptance_commit_sits_among_the_working_ones(feature: Path):
+    repo = building(feature)
+    working(repo, "a.txt")
+    (feature / "plan.md").write_text("# plan, changed\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m",
+        "docs(plan): accept the changed plan\n\nAccepted: plan\nRefs: #34")  # fmt: skip
+    kept = git(repo, "rev-parse", "--short", "HEAD")
+    working(repo, "b.txt")
+    before = git(repo, "rev-parse", "HEAD")
+    result = sdlc("tidy", "--message", "feat(app): a and b", cwd=repo)
+    assert result.returncode == 1
+    assert kept in result.stderr
+    assert "accept the changed plan" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == before
+
+
+def test_a_tidy_whose_commit_fails_is_undone(feature: Path, tmp_path: Path):
+    repo = building(feature)
+    working(repo, "a.txt")
+    before = git(repo, "rev-parse", "HEAD")
+    hooks = tmp_path / "failing-hooks"
+    hooks.mkdir()
+    hook = hooks / "pre-commit"
+    hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n")
+    hook.chmod(hook.stat().st_mode | stat.S_IEXEC)
+    git(repo, "config", "core.hooksPath", str(hooks))
+    result = sdlc("tidy", "--message", "feat(app): a", cwd=repo)
+    assert result.returncode == 1
+    assert "hook says no" in result.stderr
+    assert "undone" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == before
+    assert git(repo, "status", "--porcelain") == ""
+
+
+def test_tidy_with_no_working_commits_and_a_clean_tree_is_refused(feature: Path):
+    repo = building(feature)
+    result = sdlc("tidy", "--message", "feat(app): nothing", cwd=repo)
+    assert result.returncode == 1
+    assert "nothing to" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("stage", "skill"),
+    [
+        ("intent", "brainstorm"),
+        ("spec", "brainstorm"),
+        ("plan", "brainstorm"),
+        ("grill-spec", "grill"),
+        ("grill-plan", "grill"),
+        ("build", "build"),
+        ("review", "ship"),
+    ],
+)
+def test_next_names_the_skill_for_the_stage(feature: Path, gh, stage, skill):
+    repo = feature.parents[2]
+    data = status.new(issue="34", slug="build-mode", tier=3, reasons=[])
+    status.set_stage(data, stage)
+    status.save(feature, data)
+    out = ok("next", cwd=repo)
+    assert f"skill: sdlc:{skill}" in out
+    assert f"stage: {stage}" in out
+
+
+def test_next_at_done_has_nothing_to_run(feature: Path, gh):
+    repo = feature.parents[2]
+    data = status.new(issue="34", slug="build-mode", tier=1, reasons=[])
+    status.set_stage(data, "done")
+    status.save(feature, data)
+    assert "skill: none" in ok("next", cwd=repo)
+
+
+def test_next_off_a_ticket_branch_points_at_triage(repo: Path):
+    assert "skill: sdlc:triage" in ok("next", cwd=repo)
+
+
+def test_next_puts_a_stage_the_tier_lacks_right(feature: Path, gh):
+    repo = feature.parents[2]
+    data = status.new(issue="34", slug="build-mode", tier=1, reasons=[])
+    status.set_stage(data, "spec")
+    status.save(feature, data)
+    out = ok("next", cwd=repo)
+    assert "stage: plan" in out
+    assert status.load(feature)["stage"] == "plan"
+
+
+def test_next_rewrites_labels_that_disagree_with_the_file(feature: Path, gh):
+    repo = feature.parents[2]
+    data = status.new(issue="34", slug="build-mode", tier=2, reasons=[])
+    status.set_stage(data, "spec")
+    status.save(feature, data)
+    ok("next", cwd=repo)
+    edit = [call for call in gh() if call[:2] == ["issue", "edit"]][0]
+    assert edit[edit.index("--add-label") + 1] == "tier:2,stage:spec"
+    assert edit[edit.index("--remove-label") + 1] == "tier:1,stage:review"
+
+
+def test_next_names_a_changed_accepted_artifact_first(feature: Path, gh):
+    repo = building(feature)
+    (feature / "plan.md").write_text("# plan, changed\n")
+    out = ok("next", cwd=repo)
+    assert "plan.md changed since it was accepted" in out
+
+
+def at_review(feature: Path, gates: list[str] | None = None) -> Path:
+    repo = building(feature, gates=gates or ["true"])
+    data = status.load(feature)
+    status.set_stage(data, "review")
+    status.save(feature, data)
+    git(repo, "commit", "-qam", "feat(app): the work\n\nRefs: #34")
+    return repo
+
+
+def test_ship_commits_the_summary_marks_the_pr_ready_and_finishes(feature: Path, gh):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    (repo / "pr-body.md").write_text("Closes #34\n\n## Testing\nran it\n")
+    out = ok("ship", "--pr-body", "pr-body.md", "--no-push", cwd=repo)
+    assert "stage: done" in out
+    assert "pr: u" in out
+    assert status.load(feature)["stage"] == "done"
+    message = git(repo, "log", "-1", "--format=%B")
+    assert message.splitlines()[0] == "docs: summary of the work"
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert sorted(files) == [
+        "docs/features/34-build-mode/status.yaml", "docs/features/34-build-mode/summary.md",
+    ]  # fmt: skip
+    calls = gh()
+    assert ["pr", "ready", "34-build-mode"] in calls
+    assert any(call[0] == "api" and "PATCH" in call for call in calls)
+
+
+def test_ship_refuses_a_failing_gate(feature: Path, gh):
+    repo = at_review(feature, gates=["echo tests broke >&2; exit 2"])
+    (feature / "summary.md").write_text("# Summary\n")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "tests broke" in result.stderr
+    assert status.load(feature)["stage"] == "review"
+    assert gh() == []
+
+
+def test_ship_needs_the_summary(feature: Path, gh):
+    repo = at_review(feature)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "summary.md" in result.stderr
+
+
+def test_ship_refuses_before_review(feature: Path, gh):
+    repo = building(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "review" in result.stderr
+
+
+def test_ship_refuses_an_accepted_artifact_that_changed(feature: Path, gh):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    (feature / "plan.md").write_text("# plan, changed\n")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "plan.md" in result.stderr
+    assert "accepted" in result.stderr
+
+
+def test_ship_refuses_working_commits(feature: Path, gh):
+    repo = at_review(feature)
+    working(repo, "a.txt")
+    (feature / "summary.md").write_text("# Summary\n")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "working commit" in result.stderr
+
+
+def test_ship_goes_on_when_github_is_unreachable(feature: Path, monkeypatch, tmp_path: Path):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    empty = tmp_path / "empty-bin"
+    empty.mkdir()
+    git_dir = str(Path(subprocess.run(["which", "git"], capture_output=True, text=True).stdout
+                       .strip()).parent)  # fmt: skip
+    path = os.pathsep.join([str(empty), git_dir, "/usr/bin", "/bin"])
+    env = {**os.environ, "PATH": path}
+    (empty / "gh").write_text("#!/bin/sh\necho offline >&2\nexit 1\n")
+    (empty / "gh").chmod(0o755)
+    result = subprocess.run(
+        [sys.executable, str(SDLC), "ship", "--no-push"], cwd=repo, capture_output=True, text=True,
+        env=env,
+    )  # fmt: skip
+    assert result.returncode == 0, result.stderr
+    assert status.load(feature)["stage"] == "done"
+    assert "offline" in result.stderr
+
+
+def test_every_stage_of_every_tier_leads_somewhere():
+    for tier in range(4):
+        for stage in tiers.stages_for(tier):
+            assert stage in status.STAGES

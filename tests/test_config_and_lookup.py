@@ -1,0 +1,146 @@
+from pathlib import Path
+
+import pytest
+
+from sdlc import config, lookup
+from tests.conftest import git
+
+
+def write_config(root: Path, text: str) -> None:
+    (root / ".claude").mkdir(exist_ok=True)
+    (root / ".claude" / "sdlc.yaml").write_text(text)
+
+
+def test_a_project_with_no_file_gets_the_defaults(tmp_path: Path):
+    cfg = config.load(tmp_path)
+    assert cfg["tracker"] == "github"
+    assert cfg["ticket_pattern"] == r"\d+"
+    assert cfg["features_dir"] == "docs/features"
+    assert cfg["open_paths"] == ["docs/**"]
+    assert cfg["gates"] == []
+    assert cfg["tier_rules"] == []
+    assert cfg["worktrees"] == {"mode": "never", "dir": "../{repo}-worktrees", "setup": []}
+    assert cfg["mutation"] == {"ci_only": False, "tools": []}
+    assert cfg["models"] == {}
+
+
+def test_a_file_overrides_only_what_it_names(tmp_path: Path):
+    write_config(tmp_path, "features_dir: features\nworktrees:\n  mode: always\n")
+    cfg = config.load(tmp_path)
+    assert cfg["features_dir"] == "features"
+    assert cfg["worktrees"] == {"mode": "always", "dir": "../{repo}-worktrees", "setup": []}
+    assert cfg["open_paths"] == ["docs/**"]
+
+
+def test_model_overrides_are_read(tmp_path: Path):
+    write_config(tmp_path, "models: {naive-reader: haiku}\n")
+    assert config.load(tmp_path)["models"] == {"naive-reader": "haiku"}
+
+
+def test_an_unknown_key_is_refused_by_name(tmp_path: Path):
+    write_config(tmp_path, "feature_dir: features\n")
+    with pytest.raises(config.ConfigError, match="feature_dir"):
+        config.load(tmp_path)
+
+
+def test_an_unknown_worktree_mode_is_refused(tmp_path: Path):
+    write_config(tmp_path, "worktrees:\n  mode: sometimes\n")
+    with pytest.raises(config.ConfigError, match="mode"):
+        config.load(tmp_path)
+
+
+def test_a_ticket_pattern_that_is_not_a_regex_is_refused(tmp_path: Path):
+    write_config(tmp_path, "ticket_pattern: '['\n")
+    with pytest.raises(config.ConfigError, match="ticket_pattern"):
+        config.load(tmp_path)
+
+
+def test_a_file_outside_the_simple_form_is_refused(tmp_path: Path):
+    write_config(tmp_path, "gates: |\n  pnpm lint\n")
+    with pytest.raises(config.ConfigError):
+        config.load(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("branch", "pattern", "ticket"),
+    [
+        ("34-build-mode", r"\d+", "34"),
+        ("34", r"\d+", "34"),
+        ("main", r"\d+", None),
+        ("scratch-34", r"\d+", None),
+        ("34x-odd", r"\d+", None),
+        ("PROJ-123-build-mode", r"[A-Z]+-\d+", "PROJ-123"),
+        ("PROJ-123-build-mode", r"\d+", None),
+        ("HEAD", r"\d+", None),
+    ],
+)
+def test_the_ticket_is_the_start_of_the_branch_name(branch, pattern, ticket):
+    assert lookup.ticket_from_branch(branch, pattern) == ticket
+
+
+def test_the_folder_is_found_by_the_ticket(tmp_path: Path):
+    features = tmp_path / "docs" / "features"
+    (features / "34-build-mode").mkdir(parents=True)
+    (features / "340-other").mkdir()
+    (features / "3-short").mkdir()
+    cfg = config.load(tmp_path)
+    assert lookup.find_folder(tmp_path, cfg, "34") == features / "34-build-mode"
+    assert lookup.find_folder(tmp_path, cfg, "3") == features / "3-short"
+    assert lookup.find_folder(tmp_path, cfg, "35") is None
+
+
+def test_no_features_dir_means_no_folder(tmp_path: Path):
+    assert lookup.find_folder(tmp_path, config.load(tmp_path), "34") is None
+
+
+def test_two_folders_with_one_ticket_is_an_error_that_names_both(tmp_path: Path):
+    features = tmp_path / "docs" / "features"
+    (features / "34-build-mode").mkdir(parents=True)
+    (features / "34-build-mode-again").mkdir()
+    with pytest.raises(lookup.FolderError, match="34-build-mode.*34-build-mode-again"):
+        lookup.find_folder(tmp_path, config.load(tmp_path), "34")
+
+
+def test_the_branch_and_root_come_from_git(repo: Path):
+    git(repo, "switch", "-q", "-c", "34-build-mode")
+    sub = repo / "docs"
+    sub.mkdir()
+    assert lookup.current_branch(sub) == "34-build-mode"
+    assert lookup.repo_root(sub) == repo
+
+
+def test_outside_a_repo_there_is_no_branch(tmp_path: Path):
+    assert lookup.current_branch(tmp_path) is None
+    assert lookup.repo_root(tmp_path) is None
+
+
+def test_locate_ties_branch_to_folder(feature: Path):
+    repo = feature.parents[2]
+    found = lookup.locate(repo)
+    assert found.ticket == "34"
+    assert found.folder == feature
+    assert found.root == repo
+
+
+def test_locate_works_from_a_worktree(feature: Path, tmp_path: Path):
+    repo = feature.parents[2]
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "docs: status")
+    git(repo, "switch", "-q", "main")
+    tree = tmp_path / "trees" / "34-build-mode"
+    git(repo, "worktree", "add", "-q", str(tree), "34-build-mode")
+    found = lookup.locate(tree)
+    assert found.ticket == "34"
+    assert found.root == tree
+    assert found.folder == tree / "docs" / "features" / "34-build-mode"
+
+
+def test_locate_on_main_has_no_ticket(repo: Path):
+    found = lookup.locate(repo)
+    assert found.ticket is None
+    assert found.folder is None
+
+
+def test_a_gate_named_true_is_a_command_not_a_yes(tmp_path: Path):
+    write_config(tmp_path, "gates:\n  - true\n  - false\n  - 42\n")
+    assert config.load(tmp_path)["gates"] == ["true", "false", "42"]

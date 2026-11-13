@@ -141,7 +141,7 @@ All are namespaced `sdlc:`.
 
 **`build`** works the plan batch by batch, red tests first where the batch says so, and runs the project's gate commands after each batch. In milestone 1 it is thin: it reads the plan and the gate commands, follows the red and green steps, and stops at each batch's gate with the output. After the last batch it sets the stage to review.
 
-**`ship`** closes the review stage. It writes `summary.md` (what was built, what changed from the plan, any schema change flagged), fills in the PR template from the plan and the gate output for the author to sign off, and marks the PR ready. In milestone 1 it checks only that the gates pass; from milestone 3 it also checks the review (see Review stage). The stage becomes done when `next` sees that the PR has merged. If the work is in a worktree, it says how to remove it once the PR merges.
+**`ship`** closes the review stage. It writes `summary.md` (what was built, what changed from the plan, any schema change flagged), fills in the PR template from the plan and the gate output for the author to sign off, and marks the PR ready. In milestone 1 it checks only that the gates pass; from milestone 3 it also checks the review (see Review stage). It sets the stage to done in that last commit: done means the work is shipped as a ready PR. Whether the PR has merged is GitHub's to say, and writing it into the file would need a commit after the merge. If the work is in a worktree, it says how to remove it once the PR merges.
 
 **`next`** reads `status.yaml` and calls the skill for the current stage. It also re-syncs the issue's labels with the file.
 
@@ -230,7 +230,7 @@ Each batch in `plan.md` carries one of three marks:
 4. Write the code without editing those tests, until they pass.
 5. Run the gate commands, tidy the batch's commits (see Commits), and push.
 
-A red commit never reaches the remote: it fails by definition, so it is folded into the batch's commit before the push. The record that the tests failed first is in `status.yaml`, not in the history.
+A red commit never reaches the remote: it fails by definition, so it is folded into the batch's commit before the push. Until then it is marked as a working commit by a `Working: red` footer, which is what the `pre-push` hook looks for. The record that the tests failed first is in `status.yaml`, not in the history.
 
 If a red test turns out to be wrong, it may be changed, but as a stated departure from the plan: `plan.md` is updated in the same commit, and `summary.md` lists it. In milestone 1 this rests on the skill's instructions. Milestone 2 adds a hook that blocks edits to a batch's committed red tests while the batch is being built.
 
@@ -258,8 +258,7 @@ Refs: #34
 
 **Enforcement** is by git's own hooks, which `init` installs, so that they hold for the author's commits as well as Claude's:
 
-- `prepare-commit-msg` adds the `Refs:` footer from the branch's name.
-- `commit-msg` rejects a message that isn't in the conventional form, or that lacks the ticket on a ticket branch.
+- `commit-msg` adds the `Refs:` footer from the branch's name, then rejects a message that isn't in the conventional form or that names another ticket. One hook does both, so that a message typed in the editor gets its footer too.
 - `pre-push` rejects a push that holds a working commit, or a commit that fails the message check.
 
 The message check also runs in CI on the PR, since a local hook can be skipped. On a branch with no ticket, only the conventional form is checked.

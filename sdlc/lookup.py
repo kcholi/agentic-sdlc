@@ -1,0 +1,77 @@
+"""From where a session is to the feature it is working on: branch, ticket, folder."""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from sdlc import config
+
+
+class FolderError(ValueError):
+    """The feature folder for a ticket can't be told apart."""
+
+
+@dataclass(frozen=True)
+class Located:
+    root: Path | None
+    branch: str | None
+    ticket: str | None
+    folder: Path | None
+    config: dict[str, Any] | None
+
+
+def _git(cwd: Path, *args: str) -> str | None:
+    try:
+        result = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, text=True, timeout=5, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def current_branch(cwd: Path) -> str | None:
+    """The branch's name, `HEAD` when detached, or None outside a repo."""
+    return _git(Path(cwd), "rev-parse", "--abbrev-ref", "HEAD")
+
+
+def repo_root(cwd: Path) -> Path | None:
+    """The top of the checkout that holds cwd. In a worktree, the worktree's own top."""
+    top = _git(Path(cwd), "rev-parse", "--show-toplevel")
+    return Path(top) if top else None
+
+
+def ticket_from_branch(branch: str, pattern: str) -> str | None:
+    """The ticket id at the start of a branch's name: all of it, or up to the first `-` after it."""
+    match = re.match(f"({pattern})(?:-|$)", branch)
+    return match.group(1) if match else None
+
+
+def find_folder(root: Path, cfg: dict[str, Any], ticket: str) -> Path | None:
+    features = Path(root) / cfg["features_dir"]
+    if not features.is_dir():
+        return None
+    found = sorted(
+        child
+        for child in features.iterdir()
+        if child.is_dir() and (child.name == ticket or child.name.startswith(ticket + "-"))
+    )
+    if len(found) > 1:
+        names = ", ".join(child.name for child in found)
+        raise FolderError(f"ticket {ticket} has more than one folder in {features}: {names}")
+    return found[0] if found else None
+
+
+def locate(cwd: Path) -> Located:
+    root = repo_root(cwd)
+    if root is None:
+        return Located(None, None, None, None, None)
+    cfg = config.load(root)
+    branch = current_branch(root)
+    ticket = ticket_from_branch(branch, cfg["ticket_pattern"]) if branch else None
+    folder = find_folder(root, cfg, ticket) if ticket else None
+    return Located(root, branch, ticket, folder, cfg)

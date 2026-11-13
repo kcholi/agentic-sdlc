@@ -39,7 +39,7 @@ agentic-sdlc/
     cli.py                  `sdlc <command>`, used by skills and hooks
   bin/sdlc                  the wrapper that puts the helper on the Bash tool's path
   hooks/hooks.json, gate.py, session_start.py
-  githooks/prepare-commit-msg, commit-msg, pre-push   installed by init, each a call to `sdlc`
+    githooks.py             write git's commit-msg and pre-push hooks, each a call to `sdlc`
   skills/init, triage, brainstorm, grill, build, ship, next, bypass
   agents/zoom-out.md, naive-reader.md, critic.md, readiness.md
   templates/intent.md, spec.md, plan.md, grill.md, summary.md, sdlc.yaml, REVIEW.md, pull_request_template.md
@@ -80,7 +80,7 @@ Each batch is marked as the design asks: `red-first`, `after` or `none`.
 - `tiers.py`: the hard rules. Given the rubric's tier and the paths and flags an issue names, return the tier and which rule raised it. It never lowers.
 - `worktree.py`: `never`, `when-busy`, `always`; the path from the `dir` setting; the setup commands.
 - `tracker.py`: the one module that calls `gh`. It creates or adopts an issue, creates the `tier:0` to `tier:3` and `stage:*` labels, sets one of each on an issue, and links the draft PR. The rest of the code calls it through a small interface and never calls `gh` itself. Tested against a fake `gh` on the path.
-- `skills/init` and `skills/triage`, with the rubric written into `triage` as a table of four scores and worked examples. `init` also writes the PR template (Testing, Risk, How to revert) and the `REVIEW.md` template from `templates/`, installs the three git hooks, and adds the message check to the project's CI workflow.
+- `skills/init` and `skills/triage`, with the rubric written into `triage` as a table of four scores and worked examples. `init` also writes the PR template (Testing, Risk, How to revert) and the `REVIEW.md` template from `templates/`, installs the two git hooks (`commit-msg`, which also adds the footer, and `pre-push`), and offers to add the message check to the project's CI workflow.
 - `commits.py`, the message half: parse a conventional message; check the type, the `Refs:` footer against the branch's ticket, and the breaking mark on `breaking_paths`; add the footer from the branch's name.
 - Tests first for the message check: each type; no ticket, a wrong ticket, a branch with no ticket; a schema path with and without the breaking mark; the footer added once and not twice.
 - Tests first for the three modules: a schema path gives T3 from any start; a protected path gives at least T2; a clean, a dirty and a busy checkout under each worktree mode; a failing setup command leaves the worktree and reports.
@@ -107,9 +107,9 @@ Each batch is marked as the design asks: `red-first`, `after` or `none`.
 - `sdlc batch red <n>` and `sdlc batch green <n>` record the phase. `red` runs the named tests and refuses unless each one fails. `green` runs the gate commands and refuses unless they pass.
 - `commits.py`, the tidy half: `sdlc tidy` folds a batch's unpushed working commits into one by a soft reset to the batch's start, leaves pushed commits and acceptance and grill-fix commits alone, runs the gates on the result, and undoes itself if they fail. The `pre-push` hook rejects a working commit.
 - `skills/build`: the red and green order, batch by batch, a tidy before each push, with a stop at each gate.
-- `skills/ship`: refuses unless the gates pass; then `summary.md`, the PR template filled in from the plan and the gate output, the PR marked ready, and the worktree's removal command if there is one. `build` sets the stage to review after the last batch, and `next` sets it to done when the PR has merged.
+- `skills/ship`: refuses unless the gates pass; then `summary.md`, the PR template filled in from the plan and the gate output, the PR marked ready, and the worktree's removal command if there is one. `build` sets the stage to review after the last batch, and `ship` sets it to done in its summary commit.
 - `skills/next`: read the state, re-sync the labels, call the stage's skill. In milestone 1 the review stage has no review skill yet, so `next` calls `ship` there.
-- Tests first: a red, a code and a fix-up commit tidy into one with a valid message; a pushed commit is untouched; a tidy whose range holds an acceptance or grill-fix commit refuses and names it; a failing tidy is undone; `pre-push` rejects a working commit. `red` refuses a passing test; `green` refuses a failing gate; `next` maps every stage and tier to the right skill, and a merged PR to done; `ship` refuses on a failing gate; a label that disagrees with the file is rewritten.
+- Tests first: a red, a code and a fix-up commit tidy into one with a valid message; a pushed commit is untouched; a tidy whose range holds an acceptance or grill-fix commit refuses and names it; a failing tidy is undone; `pre-push` rejects a working commit. `red` refuses a passing test; `green` refuses a failing gate; `next` maps every stage and tier to the right skill; `ship` refuses on a failing gate; a label that disagrees with the file is rewritten.
 - By hand: the made-up feature goes from its accepted plan to a ready PR in the scratch repo.
 
 ### Batch 7: the classifier's cases, and this project (`after`)

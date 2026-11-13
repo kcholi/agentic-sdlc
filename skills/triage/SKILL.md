@@ -1,0 +1,119 @@
+---
+name: triage
+description: Start work on a GitHub issue the sdlc way. Gives the issue a tier, which decides the documents it needs, then makes its branch, feature folder and draft PR. Use when the author wants to start a feature, fix or chore, names an issue number to work on, or asks what tier something is.
+argument-hint: <issue number, or a description of the work>
+---
+
+# Triage: give an issue a tier and a place to work
+
+You are starting a piece of work. Nothing is built in this skill. It ends with a branch, a feature folder and a draft PR, and hands over to `/sdlc:next`.
+
+The author asked for: **$ARGUMENTS**
+
+The `sdlc` command is on the path. It does every step that must be exact. Never call `gh` yourself and never write `status.yaml` by hand.
+
+## 1. Check the project is set up
+
+If `.claude/sdlc.yaml` doesn't exist, stop and tell the author to run `/sdlc:init` first.
+
+## 2. Find or create the issue
+
+- **A number was given:** run `sdlc issue view <number>` and read it.
+- **A description was given:** draft a title and a body with four short parts (what is wanted, why now, what it touches, done when). Show the draft. When the author agrees, run `sdlc issue create --title "<title>" --body "<body>"`. It prints the new issue's number.
+- **Nothing was given:** ask what the work is.
+
+If the folder for this issue already exists, this is a re-triage: go to section 7.
+
+**Does this continue a ticket that is already open?** A later batch of a feature, its closing step, a follow-up the plan already listed: these belong to that ticket. Don't give them a tier of their own. Tell the author which ticket it belongs to, and that the work goes on there with `/sdlc:next`. If the open ticket's plan doesn't cover it, the plan changes, in that ticket.
+
+## 3. Learn enough to judge
+
+Read what the issue touches: the code it names, the ADRs in the project's docs, and the settings in `.claude/sdlc.yaml`. Keep this short. You need to know which paths will change and whether a decision is being made, not how to build it. List the paths you expect the work to touch.
+
+## 4. Score the rubric
+
+Score each of the first three from 0 to 3. The rubric's tier is the highest of the three.
+
+| Score | Blast radius | Newness | Reversibility |
+| --- | --- | --- | --- |
+| 0 | The product runs the same: docs, comments, a patch-level dependency bump, and CI, build or test tooling | No behaviour changes | Undone by deleting a line |
+| 1 | One module, behind its existing interface | Existing behaviour is corrected | A revert undoes it |
+| 2 | One package or area, including what others see of it; or a small coordinated change across packages | New behaviour inside an existing design | A revert, plus cleanup such as regenerated data |
+| 3 | Several packages, a public surface, or an agreed schema | A new concept, surface or decision that deserves an ADR | Others will depend on it: stored data, a schema, a published interface |
+
+Score blast radius by **what others see change**, not by how many folders the diff touches. Two lines in each of three packages, to keep them in step, is a 2. A new surface that others will call is a 3, even in one file.
+
+Then judge **size**, which doesn't set the tier: if the work is more than about a week or has parts that could ship alone, propose splitting it into several issues before going on.
+
+Worked examples:
+
+| Work | Blast | New | Reverse | Tier |
+| --- | --- | --- | --- | --- |
+| Fix a typo in the README | 0 | 0 | 0 | T0 |
+| Bump a dependency by a patch version | 0 | 0 | 0 | T0 |
+| Add or speed up a CI workflow; the product is untouched | 0 | 0 | 0 | T0 |
+| Fix an off-by-one in one function | 1 | 1 | 1 | T1 |
+| Flip a convention that three packages share, a few lines in each | 2 | 1 | 1 | T2 |
+| Add a batch of entries to a data catalog that a lint already checks | 1 | 1 | 1 | T1 |
+| Change how one package picks a part, with new tests | 2 | 2 | 1 | T2 |
+| Add an option to an existing command | 2 | 2 | 1 | T2 |
+| Widen a field in a schema that other packages read | 3 | 2 | 3 | T3 |
+| Add a new server surface | 3 | 3 | 3 | T3 |
+
+When two scores are close, take the higher. A tier that is too high costs an hour of writing. A tier that is too low costs a surprise.
+
+## 5. Apply the project's hard rules
+
+Run this, with one `--path` for each path from section 3, and `--needs-adr` if a decision is being made that the project would record as an ADR:
+
+```sh
+sdlc tier --rubric <N> --path <path> --path <path> [--needs-adr]
+```
+
+It prints the tier after the rules, each rule that raised it, and the artifacts and stages that the tier needs. The rules can raise your rubric's tier. They never lower it.
+
+## 6. Confirm with the author, then start
+
+Show the author, briefly:
+
+- the three scores with one reason each;
+- any hard rule that raised the tier;
+- the tier, and what it means here: which documents are mandatory and which stages follow.
+
+Ask them to confirm or to choose another tier. Use the question dialog, with the proposed tier first.
+
+- They may **raise** the tier freely.
+- If they choose a tier **below** what a hard rule gives, say which rule that overrides and ask for the reason. Record it as a reason that starts with `author override:`.
+
+Propose a slug: two to four lower-case words joined by `-`. Then run:
+
+```sh
+sdlc start --ticket <number> --slug <slug> --tier <T> --reason "<reason>" --reason "<reason>"
+```
+
+Give each score's reason and each hard rule as its own `--reason`. The command makes the branch, in the main checkout or in a worktree as the project's policy says, and for tier 1 and above the folder and `status.yaml`. Read what it prints.
+
+Then, **in the folder it printed** (the worktree, if it made one):
+
+1. Tier 1 and above: commit the new `status.yaml` with the message `docs: triage as tier <T>`. The git hook adds the ticket footer. Push the branch with `git push -u origin <branch>`.
+2. Tier 1 and above: `sdlc pr --title "<the issue's title>" --issue <number>` opens the draft PR.
+3. `sdlc labels sync` puts the tier and stage labels on the issue. For tier 0, which has no folder, run `sdlc labels set --issue <number> --tier 0 --stage build`.
+
+If a step that talks to GitHub fails, say so and carry on: `status.yaml` is the truth, and `/sdlc:next` syncs the labels later.
+
+Finish by telling the author:
+
+- the tier and the stage the ticket is now at;
+- where the work happens. If a worktree was made, they must open a session in that folder: say so plainly, with the path;
+- that `/sdlc:next` carries on from here.
+
+## 7. Re-triage
+
+When the issue already has a folder, the author is changing its tier. Run the rubric and the rules again as above, with what is now known about the work. Then:
+
+```sh
+sdlc retier --tier <T> --reason "<why it changed>"            # raising
+sdlc retier --tier <T> --reason "<why it changed>" --lower    # lowering: only when the author asks
+```
+
+Raising makes the documents that the new tier needs mandatory, and moves the stage back to the first one that is missing. Commit `status.yaml` with `docs: re-triage as tier <T>`, run `sdlc labels sync`, and tell the author what is now owed.
