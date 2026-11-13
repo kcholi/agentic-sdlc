@@ -78,6 +78,7 @@ Three places use it, so they cannot disagree:
 - A pre-push test that feeds ref lines on stdin: an unnumbered branch is refused, an exempt one passes, a refspec with a ticketless local or remote name is refused in each direction, a tag and a deletion pass, and the setting off changes nothing (R2, R7, R10).
 - A `sdlc start` test with a fake tracker: a closed issue and a tracker that raises `TrackerError` (which stands for a missing issue and for an unreachable `gh`) are each refused with a non-zero exit and leave no branch or folder; an open issue proceeds; setting off makes no tracker call (R2, R11).
 - Session tests for the line, the exempt case and the numbered-no-folder case (R12).
+- Edge states for the gate (R9): a repository with no commits yet (git can't name the branch, so the lookup returns none and the gate allows the edit), and a linked worktree (the worktree's own top is the root used to match `open_paths`).
 - Failure tests: the gate with `require_ticket: maybe` (not a boolean) on an unnumbered branch warns and does not block; the session hook prints its "can't read this project's state" line in the same case; `sdlc pre-push` with the same bad file stops with the error (R1, and Failure handling).
 - Config and template tests: the defaults, the bad type, and the template loading (R1, R13).
 - Not tested automatically: the wording of the `init` and `triage` skills (R14). The plugin's skill text is checked by reading it in review, and by `tests/test_templates.py` only for structure.

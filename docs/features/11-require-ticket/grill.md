@@ -161,13 +161,15 @@
 - applied: yes
 
 ### G14 Edge states for the branch lookup are not tested or stated
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: spec.md R9, predicate paragraph
 - why: A freshly initialised repository with no commits makes git rev-parse --abbrev-ref HEAD fail, so the lookup returns None and fails open. In a linked worktree, the root used for open_paths is the worktree top. Neither is stated or tested.
 - recommendation: Add an unborn-branch case and a worktree case to the gate tests, or note them as covered by R9.
+- resolution: Testing lists the no-commits and linked-worktree cases for the gate.
+- applied: yes
 
 ### G15 The session-start line replaces the hook-state line, and no test pins the exact output
 - status: open
