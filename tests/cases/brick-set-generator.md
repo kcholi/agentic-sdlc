@@ -10,21 +10,21 @@ The author said the labels are a best judgment, not certain. Milestone 4 turns t
 | 20 | Building techniques batch 6: detail parts, textures, railings | T3 | T3 | 3, 2, 3 | A later batch of #19's work |
 | 21 | Building techniques batch 7: Technic panels, long rails | T3 | T3 | 3, 2, 3 | A later batch of #19's work |
 | 22 | Building techniques batch 8: shaping prompt, three fixtures | T2 | T2 | 2, 2, 2 | |
-| 23 | Vehicle proportions: wheel size and wheelbase rules | T1 | T2 | 2, 2, 2 | Miss by one. Prompt rules that change generated designs |
+| 23 | Vehicle proportions: wheel size and wheelbase rules | T2 | T2 | 2, 2, 2 | The author first said T1, then T2: a close call takes the higher tier, as the rubric says |
 | 24 | Pick a Brick: newest element IDs, an avoid list, spares | T2 | T2 | 2, 2, 2 | |
 | 25 | CI: the full suite on every pull request | T0 | T2 | 2, 2, 1 | Miss by two. Tooling only: the product runs the same |
 | 26 | MCP surface: engine API, MCP server, viewer | T3 | T3 | 3, 3, 3 | |
-| 27 | CI time cuts, and build.empty for a design with no parts | T0 | T2 | 2, 2, 1 | Miss by two. Mostly tooling, plus one new blocking diagnostic |
+| 27 | CI time cuts, and build.empty for a design with no parts | T1 | T2 | 2, 2, 1 | Miss by one. The author first said T0, then T1: the new blocking diagnostic is a change of behaviour. The rest is tooling |
 | 28 | MCP batch 4: reaching claude.ai through a tunnel | T3 | T3 | 3, 3, 2 | |
 | 29 | The manual starts from the model's front | T1 | T3 | 3, 2, 2 | Miss by two. Three packages touched lightly; the schema rule fired on a two-line change |
 | 30 | Round shapes: inverted curves, round corners (ADR 18) | T3 | T3 | 3, 3, 3 | |
 | 31 | Angled joints and concentric round tiles (ADR 19) | T3 | T3 | 3, 3, 3 | |
 | 32 | Stamp the joint parts and ring tiles; accept ADR 19 | T3 | T1 | 1, 1, 1 | Miss by two. The closing step of #31's work, not a piece of work of its own |
 
-Agreement: 9 of 14. The five misses have three causes, and the rubric was changed for each on 2026-11-14:
+Agreement: 10 of 14 after the author's second look at #23 and #27, 9 of 14 before it. The misses have three causes, and the rubric was changed for each on 2026-11-14:
 
 1. **Tooling had no row** (#25, #27). CI, build scripts and test plumbing that leave the product's behaviour alone now score 0 for blast.
 2. **Blast was counted in packages** (#29). It is now scored by what others see change, so a small coordinated change across packages is a 2.
 3. **Continuation work was scored alone** (#32, and #20 and #21 by luck agreed). Triage now asks first whether the work continues an open ticket; if it does, it is a batch of that ticket and gets no tier of its own.
 
-Left open with the author: whether any touch of a schema path should force tier 3 (#29), and the labels of #23 and #27.
+Left open with the author: whether any touch of a schema path should force tier 3 in that project's settings (#29).
