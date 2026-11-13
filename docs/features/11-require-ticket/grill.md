@@ -278,13 +278,16 @@
 - recommendation: Say what the gate does today for a numbered branch with no folder (allows every edit), and that this change leaves it that way.
 
 ### G25 Can a ticketless remote name slip past pre-push when the pushed source is not a refs/heads/ ref?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 2
 - targets: spec.md Approach item 2 (cmd_pre_push), R10, Testing pre-push bullet; sdlc/cli.py lines 189-192
 - why: The current loop does continue unless local_ref starts with refs/heads/. git push origin <sha>:refs/heads/fix-wheels gives a local ref that is not under refs/heads/, so the line is skipped before the remote name is judged. The spec says both names are judged and only tags and deletions are skipped, but not what happens here, how a name is taken from a remote ref outside refs/heads/ (refs/for/main, refs/tags/x), or for a local refs/heads/11-x pushed to such a ref.
 - recommendation: State how the remote name is derived (strip refs/heads/; what to do with other prefixes). State that a refs/heads/ destination is judged even when the source is not a branch ref. Add a pre-push test for a sha-to-branch push.
+- stance: fix
+- resolution: Each ref under refs/heads/ is judged by its own name, a sha source is covered, other refs and deletions are skipped; R10 and Testing updated.
+- applied: yes
 
 ### G26 Is a non-string entry in exempt_branches a ConfigError, or a crash?
 - status: open
