@@ -28,3 +28,26 @@ Agreement: 10 of 14 after the author's second look at #23 and #27, 9 of 14 befor
 3. **Continuation work was scored alone** (#32, and #20 and #21 by luck agreed). Triage now asks first whether the work continues an open ticket; if it does, it is a batch of that ticket and gets no tier of its own.
 
 Left open with the author: whether any touch of a schema path should force tier 3 in that project's settings (#29).
+
+## Second run, after the rubric changes
+
+A second fresh agent scored the same PRs on 2026-11-14 with the revised rubric, the continuation check, and the schema path rule set to "at least tier 2". It saw neither the author's labels nor the first run.
+
+| PR | Author | Run 1 | Run 2 | Continues | Result |
+| --- | --- | --- | --- | --- | --- |
+| 19 | T3 | T3 | T3 | - | Agrees |
+| 20 | T3 | T3 | T3 | #19 | Agrees |
+| 21 | T3 | T3 | T3 | #19 | Agrees |
+| 22 | T2 | T2 | T2 | #19 | Agrees alone. As a batch of #19 it has no tier of its own |
+| 23 | T2 | T2 | T2 | #19, through #22 | Agrees |
+| 24 | T2 | T2 | T2 | - | Agrees |
+| 25 | T0 | T2 | T0 | - | Fixed by the tooling row |
+| 26 | T3 | T3 | T3 | - | Agrees |
+| 27 | T1 | T2 | T2 | - | One high. A design that read as buildable is now blocked, and both prompts change |
+| 28 | T3 | T3 | T3 | #26 | Agrees |
+| 29 | T1 | T3 | T2 | - | One high, down from two. Matches the "shared convention" example |
+| 30 | T3 | T3 | T3 | - | Agrees |
+| 31 | T3 | T3 | T3 | - | Agrees |
+| 32 | T3 | T1 | T1 | #31 | Fixed by the continuation check: it belongs to #31's tier 3 ticket |
+
+Twelve of 14 now agree, counting #32 as its parent's tier. No case that agreed in the first run changed. The two that remain, #27 and #29, are each one tier above the author's label, which is the direction the rubric is meant to err in.
