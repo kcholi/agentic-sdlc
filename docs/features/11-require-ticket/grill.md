@@ -227,13 +227,16 @@
 - applied: yes
 
 ### G20 What is "the session-start message" and when does it run?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md Summary; Approach item 3; R12
 - why: The session-start message, the session hook and summary are used for the same thing. Existing pieces never describes it. It does not say what it prints today, or what the line about missing git hooks is, which R12 says this change replaces. A newcomer cannot tell what the current behaviour is.
 - recommendation: Add an Existing pieces bullet for the session hook: when it runs, what it prints today (including the missing-hooks line and the can not read this project state line), and use one name throughout.
+- stance: fix
+- resolution: Existing pieces describes the session-start message and what it prints today; the spec uses that one name.
+- applied: yes
 
 ### G21 What are status.yaml stages and "plan accepted" in relation to this change?
 - status: open
