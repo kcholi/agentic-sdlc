@@ -18,7 +18,7 @@ It is true only when all of these hold: `cfg["require_ticket"]` is on; `branch` 
 
 Three places use it, so they cannot disagree:
 
-1. **The edit gate** (`sdlc/gate.py`, `decide`). Today it returns "allowed" early when the branch has no ticket. When `lacks_ticket` is true, it instead judges the file: a path matching `open_paths`, or a granted bypass, passes; any other path is blocked, with a message that names the branch, says the project requires a ticket, and points at `/sdlc:triage`. Everything else in `decide` is untouched, so a numbered branch (including tier 0, which has no feature folder) behaves as it does now. `hooks/gate.py` already turns a blocked decision into exit 2 and prints the message, so it needs no change.
+1. **The edit gate** (`sdlc/gate.py`, `decide`). Today it returns "allowed" early when the branch has no ticket. When `lacks_ticket` is true, it instead judges the file: a path matching `open_paths`, or a granted bypass, passes; any other path is blocked, with a message that names the branch, says the project requires a ticket, and points at `/sdlc:triage`. The message also says that the settings file `.claude/sdlc.yaml` is under the same gate (it is not in `open_paths` by default), and that only the author can open the gate, with `/sdlc:bypass <reason>`. There is no special allowance for the settings file, so Claude cannot turn the setting off or widen `exempt_branches` for itself. Everything else in `decide` is untouched, so a numbered branch (including tier 0, which has no feature folder) behaves as it does now. `hooks/gate.py` already turns a blocked decision into exit 2 and prints the message, so it needs no change.
 2. **The pre-push hook** (`sdlc/cli.py`, `cmd_pre_push`). For each pushed branch ref, if `lacks_ticket` is true for that branch name, it adds a problem naming the branch and pointing at `/sdlc:triage`. This runs for any branch ref being created or updated, even when none of its commits fail the commit-message checks. Deleting a branch and pushing tags are skipped as they are today.
 3. **The session-start message** (`sdlc/session.py`, `summary`). When `lacks_ticket` is true for the current branch, it returns one line saying the branch has no ticket, that source edits are refused, and to run `/sdlc:triage`. When the branch has a ticket, the message is as it is now.
 
@@ -37,7 +37,7 @@ Three places use it, so they cannot disagree:
 
 - **R1.** `require_ticket` defaults to `false` and `exempt_branches` to an empty list. A `require_ticket` that is not a boolean makes `config.load` raise `ConfigError` naming the key.
 - **R2.** With `require_ticket` off, the gate's decisions, the pre-push hook's results, `sdlc start`'s behaviour (including making no tracker call) and the session-start message are the same as before this change, on every branch.
-- **R3.** With it on, on a branch whose name has no ticket and is not exempt, the gate blocks an edit to a path that matches none of `open_paths`. The message names the branch and `/sdlc:triage`.
+- **R3.** With it on, on a branch whose name has no ticket and is not exempt, the gate blocks an edit to a path that matches none of `open_paths`. The message names the branch and `/sdlc:triage`, and says that `.claude/sdlc.yaml` is also refused and that only the author can open the gate with `/sdlc:bypass`.
 - **R4.** In the same case, an edit to a path matching `open_paths` is allowed.
 - **R5.** In the same case, an edit is allowed when the session has a granted bypass (`/sdlc:bypass`).
 - **R6.** The default branch gets no special treatment: `main` with no ticket is blocked as in R3, and is allowed only if `exempt_branches` matches it.
@@ -48,7 +48,7 @@ Three places use it, so they cannot disagree:
 - **R11.** With it on, `sdlc start --ticket N` exits with an error, and creates no branch or folder, when issue N does not exist or its state is not `OPEN`. When issue N is open, it proceeds as today.
 - **R12.** With it on, on a branch without a ticket that is not exempt, the session-start message is a single line that names the branch, says source edits are refused, and names `/sdlc:triage`. On a numbered branch with no folder it still prints nothing.
 - **R13.** `templates/sdlc.yaml` contains `require_ticket: false` and `exempt_branches: []`, each with a comment, and loads without error.
-- **R14.** `skills/init` asks about both settings and says where they are written; `skills/triage` says what a "no ticket" refusal means and points the author at triage as the remedy.
+- **R14.** `skills/init` asks about both settings, says where they are written, and says that once the setting is on, the file can be edited on a branch with no ticket only after the author runs `/sdlc:bypass`; `skills/triage` says what a "no ticket" refusal means and points the author at triage as the remedy.
 
 ## Failure handling
 
@@ -61,6 +61,7 @@ Three places use it, so they cannot disagree:
 
 - Unit tests for `lookup.lacks_ticket`: setting off; setting on with numbered, unnumbered, `main`, exempt, `HEAD` and `None` branches (R1, R2, R6, R7, R8, R9).
 - Gate tests in `tests/test_gate.py`, on a temporary repository with each branch shape: block outside `open_paths`, allow inside, allow with a bypass, allow on tier 0, setting off changes nothing (R2 to R9).
+- A gate test that an edit to `.claude/sdlc.yaml` on a ticketless branch is blocked, that the message names `/sdlc:bypass`, and that it passes once a bypass is granted (R3, R5).
 - A pre-push test that feeds ref lines on stdin: an unnumbered branch is refused, an exempt one passes, a tag and a deletion pass, and the setting off changes nothing (R2, R7, R10).
 - A `sdlc start` test with a fake tracker: a missing issue and a closed issue are refused and leave no branch; an open issue proceeds; setting off makes no tracker call (R2, R11).
 - Session tests for the line, the exempt case and the numbered-no-folder case (R12).
@@ -77,7 +78,7 @@ Three places use it, so they cannot disagree:
 ## Risks
 
 - **Projects depend on the settings file.** Two new keys appear in `.claude/sdlc.yaml`. Both are optional, and an older plugin reading a new file would reject the unknown keys (`config.load` raises on a key that is not a setting). A project that turns the setting on must have the plugin updated first; the `init` skill says so.
-- **A wrong refusal is costly.** If the predicate wrongly judges a branch ticketless, Claude's edits are blocked mid-work. The limits are `open_paths`, the bypass command, the exempt list, and turning the setting off. A bad settings file still fails open.
+- **A wrong refusal is costly.** If the predicate wrongly judges a branch ticketless, Claude's edits are blocked mid-work. The limits are `open_paths`, the bypass command (which also covers editing `.claude/sdlc.yaml`), the exempt list, and the author turning the setting off by hand. A bad settings file still fails open.
 - **Branches nobody names by hand.** Rebases and bisects leave a detached head, which R9 lets through. Tools that create branches with their own names (a release script) will be refused until the project exempts them; `init` asks about this.
 - **Breaking paths.** The commits for `templates/**` and `skills/**` fall under the project's `breaking_paths`, so they must be marked breaking (`!` or a `BREAKING CHANGE:` footer) even though the change is additive and off by default.
 - **How it is noticed.** The refusal message and the session-start line appear in the session at once; there is no silent failure.

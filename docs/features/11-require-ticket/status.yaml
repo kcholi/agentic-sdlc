@@ -5,7 +5,8 @@ tier_reasons: ["blast 3: gate, hooks, CLI, skills and a CI check change, and pro
 stage: grill-spec
 accepted:
   intent: {hash: 5ac47762dc883674, date: 2026-11-14}
-grill: {}
+grill:
+  spec: {round: 1, open: 8, deferred: 0, not_run: []}
 build: {}
 bypasses: []
 reviewed_patch: null
