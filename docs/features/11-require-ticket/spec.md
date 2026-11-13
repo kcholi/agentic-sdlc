@@ -4,7 +4,7 @@ Issue #11. As of 2026-11-14. Answers [intent.md](intent.md).
 
 ## Summary
 
-A project can set `require_ticket: true` in `.claude/sdlc.yaml`. A branch then needs a ticket, which means its name starts with an id that matches `ticket_pattern` (for example `11-require-ticket`). On a branch without one, the edit gate refuses Claude's edits outside `open_paths`, the pre-push hook refuses to push the branch, the session-start message says so, and `sdlc start` refuses an issue that doesn't exist or is closed. The test is on the branch name alone, with no call to GitHub, except in `sdlc start`. With the setting off (the default), nothing changes.
+A project can set `require_ticket: true` in `.claude/sdlc.yaml`. A branch then needs a ticket, which means its name starts with an id that matches `ticket_pattern` (for example `11-require-ticket`). On a branch without one, the edit gate refuses Claude's edits outside `open_paths`, the pre-push hook refuses to push the branch, the session-start message says so, and `sdlc start` refuses an issue that doesn't exist or is closed. The test is on the branch name alone, with no call to GitHub, except in `sdlc start`. With the setting off (the default), nothing changes. The intent (in [intent.md](intent.md)) is that a project can require all work to start from an issue, so that skipping the process by not opening one is not possible by accident. The CI check that a PR's branch names an open, tiered issue and that the PR closes it is a separate issue, #14.
 
 ## Existing pieces this relies on
 

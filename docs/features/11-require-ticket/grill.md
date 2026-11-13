@@ -68,13 +68,15 @@
 - applied: yes
 
 ### G6 What is the CI check split out in #14, and what is the intent?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Failure handling third bullet; Out of scope; line 3
 - why: #14 is mentioned as covering the nonexistent-issue case with no description of what it checks. The spec also depends on intent.md without restating it.
 - recommendation: Give a one-line description of the #14 check. Restate the intent in a sentence or two in the Summary.
+- resolution: The Summary restates the intent and says what #14 is.
+- applied: yes
 
 ### G7 What does the pre-push hook receive, and what are "problems"?
 - status: open
