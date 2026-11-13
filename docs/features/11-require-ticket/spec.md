@@ -29,7 +29,7 @@ The project's settings file is `.claude/sdlc.yaml`. These settings and commands 
 def lacks_ticket(cfg: dict, branch: str | None) -> bool
 ```
 
-It is true only when all of these hold: `cfg["require_ticket"]` is on; `branch` is a name (not `None`, which means outside a repository, and not `HEAD`, which git reports for a detached head); `ticket_from_branch(branch, cfg["ticket_pattern"])` finds nothing; and the branch matches none of the globs in `cfg["exempt_branches"]`. Exempt globs are matched against the whole branch name with the existing `paths.matches_any`, so `release/*` covers `release/1.2` and `main` covers `main`. In these globs `*` stays inside one `/` segment and `**` crosses them, so `release/*` does not cover `release/1.2/rc`; that needs `release/**`. The ticket id must start the branch name, so `feature/11-foo` has no ticket, and a name that merely begins with something matching `ticket_pattern`, such as `2024-cleanup` under the default `\d+`, has one. That follows from the name-only test.
+It is true only when all of these hold: `cfg["require_ticket"]` is on; `branch` is a name (not `None`, which means outside a repository, and not `HEAD`, which git reports for a detached head); `ticket_from_branch(branch, cfg["ticket_pattern"])` finds nothing; and the branch matches none of the globs in `cfg["exempt_branches"]`. Exempt globs are matched against the whole branch name with the existing `paths.matches_any`, so `release/*` covers `release/1.2` and `main` covers `main`. In these globs `*` stays inside one `/` segment and `**` crosses them, so `release/*` does not cover `release/1.2/rc`; that needs `release/**`. The ticket id must start the branch name and be followed by `-` or the end of the name, as `ticket_from_branch` already requires. So `11`, `11-fix-wheels` and `2024-cleanup` (under the default `\d+`) have a ticket, and `feature/11-foo`, `11_fix`, `11.x`, `11foo` and `2024cleanup` do not; refusing `11_fix` is intended. That follows from the name-only test.
 
 Three places use it, so they cannot disagree:
 
@@ -87,7 +87,7 @@ Three places use it, so they cannot disagree:
 
 ## Testing
 
-- Unit tests for `lookup.lacks_ticket`: setting off; setting on with numbered, unnumbered, `main`, exempt, nested-exempt (`release/1.2/rc` against `release/*` and against `release/**`), prefixed (`feature/11-x`), digit-led (`2024-cleanup`), `HEAD` and `None` branches (R1, R2, R6, R7, R8, R9).
+- Unit tests for `lookup.lacks_ticket`: setting off; setting on with numbered, unnumbered, `main`, exempt, nested-exempt (`release/1.2/rc` against `release/*` and against `release/**`), prefixed (`feature/11-x`), digit-led with a dash (`2024-cleanup`, ticketed), and without a dash or with another separator (`2024cleanup`, `11_fix`, ticketless), `HEAD` and `None` branches (R1, R2, R6, R7, R8, R9).
 - Gate tests in `tests/test_gate.py`, on a temporary repository with each branch shape: block outside `open_paths`, allow inside, allow with a bypass, allow on tier 0, setting off changes nothing (R2 to R9).
 - A gate test that an edit to `.claude/sdlc.yaml` on a ticketless branch is blocked, that the message names `/sdlc:bypass`, and that it passes once a bypass is granted with `sdlc bypass` run on that branch (R3, R5, R15).
 - Bypass tests: on a ticketless branch with the setting on, `sdlc bypass` writes a marker and no `status.yaml`; with the setting off, or with a numbered branch with no folder, it still refuses as today (R2, R15).

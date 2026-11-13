@@ -451,13 +451,16 @@
 - recommendation: Give stale a short gloss. Add a line on sdlc accept and the accepted-document-changed check.
 
 ### G40 Is 11_foo or 2024cleanup ticketed? The spec description of starts with an id does not match ticket_from_branch
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 3
 - targets: spec.md Approach predicate paragraph, Summary, Testing bullet 1; sdlc/lookup.py ticket_from_branch
 - why: The real function is re.match("(pattern)(?:-/$)", branch), so the id must be followed by - or the end of the name. 11_fix, 11.x, 2024cleanup and 11foo have no ticket and would be refused on the gate and the push. The spec says any name that begins with a match has one, so a tester following it will expect 11_fix to pass.
 - recommendation: State the delimiter rule (id, then - or end of name). Add 11_fix and 2024cleanup to the unit-test list as ticketless, and say the refusal for 11_fix is intended.
+- stance: fix
+- resolution: The delimiter rule is stated, 11_fix is stated as intentionally refused, and the predicate tests add 2024cleanup and 11_fix.
+- applied: yes
 
 ### G41 Gate on a ticketless branch: what about a path outside the repository root?
 - status: open
