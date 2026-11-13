@@ -126,5 +126,9 @@ class GitHub:
             "-f", f"body={body}",
         )  # fmt: skip
 
+    def pr_url(self, branch: str) -> str:
+        raw = json.loads(self._run("pr", "view", branch, "--json", "number,state,isDraft,url"))
+        return raw["url"]
+
     def mark_ready(self, branch: str) -> None:
         self._run("pr", "ready", branch)

@@ -495,6 +495,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
             remote.set_pr_body(branch, Path(args.pr_body).read_text(encoding="utf-8"))
         remote.mark_ready(branch)
         remote.set_labels(data["issue"], data["tier"], data["stage"])
+        print(f"pr: {remote.pr_url(branch)}")
     except tracker.TrackerError as error:
         print(f"sdlc: GitHub wasn't updated ({error}). Mark the PR ready by hand.",
               file=sys.stderr)  # fmt: skip

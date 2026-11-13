@@ -359,6 +359,7 @@ def test_ship_commits_the_summary_marks_the_pr_ready_and_finishes(feature: Path,
     (repo / "pr-body.md").write_text("Closes #34\n\n## Testing\nran it\n")
     out = ok("ship", "--pr-body", "pr-body.md", "--no-push", cwd=repo)
     assert "stage: done" in out
+    assert "pr: u" in out
     assert status.load(feature)["stage"] == "done"
     message = git(repo, "log", "-1", "--format=%B")
     assert message.splitlines()[0] == "docs: summary of the work"
