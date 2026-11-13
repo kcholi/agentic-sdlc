@@ -1,0 +1,55 @@
+# Settings for the sdlc plugin. Written by /sdlc:init; edit by hand after that.
+# Keep to this simple form: `key: value`, lists, and one line per item. No multi-line text.
+
+# The issue tracker. Only github is built.
+tracker: github
+
+# The ticket id at the start of a branch and folder name, as a regular expression.
+# GitHub issue numbers: '\d+'. A Jira-style id would be '[A-Z]+-\d+'.
+ticket_pattern: '\d+'
+
+# Where each ticket's folder goes: <features_dir>/<ticket>-<slug>/
+features_dir: docs/features
+
+# Paths that may be edited before a ticket's plan is accepted.
+open_paths: [docs/**]
+
+# Paths that raise a ticket to at least tier 2.
+protected_paths: ["sdlc/**", "githooks/**", ".github/workflows/**"]
+
+# Where the tests are.
+test_globs: ["tests/**"]
+
+# Commands that must pass at the end of each build batch, in order.
+gates:
+  - uv run ruff check
+  - uv run pytest -q
+
+# Rules that raise a ticket's tier. They never lower it.
+#   - {paths: ["src/schemas/**"], min_tier: 3}
+#   - {needs_adr: true, min_tier: 3}
+tier_rules:
+  - {paths: ["skills/**", "agents/**", "hooks/**", "templates/**", ".claude-plugin/**"], min_tier: 3}
+
+# A commit that touches one of these must be marked breaking (`feat!:` or `BREAKING CHANGE:`).
+breaking_paths: ["skills/**", "agents/**", "hooks/**", "templates/**", ".claude-plugin/**"]
+
+worktrees:
+  # never: branch in the main checkout.
+  # when-busy: a worktree only if the checkout is dirty or on an unfinished ticket.
+  # always: a worktree for every ticket.
+  mode: never
+  # {repo} is the main checkout's folder name.
+  dir: ../{repo}-worktrees
+  # Commands run in a new worktree. {main} is the main checkout's path.
+  #   - cp {main}/.env .env
+  setup: []
+
+mutation:
+  ci_only: false
+  # One entry per language:
+  #   - {tool: mutmut, paths: ["src/**/*.py"]}
+  tools: []
+
+# A model per agent, by alias: {naive-reader: haiku}. Empty keeps the plugin's defaults.
+models: {}
