@@ -172,10 +172,12 @@
 - applied: yes
 
 ### G15 The session-start line replaces the hook-state line, and no test pins the exact output
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: spec.md R12, session.summary
 - why: For a ticketless branch the spec returns one line. For a numbered branch with a folder the output also carries the git-hooks warning, which a ticketless branch never shows. Single line can be tested two ways, for example when the config is also broken.
 - recommendation: Say that the ticketless line is returned instead of any other line, and test it with the hooks not installed.
+- resolution: R12 says the ticketless line replaces any other; the session test covers missing git hooks.
+- applied: yes
