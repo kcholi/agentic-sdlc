@@ -1,0 +1,15 @@
+{
+  "$schema": "https://code.claude.com/schemas/marketplace.json",
+  "name": "agentic-sdlc",
+  "description": "The sdlc plugin: an AI-native SDLC for Claude Code",
+  "owner": {
+    "name": "Itamar Kcholi"
+  },
+  "plugins": [
+    {
+      "name": "sdlc",
+      "source": "./",
+      "description": "An AI-native SDLC for Claude Code"
+    }
+  ]
+}

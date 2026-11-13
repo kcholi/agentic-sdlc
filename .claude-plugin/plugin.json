@@ -1,0 +1,8 @@
+{
+  "name": "sdlc",
+  "description": "An AI-native SDLC for Claude Code: tiered issues, intent, spec and plan with gates, a grill by fresh-context reviewers, red tests first, and review before ship",
+  "version": "0.1.0",
+  "author": {
+    "name": "Itamar Kcholi"
+  }
+}
