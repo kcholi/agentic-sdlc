@@ -56,13 +56,16 @@
 - applied: yes
 
 ### G5 What does sdlc start do, and what is --ticket N?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Approach (sdlc start), R11
 - why: sdlc start is called the place where a ticket is made. R11 introduces --ticket N with no explanation. "Creates no branch or folder" is stated without saying how start relates to /sdlc:triage, which the refusal messages point to. It is unclear which command creates the ticket and branch.
 - recommendation: Say in one sentence what sdlc start does, how --ticket is used, and how it relates to /sdlc:triage.
+- stance: fix
+- resolution: Existing pieces now explains triage and sdlc start --ticket; R11 says N is the issue number.
+- applied: yes
 
 ### G6 What is the CI check split out in #14, and what is the intent?
 - status: open
