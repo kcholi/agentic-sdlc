@@ -7,17 +7,22 @@
 | 1 | grill-spec | zoom-out | ran | |
 | 1 | grill-spec | naive-reader | ran | |
 | 1 | grill-spec | critic | ran | |
+| 2 | grill-spec | zoom-out | ran | |
+| 2 | grill-spec | naive-reader | ran | |
+| 2 | grill-spec | critic | ran | |
 
 ## Branches
 
 ### G1 Is the testing and risks text heavier than the change needs?
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 1
 - targets: spec.md Testing, Risks (ADR, How it is noticed, How it is undone)
 - why: The design itself is right-sized and reuses existing helpers. The Risks section restates things other sections say: the 'How it is noticed' and 'How it is undone' bullets, and the long ADR paragraph.
 - recommendation: Optionally trim those Risks bullets to one line each. No design change is needed.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### G2 What are open_paths, ticket_pattern, breaking_paths and "granted bypass" in this project?
 - status: resolved
@@ -181,3 +186,123 @@
 - recommendation: Say that the ticketless line is returned instead of any other line, and test it with the hooks not installed.
 - resolution: R12 says the ticketless line replaces any other; the session test covers missing git hooks.
 - applied: yes
+
+### G16 Do the three bad-settings-file failure tests re-test behaviour this change does not touch?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 2
+- targets: spec.md Testing Failure tests bullet; Failure handling first bullet
+- why: lookup.locate loads settings first and the gate, session hook and pre-push already catch ConfigError. The only new thing is that a non-boolean require_ticket raises it, which R1 and the config test cover. Three more end-to-end tests add little.
+- recommendation: Keep the config test for require_ticket: maybe. Keep at most one integration test, on the gate. Drop the session and pre-push variants.
+
+### G17 Does the R14 init skill text carry too many obligations, with the glob rule duplicated?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 2
+- targets: spec.md R14; Approach exempt-glob paragraph
+- why: R14 requires skills/init to explain the glob rule, warn about main, say where the settings are written, and explain the bypass. Its wording cannot be tested automatically, and the glob rule is already stated in the Approach.
+- recommendation: Put the glob rule and the main warning in the exempt_branches comment in templates/sdlc.yaml, which R13 already tests. Have R14 say only that init asks about both settings and points at that comment.
+
+### G18 Do the new Summary sentences and the breaking_paths bullet add anything?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 2
+- targets: spec.md Summary (intent restatement and #14 sentence); Existing pieces, breaking_paths bullet
+- why: The Summary restates the intent, which is a link away. The breaking_paths bullet defines a setting that only the Risks bullet on breaking paths uses, and that bullet defines it again in passing.
+- recommendation: Cut the intent restatement and keep the one-line pointer to #14. Drop the breaking_paths bullet and leave the explanation in the Risks bullet.
+
+### G19 What does "open the gate" and "granted bypass" mean, and is it per session or per branch?
+- status: resolved
+- severity: major
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md Existing pieces Bypass bullet; R5; Risks (A wrong refusal is costly)
+- why: Bypass opens the gate for the rest of the session, but the text never says how the gate learns a bypass was granted or where it is stored. R5 and Testing say the gate passes once a bypass is granted. A newcomer cannot build or fake that state in a test.
+- recommendation: Say in one sentence what a granted bypass is (for example a marker file or a field) and how decide reads it.
+- stance: fix
+- resolution: Existing pieces defines the bypass marker and session scope; a new R15, an Approach paragraph and tests make sdlc bypass work, without a status.yaml record, on a ticketless branch. This also repairs the G9 route, which cmd_bypass would have refused.
+- applied: yes
+
+### G20 What is "the session-start message" and when does it run?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md Summary; Approach item 3; R12
+- why: The session-start message, the session hook and summary are used for the same thing. Existing pieces never describes it. It does not say what it prints today, or what the line about missing git hooks is, which R12 says this change replaces. A newcomer cannot tell what the current behaviour is.
+- recommendation: Add an Existing pieces bullet for the session hook: when it runs, what it prints today (including the missing-hooks line and the can not read this project state line), and use one name throughout.
+
+### G21 What are status.yaml stages and "plan accepted" in relation to this change?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md Existing pieces, edit gate bullet
+- why: The gate bullet says edits are refused until the plan is accepted and that a ticket moves through stages, but not how a plan becomes accepted, or what the gate does for a numbered branch after acceptance. The new rule for ticketless branches never reaches an accepted state, and the text does not say so.
+- recommendation: State in one line who or what marks the plan accepted. Say explicitly that ticketless branches have no stages, so the refusal lasts until a ticket is made.
+
+### G22 Which branch is "the current branch" and how does the gate find it?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md Approach item 1 and R9; Testing Edge states
+- why: The text says git cannot name the branch so the lookup returns none. lookup.locate, ticket_from_branch and paths.matches_any are named as if known, but only ticket_from_branch gets a hint of what it does.
+- recommendation: Add a line on what lookup.locate returns and what ticket_from_branch returns when there is no ticket.
+
+### G23 What does init warn about, and what is /sdlc:init? There is also a dangling "the one above"
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md Approach item 2 (init warns about this); R14; Risks first bullet
+- why: init warns about this appears in the pre-push section before skills/init is described, and /sdlc:init is mentioned only as what installs the hook. The Risks bullet says this is a separate failure from the one above, but there is no such one above in the Risks list.
+- recommendation: Fix the dangling the one above reference. Point forward to the Skills paragraph where init is first mentioned.
+
+### G24 Why does a numbered branch with no feature folder get no check?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md Existing pieces, edit gate bullet; R8
+- why: The claim that tier 0 is indistinguishable from a not-yet-started ticket is given without saying what such a branch may do. A reader does not see why allowing it is acceptable.
+- recommendation: Say what the gate does today for a numbered branch with no folder (allows every edit), and that this change leaves it that way.
+
+### G25 Can a ticketless remote name slip past pre-push when the pushed source is not a refs/heads/ ref?
+- status: open
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: spec.md Approach item 2 (cmd_pre_push), R10, Testing pre-push bullet; sdlc/cli.py lines 189-192
+- why: The current loop does continue unless local_ref starts with refs/heads/. git push origin <sha>:refs/heads/fix-wheels gives a local ref that is not under refs/heads/, so the line is skipped before the remote name is judged. The spec says both names are judged and only tags and deletions are skipped, but not what happens here, how a name is taken from a remote ref outside refs/heads/ (refs/for/main, refs/tags/x), or for a local refs/heads/11-x pushed to such a ref.
+- recommendation: State how the remote name is derived (strip refs/heads/; what to do with other prefixes). State that a refs/heads/ destination is judged even when the source is not a branch ref. Add a pre-push test for a sha-to-branch push.
+
+### G26 Is a non-string entry in exempt_branches a ConfigError, or a crash?
+- status: open
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: spec.md Settings paragraph, R1, Failure handling first bullet
+- why: R1 and the Settings paragraph validate only that require_ticket is a boolean. config.load only checks that a list key is a list. exempt_branches: [2024] parses as an int through yamlish, and paths._compile then fails on pattern.startswith with AttributeError, not ConfigError, inside lacks_ticket after locate has returned. The gate and session catch only ConfigError and FolderError, so the fail-open guarantee does not hold, and pre-push would crash with a traceback.
+- recommendation: Require every exempt_branches entry to be a string and raise ConfigError naming the key if not. Add it to R1 and to the config tests. Alternatively say lacks_ticket coerces entries to str.
+
+### G27 Does the sdlc start not-OPEN check handle a pull request number or an unexpected state value?
+- status: open
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: spec.md sdlc start paragraph, R11
+- why: gh issue view N also resolves numbers that belong to PRs. The check is state != OPEN, so a PR number would pass and a project could start a ticket on a PR number. A KeyError or JSON error from raw["state"] in the tracker is not a TrackerError either, so it would escape the one-refusal handling.
+- recommendation: Say whether PR numbers are accepted. State that any tracker failure to read the state is the same refusal. Add a test for a malformed tracker response.
+
+### G28 Git failures that return None in a real repository fail open silently
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 2
+- targets: spec.md R9, Testing edge states
+- why: lookup._git returns None on a timeout or OSError, and when git rev-parse fails in a repo with no commits. R9 covers outside a repository, but a git timeout inside one is also treated as no branch and fails open silently, so the refusal vanishes with no warning.
+- recommendation: Say that a failed branch lookup in a repository is also treated as unknown and allowed, and test it, or accept it as a stated risk.
