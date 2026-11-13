@@ -239,13 +239,16 @@
 - applied: yes
 
 ### G21 What are status.yaml stages and "plan accepted" in relation to this change?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md Existing pieces, edit gate bullet
 - why: The gate bullet says edits are refused until the plan is accepted and that a ticket moves through stages, but not how a plan becomes accepted, or what the gate does for a numbered branch after acceptance. The new rule for ticketless branches never reaches an accepted state, and the text does not say so.
 - recommendation: State in one line who or what marks the plan accepted. Say explicitly that ticketless branches have no stages, so the refusal lasts until a ticket is made.
+- stance: fix
+- resolution: The gate bullet says how a plan is accepted and that a ticketless branch has no stages, so its refusal lasts until triage or a bypass.
+- applied: yes
 
 ### G22 Which branch is "the current branch" and how does the gate find it?
 - status: open
