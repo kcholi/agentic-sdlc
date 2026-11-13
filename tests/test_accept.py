@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from sdlc import accept, status
+from sdlc import accept, grill, status
 from tests.conftest import git
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -18,6 +18,13 @@ def put(folder: Path, tier: int, stage: str, accepted=()) -> None:
         (folder / f"{artifact}.md").write_text(f"# {artifact}\n")
         status.record_acceptance(data, folder, artifact, date="2026-11-15")
     status.save(folder, data)
+    if stage.startswith("grill-"):
+        doc = grill.Doc(title="build mode")
+        reviewers = grill.reviewers_for(tier, stage)
+        grill.start_round(doc, stage, reviewers)
+        for name in reviewers:
+            grill.reviewer_ran(doc, name)
+        grill.save(folder, doc)
     repo = folder.parents[2]
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "docs: set up")

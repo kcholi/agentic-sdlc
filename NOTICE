@@ -6,3 +6,9 @@ Parts of this plugin are adapted from other open-source work.
   approaches with a recommendation, a self-review of the written document) follows
   the brainstorming skill of the Superpowers project, https://github.com/obra/superpowers,
   MIT License, Copyright (c) Jesse Vincent. The text here is rewritten for this plugin.
+
+- agents/ and skills/grill: the idea of reviewing a design with fresh-context
+  reviewers of narrow roles, the stances (fix, contest, escalate, decline) and the
+  rule that a failed reviewer is "not run", follow Google's Elephant-Goldfish Model,
+  https://github.com/google/elephant-goldfish-model, Apache License 2.0.
+  The text here is rewritten for this plugin.

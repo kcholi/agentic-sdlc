@@ -8,7 +8,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from sdlc import commits, status, tiers
+from sdlc import commits, grill, status, tiers
 
 GRILL_OF = {"spec": "grill-spec", "plan": "grill-plan"}
 
@@ -60,6 +60,18 @@ def accept(root: Path, folder: Path, artifact: str, date: str) -> dict:
             raise AcceptError(
                 f"the {artifact} is accepted at stage `{own}`, and the ticket is at "
                 f"`{data['stage']}`.{hint}"
+            )
+
+    if not again and grill_stage(tier, artifact):
+        try:
+            reasons = grill.blocking(grill.load(folder))
+        except grill.GrillError as error:
+            reasons = [str(error)]
+        if reasons:
+            raise AcceptError(
+                f"the {artifact} can't be accepted until its grill is settled:\n  - "
+                + "\n  - ".join(reasons)
+                + "\nCarry on with /sdlc:grill."
             )
 
     status.record_acceptance(data, folder, artifact, date)

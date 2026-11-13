@@ -15,6 +15,7 @@ from sdlc import (
     config,
     gate,
     githooks,
+    grill,
     lookup,
     session,
     status,
@@ -34,6 +35,7 @@ ERRORS = (
     worktree.WorktreeError,
     githooks.HooksError,
     accept.AcceptError,
+    grill.GrillError,
 )
 
 
@@ -277,6 +279,116 @@ def cmd_advance(args: argparse.Namespace) -> int:
     return 0
 
 
+def _show(branch: grill.Branch) -> str:
+    lines = [f"branch: {branch.id}", f"title: {branch.title}"]
+    lines += [f"{key}: {value}" for key, value in branch.fields.items()]
+    return "\n".join(lines)
+
+
+def cmd_grill(args: argparse.Namespace) -> int:
+    root, folder = _ticket_folder()
+    data = status.load(folder)
+    reviewers = grill.stage_reviewers(data)
+    path = folder / grill.FILE
+    doc = grill.load(folder) if path.is_file() else grill.Doc(title=data["slug"])
+    action = args.action
+
+    if action == "next":
+        step, what = grill.next_step(doc)
+        if step == "round":
+            print(f"start a round: `sdlc grill round`. Reviewers: {', '.join(reviewers)}")
+        elif step == "reviewer":
+            print(f"reviewer: {what}")
+            print(f"round {doc.round} of {data['stage']}: run it, then record how it went")
+        elif step == "branch":
+            print(_show(doc.branch(what)))
+        elif step == "nits":
+            open_nits = [b for b in doc.branches
+                         if b.fields["status"] == "open" and b.fields["severity"] == "nit"]
+            print("nits: " + ", ".join(b.id for b in open_nits))
+            for branch in open_nits:
+                print(f"  {branch.id} {branch.title}")
+        else:
+            print(f"done: round {doc.round} has nothing open")
+        return 0
+    if action == "show":
+        print(_show(doc.branch(args.id)) if args.id else grill.dumps(doc), end="")
+        if args.id:
+            print()
+        return 0
+    if action == "counts":
+        for key, value in grill.counts(doc).items():
+            print(f"{key}: {', '.join(value) if isinstance(value, list) else value}")
+        for reason in grill.blocking(doc):
+            print(f"blocking: {reason}")
+        return 0
+
+    if action == "round":
+        chosen = args.reviewers.split(",") if args.reviewers else reviewers
+        number = grill.start_round(doc, data["stage"], chosen, extra=args.extra)
+        print(f"round {number} of {data['stage']}: {', '.join(chosen)}")
+    elif action == "reviewer":
+        if args.status == "ran":
+            grill.reviewer_ran(doc, args.id)
+        elif args.status == "not-run":
+            grill.reviewer_failed(doc, args.id, args.reason or "")
+        else:
+            grill.reviewer_deferred(doc, args.id, args.reason or "")
+        print(f"reviewer: {args.id} is {args.status}")
+    elif action == "add":
+        needed = ("title", "severity", "reviewer", "targets", "why", "recommendation")
+        missing = [name for name in needed if not getattr(args, name)]
+        if missing:
+            raise UsageError("`grill add` needs " + ", ".join(f"--{name}" for name in missing))
+        branch = grill.add(
+            doc, title=args.title, severity=args.severity, reviewer=args.reviewer,
+            targets=args.targets, why=args.why, recommendation=args.recommendation,
+            parent=args.parent,
+        )  # fmt: skip
+        print(f"added: {branch.id}")
+    elif action == "stance":
+        grill.set_stance(doc, args.id, args.stance or "", args.evidence)
+        print(f"stance: {args.id} is {args.stance}")
+    elif action == "resolve":
+        grill.resolve(doc, args.id, args.resolution or "", applied=args.applied)
+        print(f"resolved: {args.id}")
+    elif action == "defer":
+        grill.defer(doc, args.id, args.reason or "")
+        print(f"deferred: {args.id}")
+    elif action == "reject":
+        grill.reject(doc, args.id, args.reason or "")
+        print(f"rejected: {args.id}")
+    elif action == "reopen":
+        grill.reopen(doc, args.id, args.reason or "")
+        print(f"reopened: {args.id}")
+    elif action == "decline-nits":
+        print("declined: " + (", ".join(grill.decline_nits(doc)) or "none"))
+    elif action == "apply":
+        changed = [
+            name for name in ("spec", "plan", "intent")
+            if accept._git(root, "status", "--porcelain", "--", str(folder / f"{name}.md"))
+        ]  # fmt: skip
+        if not changed:
+            raise UsageError(
+                f"there is no change to a document in {folder.name}/ to apply for {args.id}. "
+                "Edit the document first, or use `sdlc grill resolve` for a branch that needs none."
+            )
+        grill.resolve(doc, args.id, args.resolution or "", applied=True)
+        grill.save(folder, doc)
+        grill.sync(folder, doc, data)
+        scope = data["stage"].removeprefix("grill-")
+        scope = scope if scope in changed else changed[0]
+        message = f"docs({scope}): grill fix {args.id}\n\nGrill: {args.id}\n"
+        names = [f"{name}.md" for name in changed] + [grill.FILE, status.FILE]
+        accept._commit(root, folder, names, message, data["issue"])
+        print(f"applied: {args.id}, in one commit with the footer `Grill: {args.id}`")
+        return 0
+
+    grill.save(folder, doc)
+    grill.sync(folder, doc, data)
+    return 0
+
+
 def cmd_retier(args: argparse.Namespace) -> int:
     found = lookup.locate(Path.cwd())
     if found.folder is None:
@@ -361,6 +473,29 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("artifact", choices=list(status.ARTIFACTS))
 
     add("advance", cmd_advance, "move a finished draft on to its grill")
+
+    sub = add("grill", cmd_grill, "record and read a grill: rounds, reviewers, findings")
+    sub.add_argument(
+        "action",
+        choices=["next", "show", "counts", "round", "reviewer", "add", "stance", "resolve",
+                 "apply", "defer", "reject", "reopen", "decline-nits"],
+    )  # fmt: skip
+    sub.add_argument("id", nargs="?", help="a branch id such as G3.1, or a reviewer's name")
+    sub.add_argument("--extra", action="store_true", help="a round past the third")
+    sub.add_argument("--reviewers", help="override the round's reviewers, comma-separated")
+    sub.add_argument("--status", choices=["ran", "not-run", "deferred"])
+    sub.add_argument("--reason")
+    sub.add_argument("--title")
+    sub.add_argument("--severity", choices=list(grill.SEVERITIES))
+    sub.add_argument("--reviewer")
+    sub.add_argument("--targets")
+    sub.add_argument("--why")
+    sub.add_argument("--recommendation")
+    sub.add_argument("--parent")
+    sub.add_argument("--stance", choices=list(grill.STANCES))
+    sub.add_argument("--evidence")
+    sub.add_argument("--resolution")
+    sub.add_argument("--applied", action="store_true")
 
     sub = add("retier", cmd_retier, "change a started ticket's tier")
     sub.add_argument("--tier", type=int, required=True)
