@@ -14,6 +14,7 @@ The project's settings file is `.claude/sdlc.yaml`. These settings and commands 
 - **`open_paths`**: globs of repo-relative paths that may be edited before a ticket's plan is accepted. Default `docs/**`.
 - **`breaking_paths`**: globs of paths whose commits must be marked breaking (`!` after the type, or a `BREAKING CHANGE:` footer). Default none. This repo lists `skills/**`, `hooks/**`, `templates/**` and others.
 - **Bypass**: `/sdlc:bypass <reason>`, which only the author can run, opens the gate for the rest of the session.
+- **The edit gate** (`sdlc/gate.py`, run by `hooks/gate.py` before each of Claude's file edits). Each ticket has a *feature folder*, `docs/features/<ticket>-<slug>/`, made by `sdlc start`, which holds its documents and `status.yaml` (the ticket's tier and stage). A ticket moves through stages: intent, spec, plan, grill, build, review. Until the plan is accepted, the gate refuses an edit unless the path is inside the feature folder or matches `open_paths`, or a bypass is granted. A branch whose name has no ticket is not checked at all today, and every edit is allowed; this change alters that case only. A numbered branch with no feature folder is also allowed: tier 0 work (the lowest tier, for docs and tooling changes) has an issue and a branch but no folder and no documents, and the gate can't tell it from a ticket not yet started.
 
 ## Approach
 

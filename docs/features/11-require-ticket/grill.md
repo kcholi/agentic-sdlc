@@ -32,13 +32,16 @@
 - applied: yes
 
 ### G3 What is the "edit gate" today, and what does "returns allowed early when the branch has no ticket" mean?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Approach item 1; R8
 - why: The text goes from the current behaviour to the new behaviour without saying what decide does for numbered branches. It does not say what feature folder, tier 0, plan accepted or stages mean for the gate. "Judged as it is today" (R8) has no content in the text.
 - recommendation: Add two or three sentences describing the gate existing decision flow. Define tier 0 and feature folder in passing.
+- stance: fix
+- resolution: The 'Existing pieces' section now describes the gate today: feature folder, stages, open paths, tier 0 and the no-ticket case.
+- applied: yes
 
 ### G4 Which behaviour applies when the settings file is broken or the key is missing?
 - status: resolved
