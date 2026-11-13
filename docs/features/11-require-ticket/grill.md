@@ -79,13 +79,15 @@
 - applied: yes
 
 ### G7 What does the pre-push hook receive, and what are "problems"?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Approach item 2; Testing
 - why: The text assumes knowledge of git pre-push input and of how cmd_pre_push collects and reports problems. It also says "the commit-message checks" with no description of them.
 - recommendation: Add a short note on the hook input and on how problems become a failure.
+- resolution: Existing pieces describes the pre-push input and how problems become a refusal; the older-plugin risk now states what each caller does.
+- applied: yes
 
 ### G8 Why is tier 0 a numbered branch with no folder, and what are tiers?
 - status: open
