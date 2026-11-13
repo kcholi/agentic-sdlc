@@ -320,13 +320,15 @@
 - applied: yes
 
 ### G28 Git failures that return None in a real repository fail open silently
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 2
 - targets: spec.md R9, Testing edge states
 - why: lookup._git returns None on a timeout or OSError, and when git rev-parse fails in a repo with no commits. R9 covers outside a repository, but a git timeout inside one is also treated as no branch and fails open silently, so the refusal vanishes with no warning.
 - recommendation: Say that a failed branch lookup in a repository is also treated as unknown and allowed, and test it, or accept it as a stated risk.
+- resolution: R9 covers an unfindable branch; Risks accepts the silent fail-open and names the pre-push hook as the backstop.
+- applied: yes
 
 ### G29 The sdlc start issue check and the spec wording assume GitHub numbers
 - status: resolved
