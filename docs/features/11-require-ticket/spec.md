@@ -52,7 +52,7 @@ Three places use it, so they cannot disagree:
 
 ## Failure handling
 
-- A broken or unreadable settings file: the gate and the session hook behave as now (a warning, never a block). The pre-push hook and `sdlc start` already stop on a `ConfigError`, as they do today.
+- A broken or unreadable settings file, or a `require_ticket` that is not a boolean: `lookup.locate` loads the settings before anything else and raises `ConfigError`. The gate and the session hook already catch it, so `lacks_ticket` is never called and they behave as now (a warning, never a block). The pre-push hook and `sdlc start` already stop on a `ConfigError`, as they do today.
 - The tracker is unreachable, `gh` fails, or the issue is missing, during `sdlc start` with the setting on: it refuses with the tracker's message and creates nothing. Starting a ticket offline therefore stops working while the setting is on. The author can retry or turn the setting off. It does not guess.
 - A ticket number in the branch name for an issue that doesn't exist, on a branch that was not made by `sdlc start`: the gate and the push hook accept it, because they check the name only. The CI check split out in #14 covers that.
 - A project with an unusual `ticket_pattern`: the predicate uses the same `ticket_from_branch` that the rest of the plugin uses, so it agrees with it.
@@ -78,7 +78,7 @@ Three places use it, so they cannot disagree:
 
 ## Risks
 
-- **Projects depend on the settings file.** Two new keys appear in `.claude/sdlc.yaml`. Both are optional, and an older plugin reading a new file would reject the unknown keys (`config.load` raises on a key that is not a setting). A project that turns the setting on must have the plugin updated first; the `init` skill says so.
+- **Projects depend on the settings file.** Two new keys appear in `.claude/sdlc.yaml`. Both are optional. This is a separate failure from the one above: an older plugin reading a file that has them would reject them as unknown keys (`config.load` raises on a key that is not a setting), and so would fail open everywhere. A project that turns the setting on must have the plugin updated first; the `init` skill says so.
 - **A wrong refusal is costly.** If the predicate wrongly judges a branch ticketless, Claude's edits are blocked mid-work. The limits are `open_paths`, the bypass command (which also covers editing `.claude/sdlc.yaml`), the exempt list, and the author turning the setting off by hand. A bad settings file still fails open.
 - **Branches nobody names by hand.** Rebases and bisects leave a detached head, which R9 lets through. Tools that create branches with their own names (a release script) will be refused until the project exempts them; `init` asks about this.
 - **Breaking paths.** The commits for `templates/**` and `skills/**` fall under the project's `breaking_paths`, so they must be marked breaking (`!` or a `BREAKING CHANGE:` footer) even though the change is additive and off by default.

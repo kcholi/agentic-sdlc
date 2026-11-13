@@ -38,13 +38,16 @@
 - recommendation: Add two or three sentences describing the gate existing decision flow. Define tier 0 and feature folder in passing.
 
 ### G4 Which behaviour applies when the settings file is broken or the key is missing?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Failure handling first bullet vs Risks first bullet
 - why: The spec says that with a broken settings file the gate and session hook behave as now, but lacks_ticket needs cfg["require_ticket"]. It does not say what cfg is used when loading fails, so the fail-open path is not traceable. The Risks bullet about an older plugin rejecting unknown keys is a different failure and is not tied to this one.
 - recommendation: State what the gate and session hook do when config.load raises, and whether lacks_ticket is skipped. Keep the older-plugin case separate.
+- stance: fix
+- resolution: Failure handling explains the ConfigError path; the older-plugin case is stated as a separate failure.
+- applied: yes
 
 ### G5 What does sdlc start do, and what is --ticket N?
 - status: open
