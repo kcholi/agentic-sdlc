@@ -376,13 +376,16 @@
 - applied: yes
 
 ### G32 The Existing pieces section is long and repeats the Approach
-- status: open
+- status: resolved
 - severity: major
 - reviewer: zoom-out
 - round: 3
 - targets: spec.md Existing pieces this relies on (G2, G3, G5, G20, G21 additions)
 - why: About 12 lines restate code behaviour: tier definitions, pre-push stdin format, the accept flow, what lookup returns. Several points repeat in Approach, R9, R12 and Failure handling. The spec carries a copy of the code behaviour that will drift.
 - recommendation: Cut each bullet to the one sentence this change depends on, and link to docs/design.md and the source files for the rest. Drop the tier definition and the accept-flow narrative.
+- stance: fix
+- resolution: Existing pieces trimmed to one tight bullet per piece, with links to design.md; the tracker, bypass session id, stale hooks and sdlc accept are each one clause.
+- applied: yes
 
 ### G33 Summary carries the intent restatement and the #14 note already in intent.md and Out of scope
 - status: open
