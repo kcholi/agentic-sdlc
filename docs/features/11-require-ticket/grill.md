@@ -262,13 +262,15 @@
 - applied: yes
 
 ### G23 What does init warn about, and what is /sdlc:init? There is also a dangling "the one above"
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md Approach item 2 (init warns about this); R14; Risks first bullet
 - why: init warns about this appears in the pre-push section before skills/init is described, and /sdlc:init is mentioned only as what installs the hook. The Risks bullet says this is a separate failure from the one above, but there is no such one above in the Risks list.
 - recommendation: Fix the dangling the one above reference. Point forward to the Skills paragraph where init is first mentioned.
+- resolution: The init skill is described where first named and the dangling 'the one above' reference is reworded.
+- applied: yes
 
 ### G24 Why does a numbered branch with no feature folder get no check?
 - status: open
