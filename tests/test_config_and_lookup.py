@@ -139,3 +139,8 @@ def test_locate_on_main_has_no_ticket(repo: Path):
     found = lookup.locate(repo)
     assert found.ticket is None
     assert found.folder is None
+
+
+def test_a_gate_named_true_is_a_command_not_a_yes(tmp_path: Path):
+    write_config(tmp_path, "gates:\n  - true\n  - false\n  - 42\n")
+    assert config.load(tmp_path)["gates"] == ["true", "false", "42"]

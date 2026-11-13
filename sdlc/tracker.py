@@ -119,5 +119,12 @@ class GitHub:
         raw = json.loads(self._run("pr", "view", branch, "--json", "number,state,isDraft,url"))
         return raw["state"] == "MERGED"
 
+    def set_pr_body(self, branch: str, body: str) -> None:
+        raw = json.loads(self._run("pr", "view", branch, "--json", "number,state,isDraft,url"))
+        self._run(
+            "api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/pulls/{raw['number']}",
+            "-f", f"body={body}",
+        )  # fmt: skip
+
     def mark_ready(self, branch: str) -> None:
         self._run("pr", "ready", branch)

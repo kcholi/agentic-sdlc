@@ -64,8 +64,17 @@ def load(root: Path) -> dict[str, Any]:
             cfg[key] = value or {}
         else:
             cfg[key] = value
+    cfg["gates"] = [_command(item) for item in cfg["gates"]]
+    cfg["worktrees"]["setup"] = [_command(item) for item in cfg["worktrees"]["setup"] or []]
     _validate(cfg, path)
     return cfg
+
+
+def _command(item: Any) -> str:
+    """A command as text. `true` and `false` are commands too, though they read as yes and no."""
+    if isinstance(item, bool):
+        return "true" if item else "false"
+    return str(item)
 
 
 def _validate(cfg: dict[str, Any], path: Path) -> None:

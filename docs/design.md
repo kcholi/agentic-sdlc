@@ -141,7 +141,7 @@ All are namespaced `sdlc:`.
 
 **`build`** works the plan batch by batch, red tests first where the batch says so, and runs the project's gate commands after each batch. In milestone 1 it is thin: it reads the plan and the gate commands, follows the red and green steps, and stops at each batch's gate with the output. After the last batch it sets the stage to review.
 
-**`ship`** closes the review stage. It writes `summary.md` (what was built, what changed from the plan, any schema change flagged), fills in the PR template from the plan and the gate output for the author to sign off, and marks the PR ready. In milestone 1 it checks only that the gates pass; from milestone 3 it also checks the review (see Review stage). The stage becomes done when `next` sees that the PR has merged. If the work is in a worktree, it says how to remove it once the PR merges.
+**`ship`** closes the review stage. It writes `summary.md` (what was built, what changed from the plan, any schema change flagged), fills in the PR template from the plan and the gate output for the author to sign off, and marks the PR ready. In milestone 1 it checks only that the gates pass; from milestone 3 it also checks the review (see Review stage). It sets the stage to done in that last commit: done means the work is shipped as a ready PR. Whether the PR has merged is GitHub's to say, and writing it into the file would need a commit after the merge. If the work is in a worktree, it says how to remove it once the PR merges.
 
 **`next`** reads `status.yaml` and calls the skill for the current stage. It also re-syncs the issue's labels with the file.
 

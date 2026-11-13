@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sdlc import (
     accept,
+    build,
     bypass,
     commits,
     config,
@@ -36,6 +37,7 @@ ERRORS = (
     githooks.HooksError,
     accept.AcceptError,
     grill.GrillError,
+    build.BuildError,
 )
 
 
@@ -394,6 +396,113 @@ def cmd_grill(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_batch(args: argparse.Namespace) -> int:
+    root, folder = _ticket_folder()
+    if args.action == "red":
+        if not args.test or not args.path:
+            raise UsageError("`batch red` needs a --test command and a --path for each test file")
+        paths = [str((Path.cwd() / path).resolve()) for path in args.path]
+        build.red(root, folder, args.batch, args.test, paths)
+        print(f"batch {args.batch} is red: {len(args.test)} test command(s) fail, as they should.")
+        print("The tests are in a working commit. Write the code without editing them.")
+        return 0
+    if not args.message:
+        raise UsageError("`batch green` needs --message, the commit message for the batch")
+    notes, folded = build.green(
+        root, folder, args.batch, args.message, config.load(root), last=args.last
+    )
+    for note in notes:
+        print(note, file=sys.stderr)
+    data = status.load(folder)
+    print(f"batch {args.batch} is green: the gates pass, and it is one commit "
+          f"({folded} working commit(s) folded in).")  # fmt: skip
+    print(f"stage: {data['stage']}")
+    if args.last:
+        _sync_labels(root, data)
+    return 0
+
+
+def cmd_tidy(args: argparse.Namespace) -> int:
+    root = _root()
+    cfg = config.load(root)
+    branch = lookup.current_branch(root)
+    ticket = lookup.ticket_from_branch(branch, cfg["ticket_pattern"]) if branch else None
+    folded = build.tidy(root, args.message, ticket, cfg)
+    print(f"tidied: {folded} working commit(s) and the uncommitted changes are one commit")
+    return 0
+
+
+SKILL_FOR = {
+    "triage": "triage", "intent": "brainstorm", "spec": "brainstorm", "plan": "brainstorm",
+    "grill-spec": "grill", "grill-plan": "grill", "build": "build", "review": "ship",
+}  # fmt: skip
+
+
+def cmd_next(args: argparse.Namespace) -> int:
+    found = lookup.locate(Path.cwd())
+    if found.folder is None:
+        print("stage: none (this branch has no ticket folder)")
+        print("skill: sdlc:triage")
+        return 0
+    data = status.load(found.folder)
+    if data["stage"] not in tiers.stages_for(data["tier"]):
+        status.set_stage(data, tiers.next_stage(data["tier"], data["stage"]))
+        status.save(found.folder, data)
+    for name in status.mismatches(data, found.folder):
+        print(f"first: {name}.md changed since it was accepted. Show the author the change, "
+              f"and on their word run `sdlc accept {name}`.")  # fmt: skip
+    _sync_labels(found.root, data)
+    print(f"issue: {data['issue']}")
+    print(f"tier: {data['tier']}")
+    print(f"stage: {data['stage']}")
+    skill = SKILL_FOR.get(data["stage"])
+    print(f"skill: sdlc:{skill}" if skill else "skill: none (the ticket is done)")
+    return 0
+
+
+def cmd_ship(args: argparse.Namespace) -> int:
+    root, folder = _ticket_folder()
+    cfg = config.load(root)
+    data = status.load(folder)
+    if data["stage"] != "review":
+        now = data["stage"]
+        raise UsageError(f"shipping closes the review stage, and the ticket is at `{now}`")
+    if not (folder / "summary.md").is_file():
+        raise UsageError(f"summary.md isn't in {folder.name}/ yet. Write it first.")
+    changed = status.mismatches(data, folder)
+    if changed:
+        names = ", ".join(f"{name}.md" for name in changed)
+        raise UsageError(f"{names} changed since it was accepted. Accept it again first.")
+    if build.has_working_commits(root):
+        raise UsageError("the branch still has a working commit. Fold it with `sdlc tidy`.")
+    for note in build.run_gates(root, cfg):
+        print(note, file=sys.stderr)
+
+    status.set_stage(data, "done")
+    status.save(folder, data)
+    accept._commit(
+        root, folder, ["summary.md", status.FILE], "docs: summary of the work\n", data["issue"]
+    )
+    branch = lookup.current_branch(root)
+    if not args.no_push:
+        pushed = build._git(root, "push", "-q", "-u", "origin", branch)
+        if pushed.returncode != 0:
+            print(f"sdlc: the push failed ({pushed.stderr.strip()}). Push it by hand.",
+                  file=sys.stderr)  # fmt: skip
+    try:
+        remote = tracker.get(cfg, root)
+        if args.pr_body:
+            remote.set_pr_body(branch, Path(args.pr_body).read_text(encoding="utf-8"))
+        remote.mark_ready(branch)
+        remote.set_labels(data["issue"], data["tier"], data["stage"])
+    except tracker.TrackerError as error:
+        print(f"sdlc: GitHub wasn't updated ({error}). Mark the PR ready by hand.",
+              file=sys.stderr)  # fmt: skip
+    print("shipped: the gates pass, the summary is committed, and the PR is ready for the author")
+    print(f"stage: {data['stage']}")
+    return 0
+
+
 def cmd_retier(args: argparse.Namespace) -> int:
     found = lookup.locate(Path.cwd())
     if found.folder is None:
@@ -502,6 +611,23 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--evidence")
     sub.add_argument("--resolution")
     sub.add_argument("--applied", action="store_true")
+
+    sub = add("batch", cmd_batch, "a build batch: record red tests, or pass the gates and commit")
+    sub.add_argument("action", choices=["red", "green"])
+    sub.add_argument("--batch", type=int, required=True)
+    sub.add_argument("--test", action="append", help="a command that runs one new test")
+    sub.add_argument("--path", action="append", help="a test file to commit with the red batch")
+    sub.add_argument("--message", help="the batch's commit message, in the conventional form")
+    sub.add_argument("--last", action="store_true", help="the plan's last batch: move to review")
+
+    sub = add("tidy", cmd_tidy, "fold unpushed working commits and changes into one commit")
+    sub.add_argument("--message", required=True)
+
+    add("next", cmd_next, "which skill carries the ticket on from its current stage")
+
+    sub = add("ship", cmd_ship, "close the review stage: gates, summary, PR ready")
+    sub.add_argument("--pr-body", help="a file with the PR's description")
+    sub.add_argument("--no-push", action="store_true")
 
     sub = add("retier", cmd_retier, "change a started ticket's tier")
     sub.add_argument("--tier", type=int, required=True)
