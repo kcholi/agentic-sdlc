@@ -251,13 +251,15 @@
 - applied: yes
 
 ### G22 Which branch is "the current branch" and how does the gate find it?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md Approach item 1 and R9; Testing Edge states
 - why: The text says git cannot name the branch so the lookup returns none. lookup.locate, ticket_from_branch and paths.matches_any are named as if known, but only ticket_from_branch gets a hint of what it does.
 - recommendation: Add a line on what lookup.locate returns and what ticket_from_branch returns when there is no ticket.
+- resolution: Existing pieces says what lookup.locate and ticket_from_branch return.
+- applied: yes
 
 ### G23 What does init warn about, and what is /sdlc:init? There is also a dangling "the one above"
 - status: open
