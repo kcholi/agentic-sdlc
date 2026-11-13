@@ -20,13 +20,16 @@
 - recommendation: Optionally trim those Risks bullets to one line each. No design change is needed.
 
 ### G2 What are open_paths, ticket_pattern, breaking_paths and "granted bypass" in this project?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Summary, Approach item 1, R3-R5, Risks (Breaking paths)
 - why: open_paths decides what is editable on a ticketless branch, but the spec never says what it contains or where it is defined. ticket_pattern, breaking_paths and "a granted bypass" (/sdlc:bypass) have the same problem. A newcomer cannot tell what R4 or the tests should allow.
 - recommendation: Add a short list of the existing settings used here. For each, give a one-line meaning and a default, or link to where it is defined.
+- stance: fix
+- resolution: Added an 'Existing pieces this relies on' section defining ticket_pattern, open_paths, breaking_paths and the bypass.
+- applied: yes
 
 ### G3 What is the "edit gate" today, and what does "returns allowed early when the branch has no ticket" mean?
 - status: open

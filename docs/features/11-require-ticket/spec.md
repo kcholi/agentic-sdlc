@@ -6,6 +6,15 @@ Issue #11. As of 2026-11-14. Answers [intent.md](intent.md).
 
 A project can set `require_ticket: true` in `.claude/sdlc.yaml`. A branch then needs a ticket, which means its name starts with an id that matches `ticket_pattern` (for example `11-require-ticket`). On a branch without one, the edit gate refuses Claude's edits outside `open_paths`, the pre-push hook refuses to push the branch, the session-start message says so, and `sdlc start` refuses an issue that doesn't exist or is closed. The test is on the branch name alone, with no call to GitHub, except in `sdlc start`. With the setting off (the default), nothing changes.
 
+## Existing pieces this relies on
+
+The project's settings file is `.claude/sdlc.yaml`. These settings and commands already exist:
+
+- **`ticket_pattern`**: a regular expression for the ticket id at the start of a branch name. Default `\d+`, so `11-require-ticket` has ticket `11`.
+- **`open_paths`**: globs of repo-relative paths that may be edited before a ticket's plan is accepted. Default `docs/**`.
+- **`breaking_paths`**: globs of paths whose commits must be marked breaking (`!` after the type, or a `BREAKING CHANGE:` footer). Default none. This repo lists `skills/**`, `hooks/**`, `templates/**` and others.
+- **Bypass**: `/sdlc:bypass <reason>`, which only the author can run, opens the gate for the rest of the session.
+
 ## Approach
 
 **One predicate, three callers.** A new function in `sdlc/lookup.py` answers "does this branch lack a ticket that the project requires?":
