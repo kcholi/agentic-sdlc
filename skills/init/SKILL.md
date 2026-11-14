@@ -35,12 +35,14 @@ One question each, with what you found as the recommended answer:
 2. The worktree policy: `never`, `when-busy` or `always`.
 3. The paths that raise a ticket to tier 3, and whether the same paths must be marked breaking in commits.
 4. The protected paths, if you found candidates.
+5. Whether to require every branch to start from a ticket (default no). Say what this does: a branch has a ticket when its name begins with a ticket id, then `-` or the end of the name (`11-fix-wheels`). When the rule is on, a source edit on any other branch, `main` included, is refused by the edit gate, and so is a push of such a branch, unless the branch is listed as exempt. The settings file `.claude/sdlc.yaml` is under the same gate, so on a branch with no ticket it can be edited only after the author runs `/sdlc:bypass`. Every place that uses the file must have the updated plugin, because an older plugin rejects the two new keys. The answers are written to `.claude/sdlc.yaml`.
+6. Only if the answer to 5 is yes: which branches need no ticket (default none), as globs on the whole branch name. `*` stays inside one `/` and `**` crosses it, so `release/*` does not cover `release/1.2/rc` but `release/**` does. `main` is refused for source edits and for pushes unless it is listed. Recommend `sdlc-init` as the first choice, because it is the branch this setup works on and a push of a branch with no ticket is refused while the rule is on (`/sdlc:bypass` does not cover a push).
 
 Don't ask about anything else. The defaults hold for the rest.
 
 ## 4. Write the settings
 
-Copy `${CLAUDE_PLUGIN_ROOT}/templates/sdlc.yaml` to `.claude/sdlc.yaml` and fill in the answers. Keep the file in the template's simple form: one line per value, lists in brackets or as `- item` lines, no multi-line text.
+Copy `${CLAUDE_PLUGIN_ROOT}/templates/sdlc.yaml` to `.claude/sdlc.yaml` and fill in the answers to questions 1 to 4. Leave `require_ticket: false` and `exempt_branches: []` as the template has them for now: if the rule were on, the edit gate would refuse the files that steps 5 and 6 write, none of which is under `open_paths`. Keep the file in the template's simple form: one line per value, lists in brackets or as `- item` lines, no multi-line text.
 
 Check that it reads:
 
@@ -78,11 +80,16 @@ In `REVIEW.md`, fill in two parts from what you know of the repo, and show them 
   If it says the project already has its own hook, show the author its message and leave their hook alone.
 - Add the block from `${CLAUDE_PLUGIN_ROOT}/templates/agents-block.md` to `AGENTS.md` if the project has one, otherwise to `CLAUDE.md`, creating it if needed. Don't add it twice.
 
-## 7. Report
+## 7. Turn on the ticket rule
+
+If the author answered yes to question 5, set `require_ticket: true` in `.claude/sdlc.yaml` and set `exempt_branches` to their answer to question 6. Do this as the last edit of the run, after every other file is written.
+
+## 8. Report
 
 Tell the author:
 
 - what was written, as a short list of files;
+- if the ticket rule is on: that the answers are written to `.claude/sdlc.yaml`, and that the first push of `sdlc-init` is refused unless it is listed in `exempt_branches`;
 - anything that was skipped because it existed;
 - that CI can run the same commit-message check (`sdlc commit-check --range <base>..<head> --branch <branch>`), which needs the plugin's repo checked out in the workflow. Offer to add that step; don't add it unasked.
 - the next step: commit these files with `chore: set up the sdlc plugin`, open the PR, and after it merges start the first piece of work with `/sdlc:triage`.
