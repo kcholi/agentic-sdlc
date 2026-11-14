@@ -177,3 +177,55 @@ def test_the_template_has_both_ticket_settings_with_a_comment_each():
     for setting in ("require_ticket: false", "exempt_branches: []"):
         assert setting in lines
         assert lines[lines.index(setting) - 1].startswith("#")
+
+
+def ticket_cfg(**over):
+    cfg = config.load("/nonexistent")
+    cfg.update(over)
+    return cfg
+
+
+@pytest.mark.parametrize("branch", ["fix-wheels", "main", "34-x", "HEAD", None])
+def test_lacks_ticket_is_never_true_with_the_setting_off(branch):
+    assert lookup.lacks_ticket(ticket_cfg(require_ticket=False), branch) is False
+
+
+@pytest.mark.parametrize(
+    ("branch", "expected"),
+    [
+        ("fix-wheels", True),
+        ("main", True),
+        ("feature/11-foo", True),
+        ("11_fix", True),
+        ("11.x", True),
+        ("11foo", True),
+        ("2024cleanup", True),
+        ("34-x", False),
+        ("34", False),
+        ("2024-cleanup", False),
+    ],
+)
+def test_lacks_ticket_with_the_setting_on(branch, expected):
+    assert lookup.lacks_ticket(ticket_cfg(require_ticket=True), branch) is expected
+
+
+def test_an_exempt_branch_has_no_missing_ticket():
+    cfg = ticket_cfg(require_ticket=True, exempt_branches=["main", "release/**", "hotfix/*"])
+    for branch in ("main", "release/1.2/rc", "hotfix/x"):
+        assert lookup.lacks_ticket(cfg, branch) is False
+    for branch in ("hotfix/a/b", "fix-wheels"):
+        assert lookup.lacks_ticket(cfg, branch) is True
+    narrow = ticket_cfg(require_ticket=True, exempt_branches=["release/*"])
+    assert lookup.lacks_ticket(narrow, "release/1.2/rc") is True
+
+
+def test_lacks_ticket_does_not_judge_an_unknown_or_detached_branch():
+    cfg = ticket_cfg(require_ticket=True)
+    assert lookup.lacks_ticket(cfg, None) is False
+    assert lookup.lacks_ticket(cfg, "HEAD") is False
+
+
+def test_lacks_ticket_follows_the_ticket_pattern():
+    cfg = ticket_cfg(require_ticket=True, ticket_pattern=r"[A-Z]+-\d+")
+    assert lookup.lacks_ticket(cfg, "PROJ-123-fix") is False
+    assert lookup.lacks_ticket(cfg, "34-x") is True
