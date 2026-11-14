@@ -587,13 +587,16 @@
 - applied: yes
 
 ### G51 Batch 7 moves a fake gh that exists in two files and ignores the second
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 4
 - targets: plan.md 'What was found' (test helpers) and batch 7 files and step 1
 - why: tests/test_build.py defines its own FAKE_GH and gh fixture, different from the one in tests/test_tracker.py (no issue view branch, no FAKE_GH_FAIL). The plan says the fake lives in test_tracker.py. A conftest gh fixture is silently shadowed in test_build.py, so the two diverge, the drift the Decisions section says the move avoids. The fake also hard-codes issue 34, so start --ticket with another number would be confirmed against the wrong number unnoticed.
 - recommendation: State that test_build.py keeps its own fake (or is consolidated), and have the shared fake echo the requested number, or say the tests use 34 on purpose.
+- stance: fix
+- resolution: Batch 7: test_build.py keeps its own fake, conftest imports listed, tests use issue 34 on purpose
+- applied: yes
 
 ### G52 'Batches 2 to 7 can each be reverted alone' is false for batch 2
 - status: open
