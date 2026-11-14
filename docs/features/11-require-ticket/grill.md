@@ -544,13 +544,16 @@
 - applied: yes
 
 ### G47 Batch 8: init writes require_ticket: true before files the new gate and push check refuse on sdlc-init
-- status: open
+- status: resolved
 - severity: major
 - reviewer: readiness
 - round: 4
 - targets: plan.md batch 8 steps 1-3; skills/init/SKILL.md steps 1, 4, 5, 6
 - why: init makes the branch sdlc-init on the default branch, a name with no ticket. Step 4 writes .claude/sdlc.yaml. Steps 5 and 6 then write .github/..., REVIEW.md, .gitignore, AGENTS.md and CLAUDE.md, none in open_paths. With the setting on, the gate refuses them, and pre-push refuses the PR push unless sdlc-init is exempt. A refresh (step 1 skip to step 5) has the same trap. The plan doesn't say how to sequence it.
 - recommendation: Decide it in the plan: init writes the two keys as the last settings edit, or tells the author to run /sdlc:bypass or add sdlc-init to exempt_branches first. State it in batch 8.
+- stance: fix
+- resolution: Batch 8: init writes the template with the rule off, turns it on as the last edit after step 6, and recommends sdlc-init for the exempt list
+- applied: yes
 
 ### G48 Batch 8 step 3 (refresh path) doesn't say how it fits step 1's skip to step 5
 - status: open
