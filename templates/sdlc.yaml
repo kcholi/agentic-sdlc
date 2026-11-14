@@ -28,6 +28,17 @@ gates: []
 #   - {needs_adr: true, min_tier: 3}
 tier_rules: []
 
+# Require every branch to start from a ticket. A branch has one when its name begins with a
+# ticket id and then `-` or the end of the name (11-fix-wheels). When on, edits outside
+# open_paths, and pushes, are refused on any other branch, `main` included, so list `main`
+# under exempt_branches if the project pushes it.
+require_ticket: false
+
+# Branches that need no ticket when require_ticket is on, as globs on the whole branch name.
+# `*` stays inside one `/` segment and `**` crosses them: `release/*` does not cover
+# `release/1.2/rc`, `release/**` does.
+exempt_branches: []
+
 # A commit that touches one of these must be marked breaking (`feat!:` or `BREAKING CHANGE:`).
 breaking_paths: []
 

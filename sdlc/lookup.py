@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sdlc import config
+from sdlc import config, paths
 
 
 class FolderError(ValueError):
@@ -49,6 +49,21 @@ def ticket_from_branch(branch: str, pattern: str) -> str | None:
     """The ticket id at the start of a branch's name: all of it, or up to the first `-` after it."""
     match = re.match(f"({pattern})(?:-|$)", branch)
     return match.group(1) if match else None
+
+
+def lacks_ticket(cfg: dict[str, Any], branch: str | None, *, head_is_detached: bool = True) -> bool:
+    """Whether a project that requires a ticket has none for this branch.
+
+    `HEAD` is how git names a detached checkout, so it is not judged. A pushed remote name is a
+    real branch even when it is called `HEAD`, so pre-push passes `head_is_detached=False`.
+    """
+    if not cfg["require_ticket"] or branch is None:
+        return False
+    if branch == "HEAD" and head_is_detached:
+        return False
+    if ticket_from_branch(branch, cfg["ticket_pattern"]) is not None:
+        return False
+    return not paths.matches_any(branch, cfg["exempt_branches"])
 
 
 def find_folder(root: Path, cfg: dict[str, Any], ticket: str) -> Path | None:

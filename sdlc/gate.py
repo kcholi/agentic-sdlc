@@ -22,12 +22,29 @@ class Decision:
     warning: str | None = None
 
 
+def _without_ticket(found: lookup.Located, relative: str, session_id: str | None) -> Decision:
+    """A branch whose name has no ticket: refused when the project requires one."""
+    cfg = found.config
+    if not lookup.lacks_ticket(cfg, found.branch):
+        return Decision()
+    if paths.matches_any(relative, cfg["open_paths"]) or bypass.is_granted(found.root, session_id):
+        return Decision()
+    message = (
+        f"sdlc gate: branch `{found.branch}` has no ticket, and this project requires one. "
+        f"`{relative}` is outside the open paths {cfg['open_paths']}, so the edit is refused; "
+        "`.claude/sdlc.yaml` is under the same gate. "
+        "Start a ticket with /sdlc:triage. "
+        "Only the author can open the gate, with /sdlc:bypass <reason>."
+    )
+    return Decision(blocked=True, message=message)
+
+
 def decide(cwd: Path, file_path: Path, session_id: str | None) -> Decision:
     try:
         found = lookup.locate(Path(cwd))
     except (config.ConfigError, lookup.FolderError) as error:
         return Decision(warning=f"sdlc gate: not checking this edit. {error}")
-    if found.root is None or found.ticket is None or found.folder is None:
+    if found.root is None or found.config is None:
         return Decision()
 
     target = Path(file_path)
@@ -36,6 +53,11 @@ def decide(cwd: Path, file_path: Path, session_id: str | None) -> Decision:
     try:
         relative = target.resolve().relative_to(found.root.resolve()).as_posix()
     except ValueError:
+        return Decision()
+
+    if found.ticket is None:
+        return _without_ticket(found, relative, session_id)
+    if found.folder is None:
         return Decision()
 
     try:

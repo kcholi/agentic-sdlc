@@ -75,6 +75,13 @@ def cmd_gate(args: argparse.Namespace) -> int:
 def cmd_bypass(args: argparse.Namespace) -> int:
     found = lookup.locate(Path.cwd())
     if found.folder is None:
+        if found.config is not None and lookup.lacks_ticket(found.config, found.branch):
+            bypass.grant_without_ticket(found.root, args.session, args.reason)
+            print(
+                "The gate is open for this session on a branch with no ticket. "
+                f"The reason is kept only in .sdlc/bypass/: {args.reason.strip()}"
+            )
+            return 0
         raise bypass.BypassError("this branch has no feature folder, so there is no gate to open")
     bypass.grant(found.root, found.folder, args.session, args.reason, _today())
     print(
@@ -109,8 +116,24 @@ def cmd_start(args: argparse.Namespace) -> int:
     existing = lookup.find_folder(root, cfg, args.ticket)
     if existing is not None:
         raise UsageError(f"ticket {args.ticket} already has a folder: {existing.name}")
-
     data = status.new(args.ticket, args.slug, args.tier, args.reason or [])
+    if cfg["require_ticket"]:
+        if cfg["tracker"] != "github":
+            print(
+                f"note: the tracker `{cfg['tracker']}` has no implementation, "
+                f"so ticket {args.ticket} was not confirmed.",
+                file=sys.stderr,
+            )
+        else:
+            try:
+                issue = tracker.get(cfg, root).get_issue(args.ticket)
+            except tracker.TrackerError as error:
+                raise tracker.TrackerError(
+                    f"could not confirm that issue {args.ticket} is open: {error}"
+                ) from error
+            if issue.state != "OPEN":
+                raise UsageError(f"issue {args.ticket} is {issue.state.lower()}, not open")
+
     branch = f"{args.ticket}-{args.slug}"
     base = args.base or worktree.default_base(root)
     choice = worktree.decide(root, cfg)
@@ -186,10 +209,33 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
         parts = line.split()
         if len(parts) != 4:
             continue
-        local_ref, local_sha, _remote_ref, remote_sha = parts
-        if local_sha == commits.ZERO or not local_ref.startswith("refs/heads/"):
+        local_ref, local_sha, remote_ref, remote_sha = parts
+        if local_sha == commits.ZERO:
             continue
-        ticket = lookup.ticket_from_branch(local_ref[len("refs/heads/") :], cfg["ticket_pattern"])
+        remote_name = None
+        if remote_ref.startswith("refs/heads/"):
+            remote_name = remote_ref[len("refs/heads/") :]
+            if lookup.lacks_ticket(cfg, remote_name, head_is_detached=False):
+                problems.append(
+                    f"branch `{remote_name}` has no ticket, and this project requires one. "
+                    "Start it with /sdlc:triage, or push it under a name that begins with "
+                    "its ticket id"
+                )
+        if not local_ref.startswith("refs/heads/"):
+            continue
+        local_name = local_ref[len("refs/heads/") :]
+        ticket = lookup.ticket_from_branch(local_name, cfg["ticket_pattern"])
+        if cfg["require_ticket"] and remote_name is not None:
+            remote_ticket = lookup.ticket_from_branch(remote_name, cfg["ticket_pattern"])
+            if ticket and remote_ticket and ticket != remote_ticket:
+                problems.append(
+                    f"`{local_name}` is being pushed as `{remote_name}`: its commits are for "
+                    f"{commits.ref_text(ticket)} and the branch is for "
+                    f"{commits.ref_text(remote_ticket)}. Push it under a name for "
+                    f"{commits.ref_text(ticket)}, or fix the footers and the branch name"
+                )
+                continue
+            ticket = ticket or remote_ticket
         if remote_sha != commits.ZERO:
             shas = commits.commits_in(root, f"{remote_sha}..{local_sha}")
         else:

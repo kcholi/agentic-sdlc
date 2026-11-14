@@ -30,6 +30,17 @@ def grant(root: Path, folder: Path, session_id: str | None, reason: str, date: s
     data = status.load(folder)
     status.record_bypass(data, reason=reason, date=date)
     status.save(folder, data)
+    _write_marker(root, marker, reason)
+
+
+def grant_without_ticket(root: Path, session_id: str | None, reason: str) -> None:
+    """The marker alone, for a branch with no ticket: there is no status.yaml to record in."""
+    if not reason.strip():
+        raise BypassError("a bypass needs a reason")
+    _write_marker(root, _marker(root, session_id), reason)
+
+
+def _write_marker(root: Path, marker: Path, reason: str) -> None:
     marker.parent.mkdir(parents=True, exist_ok=True)
     ignore = Path(root) / ".sdlc" / ".gitignore"
     if not ignore.exists():

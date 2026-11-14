@@ -25,8 +25,13 @@ DEFAULTS: dict[str, Any] = {
     "worktrees": {"mode": "never", "dir": "../{repo}-worktrees", "setup": []},
     "mutation": {"ci_only": False, "tools": []},
     "models": {},
+    "require_ticket": False,
+    "exempt_branches": [],
 }
-LISTS = ("open_paths", "protected_paths", "test_globs", "gates", "tier_rules", "breaking_paths")
+LISTS = (
+    "open_paths", "protected_paths", "test_globs", "gates", "tier_rules", "breaking_paths",
+    "exempt_branches",
+)  # fmt: skip
 NESTED = ("worktrees", "mutation")
 
 
@@ -91,3 +96,8 @@ def _validate(cfg: dict[str, Any], path: Path) -> None:
     cfg["ticket_pattern"] = str(pattern)
     if not isinstance(cfg["features_dir"], str) or not cfg["features_dir"]:
         raise ConfigError(f"{path}: `features_dir` must be a path")
+    if not isinstance(cfg["require_ticket"], bool):
+        raise ConfigError(f"{path}: `require_ticket` must be true or false")
+    for entry in cfg["exempt_branches"]:
+        if not isinstance(entry, str):
+            raise ConfigError(f"{path}: `exempt_branches` entries must be text, not {entry!r}")

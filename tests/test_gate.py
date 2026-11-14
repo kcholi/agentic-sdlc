@@ -183,3 +183,111 @@ def test_the_gate_holds_inside_a_worktree(feature: Path, tmp_path: Path):
     assert not gate.decide(tree, tree / "docs" / "features" / "34-build-mode" / "spec.md",
                            session_id="s1").blocked
     assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+
+
+def require(repo: Path, exempt: str | None = None, value: str = "true") -> None:
+    """Write a settings file that turns the ticket rule on."""
+    text = f"require_ticket: {value}\n"
+    if exempt:
+        text += f"exempt_branches: [{exempt}]\n"
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "sdlc.yaml").write_text(text)
+
+
+def on_branch(repo: Path, name: str) -> None:
+    git(repo, "switch", "-q", "-c", name)
+
+
+@pytest.mark.parametrize("branch", ["main", "fix-wheels"])
+def test_with_the_setting_off_a_ticketless_branch_is_not_checked(repo: Path, branch):
+    if branch != "main":
+        on_branch(repo, branch)
+    assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+
+
+@pytest.mark.parametrize("branch", ["main", "fix-wheels"])
+def test_an_edit_outside_the_open_paths_is_blocked_without_a_ticket(repo: Path, branch):
+    require(repo)
+    if branch != "main":
+        on_branch(repo, branch)
+    decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
+    assert decision.blocked
+    for text in (branch, "no ticket", "/sdlc:triage", "/sdlc:bypass", ".claude/sdlc.yaml"):
+        assert text in decision.message
+
+
+def test_the_settings_file_is_refused_without_a_ticket(repo: Path):
+    require(repo)
+    on_branch(repo, "fix-wheels")
+    decision = gate.decide(repo, repo / ".claude" / "sdlc.yaml", session_id="s1")
+    assert decision.blocked
+
+
+def test_an_open_path_is_allowed_without_a_ticket(repo: Path):
+    require(repo)
+    on_branch(repo, "fix-wheels")
+    assert not gate.decide(repo, repo / "docs" / "notes.md", session_id="s1").blocked
+
+
+def test_a_granted_bypass_opens_the_gate_without_a_ticket(repo: Path):
+    require(repo)
+    on_branch(repo, "fix-wheels")
+    (repo / ".sdlc" / "bypass").mkdir(parents=True)
+    (repo / ".sdlc" / "bypass" / "s1").write_text("why\n")
+    assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+    assert gate.decide(repo, repo / "src" / "app.py", session_id="s2").blocked
+
+
+def test_an_exempt_branch_is_not_blocked(repo: Path):
+    require(repo, exempt="main")
+    assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+
+
+def test_a_numbered_branch_with_no_folder_is_not_blocked(repo: Path):
+    require(repo)
+    on_branch(repo, "34-typo")
+    assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+
+
+def test_a_ticketed_branch_is_gated_as_before(feature: Path):
+    repo = feature.parents[2]
+    require(repo)
+    put(feature, 2, "spec")
+    decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
+    assert decision.blocked
+    assert "plan is accepted" in decision.message
+
+
+def test_a_detached_head_and_a_repo_with_no_commits_are_not_blocked(repo: Path, tmp_path: Path):
+    require(repo)
+    git(repo, "switch", "-q", "--detach")
+    assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    git(fresh, "init", "-q", "-b", "main")
+    require(fresh)
+    assert not gate.decide(fresh, fresh / "src" / "app.py", session_id="s1").blocked
+
+
+def test_a_path_outside_the_repository_is_not_blocked(repo: Path, tmp_path: Path):
+    require(repo)
+    on_branch(repo, "fix-wheels")
+    assert not gate.decide(repo, tmp_path / "elsewhere.py", session_id="s1").blocked
+
+
+def test_open_paths_are_judged_from_a_linked_worktree(repo: Path, tmp_path: Path):
+    require(repo)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "chore: settings")
+    tree = tmp_path / "trees" / "fix-wheels"
+    git(repo, "worktree", "add", "-q", "-b", "fix-wheels", str(tree))
+    assert not gate.decide(tree, tree / "docs" / "a.md", session_id="s1").blocked
+    assert gate.decide(tree, tree / "src" / "a.py", session_id="s1").blocked
+
+
+def test_a_bad_require_ticket_warns_and_does_not_block(repo: Path):
+    require(repo, value="maybe")
+    on_branch(repo, "fix-wheels")
+    decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
+    assert not decision.blocked
+    assert "require_ticket" in decision.warning
