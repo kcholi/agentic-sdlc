@@ -181,6 +181,60 @@ def test_start_refuses_a_ticket_that_already_has_a_folder(feature: Path):
     assert "34-build-mode" in result.stderr
 
 
+def settings(repo: Path, text: str) -> None:
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "sdlc.yaml").write_text(text)
+
+
+def made_nothing(repo: Path) -> bool:
+    return not git(repo, "branch", "--list", "34-x") and not (repo / "docs" / "features").exists()
+
+
+def test_start_with_the_setting_on_checks_the_issue_is_open(repo: Path, gh):
+    settings(repo, "require_ticket: true\n")
+    result = sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "0", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "34-x"
+    assert [call[:3] for call in gh()] == [["issue", "view", "34"]]
+
+
+def test_start_refuses_a_closed_issue(repo: Path, gh, monkeypatch):
+    settings(repo, "require_ticket: true\n")
+    monkeypatch.setenv("FAKE_GH_ISSUE_STATE", "CLOSED")
+    result = sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "1", cwd=repo)
+    assert result.returncode == 1
+    assert "closed" in result.stderr
+    assert made_nothing(repo)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"), [("FAKE_GH_FAIL", "1"), ("FAKE_GH_ISSUE_RAW", "not json")]
+)
+def test_start_refuses_when_the_tracker_cant_confirm_the_issue(
+    repo: Path, gh, monkeypatch, name, value
+):
+    settings(repo, "require_ticket: true\n")
+    monkeypatch.setenv(name, value)
+    result = sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "1", cwd=repo)
+    assert result.returncode == 1
+    assert "could not confirm that issue 34 is open" in result.stderr
+    assert made_nothing(repo)
+
+
+def test_start_with_the_setting_off_makes_no_tracker_call(repo: Path, gh):
+    result = sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "0", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert gh() == []
+
+
+def test_start_skips_the_check_for_a_tracker_with_no_implementation(repo: Path, gh):
+    settings(repo, "require_ticket: true\ntracker: jira\nticket_pattern: '[A-Z]+-\\d+'\n")
+    result = sdlc("start", "--ticket", "PROJ-12", "--slug", "x", "--tier", "0", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert "has no implementation" in result.stdout
+    assert gh() == []
+
+
 def test_the_tier_command_applies_the_hard_rules(repo: Path):
     (repo / ".claude").mkdir()
     (repo / ".claude" / "sdlc.yaml").write_text(

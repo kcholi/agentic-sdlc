@@ -77,16 +77,21 @@ class GitHub:
         return url.splitlines()[-1].rstrip("/").rsplit("/", 1)[-1]
 
     def get_issue(self, issue: str) -> Issue:
-        raw = json.loads(
-            self._run("issue", "view", issue, "--json", "number,title,body,state,labels")
-        )
-        return Issue(
-            id=str(raw["number"]),
-            title=raw["title"],
-            body=raw.get("body") or "",
-            state=raw["state"],
-            labels=[label["name"] for label in raw.get("labels") or []],
-        )
+        reply = self._run("issue", "view", issue, "--json", "number,title,body,state,labels")
+        try:
+            raw = json.loads(reply)
+            if not isinstance(raw["state"], str):
+                raise TypeError("`state` is not text")
+            return Issue(
+                id=str(raw["number"]),
+                title=raw["title"],
+                body=raw.get("body") or "",
+                state=raw["state"],
+                labels=[label["name"] for label in raw.get("labels") or []],
+            )
+        except (ValueError, KeyError, TypeError) as error:
+            message = f"`gh issue view` gave a reply that can't be read: {error}"
+            raise TrackerError(message) from error
 
     def set_labels(self, issue: str, tier: int, stage: str) -> None:
         """Make the issue carry exactly one tier label and one stage label. Others are kept."""

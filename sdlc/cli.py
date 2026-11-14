@@ -116,6 +116,21 @@ def cmd_start(args: argparse.Namespace) -> int:
     existing = lookup.find_folder(root, cfg, args.ticket)
     if existing is not None:
         raise UsageError(f"ticket {args.ticket} already has a folder: {existing.name}")
+    if cfg["require_ticket"]:
+        if cfg["tracker"] != "github":
+            print(
+                f"note: the tracker `{cfg['tracker']}` has no implementation, "
+                f"so ticket {args.ticket} was not confirmed."
+            )
+        else:
+            try:
+                issue = tracker.get(cfg, root).get_issue(args.ticket)
+            except tracker.TrackerError as error:
+                raise tracker.TrackerError(
+                    f"could not confirm that issue {args.ticket} is open: {error}"
+                ) from error
+            if issue.state != "OPEN":
+                raise UsageError(f"issue {args.ticket} is {issue.state.lower()}, not open")
 
     data = status.new(args.ticket, args.slug, args.tier, args.reason or [])
     branch = f"{args.ticket}-{args.slug}"

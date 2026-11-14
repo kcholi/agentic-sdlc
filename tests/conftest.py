@@ -1,3 +1,6 @@
+import json
+import os
+import stat
 import subprocess
 from pathlib import Path
 
@@ -38,3 +41,48 @@ def feature(repo: Path) -> Path:
     data = status.new(issue="34", slug="build-mode", tier=2, reasons=["new behaviour"])
     status.save(folder, data)
     return folder
+
+
+FAKE_GH = """#!/usr/bin/env python3
+import json, os, sys
+log = os.environ["FAKE_GH_LOG"]
+with open(log, "a") as handle:
+    handle.write(json.dumps(sys.argv[1:]) + "\\n")
+args = sys.argv[1:]
+if os.environ.get("FAKE_GH_FAIL"):
+    sys.stderr.write("gh: could not reach github.com\\n")
+    sys.exit(1)
+if args[:2] == ["issue", "create"]:
+    print("https://github.com/acme/app/issues/34")
+elif args[:2] == ["issue", "view"] and "FAKE_GH_ISSUE_RAW" in os.environ:
+    print(os.environ["FAKE_GH_ISSUE_RAW"])
+elif args[:2] == ["issue", "view"]:
+    print(json.dumps({
+        "number": 34, "title": "Build mode", "body": "The phone shows steps.",
+        "state": os.environ.get("FAKE_GH_ISSUE_STATE", "OPEN"),
+        "labels": [{"name": "tier:1"}, {"name": "stage:triage"}, {"name": "bug"}],
+    }))
+elif args[:2] == ["pr", "create"]:
+    print("https://github.com/acme/app/pull/40")
+elif args[:2] == ["pr", "view"]:
+    print(json.dumps({"number": 40, "state": os.environ.get("FAKE_PR_STATE", "OPEN"),
+                      "isDraft": True, "url": "https://github.com/acme/app/pull/40"}))
+"""
+
+
+@pytest.fixture
+def gh(tmp_path: Path, monkeypatch):
+    bin_dir = tmp_path / "fake-bin"
+    bin_dir.mkdir()
+    script = bin_dir / "gh"
+    script.write_text(FAKE_GH)
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    log = tmp_path / "gh.log"
+    log.write_text("")
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("FAKE_GH_LOG", str(log))
+
+    def calls() -> list[list[str]]:
+        return [json.loads(line) for line in log.read_text().splitlines()]
+
+    return calls
