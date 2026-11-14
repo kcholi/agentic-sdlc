@@ -707,10 +707,12 @@
 - applied: yes
 
 ### G62 A state that is JSON null or not text gets past get_issue and crashes cmd_start with a traceback
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 5
 - targets: plan.md batch 7 steps 3 and 4, and test_an_unreadable_issue_reply_is_a_tracker_error
 - why: With reply {"number":34,"title":"t","state":null,"labels":[]}, raw['state'] is read without error, so no TrackerError is raised. In cmd_start None != 'OPEN' is true, so issue.state.lower() raises AttributeError, which cli.ERRORS doesn't catch. No branch or folder is made, so it is only noisy.
 - recommendation: In get_issue require raw['state'] to be a str and raise the same TrackerError otherwise. Add a state:null case to the parametrised test.
+- resolution: Batch 7: get_issue requires state to be text; the unreadable-reply test has a state:null case
+- applied: yes
