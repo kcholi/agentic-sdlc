@@ -242,5 +242,6 @@ Batches marked `red-first` also have their tests written and run to a failure be
 ## How to revert
 
 - **Switch it off.** A project turns the setting off with `require_ticket: false`, which restores every behaviour (R2). Nothing is stored and no data needs cleaning up.
-- **Revert the change.** Revert the eight commits in reverse order, 8 to 1,- **After a revert.** A project that had set `require_ticket` or `exempt_branches` must remove them, because the older plugin rejects unknown keys (`config.load` raises) and its gate and session start would then warn and not check. The `.sdlc/bypass/` markers are harmless and are never committed.
+- **Revert the change.** Revert the eight commits in reverse order, 8 to 1.
+- **After a revert.** A project that had set `require_ticket` or `exempt_branches` must remove them, because the older plugin rejects unknown keys (`config.load` raises) and its gate and session start would then warn and not check. The `.sdlc/bypass/` markers are harmless and are never committed.
 - **Marker-only bypass.** Reverting batch 4 leaves any marker files written on ticketless branches in `.sdlc/bypass/`. They can be deleted by hand and do nothing without the gate code that reads them for a ticketless branch.
