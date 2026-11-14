@@ -10,7 +10,7 @@ accepted:
 grill:
   spec: {round: 3, open: 0, deferred: 0, not_run: []}
   plan: {round: 5, open: 0, deferred: 0, not_run: []}
-build: {}
+build: {batch: 1, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null

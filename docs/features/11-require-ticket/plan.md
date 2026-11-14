@@ -29,8 +29,8 @@ Facts from reading the code that shape the plan:
 - **Tests:**
   - `tests/test_config_and_lookup.py::test_the_two_ticket_settings_default_to_off_and_empty` proves R1: `config.load` of an empty folder gives `require_ticket is False` and `exempt_branches == []`.
   - `tests/test_config_and_lookup.py::test_require_ticket_and_exempt_branches_are_read` proves R1: a file with `require_ticket: true` and `exempt_branches: [main, "release/**"]` gives `True` and `["main", "release/**"]`.
-  - `tests/test_config_and_lookup.py::test_require_ticket_must_be_true_or_false` proves R1: `require_ticket: maybe` raises `ConfigError` whose text contains `require_ticket`.
-  - `tests/test_config_and_lookup.py::test_an_exempt_entry_must_be_text` proves R1: `exempt_branches: [2024]` raises `ConfigError` whose text contains `exempt_branches`.
+  - `tests/test_config_and_lookup.py::test_require_ticket_must_be_true_or_false` proves R1: `require_ticket: maybe` raises `ConfigError` whose text contains `require_ticket` and `true or false` (the key's name alone would also match the unknown-key error).
+  - `tests/test_config_and_lookup.py::test_an_exempt_entry_must_be_text` proves R1: `exempt_branches: [2024]` raises `ConfigError` whose text contains `exempt_branches` and `text`.
   - `tests/test_config_and_lookup.py::test_the_template_has_both_ticket_settings_with_a_comment_each` proves R13: the template text has the line `require_ticket: false` and the line `exempt_branches: []`, and each is directly preceded by a comment line (`#`).
   - `tests/test_templates.py::test_the_settings_template_reads_as_the_defaults` (exists) also proves R13: it fails until the template and `DEFAULTS` agree, so it is the check that the template loads.
 - **Steps:**

@@ -144,3 +144,36 @@ def test_locate_on_main_has_no_ticket(repo: Path):
 def test_a_gate_named_true_is_a_command_not_a_yes(tmp_path: Path):
     write_config(tmp_path, "gates:\n  - true\n  - false\n  - 42\n")
     assert config.load(tmp_path)["gates"] == ["true", "false", "42"]
+
+
+def test_the_two_ticket_settings_default_to_off_and_empty(tmp_path: Path):
+    cfg = config.load(tmp_path)
+    assert cfg["require_ticket"] is False
+    assert cfg["exempt_branches"] == []
+
+
+def test_require_ticket_and_exempt_branches_are_read(tmp_path: Path):
+    write_config(tmp_path, 'require_ticket: true\nexempt_branches: [main, "release/**"]\n')
+    cfg = config.load(tmp_path)
+    assert cfg["require_ticket"] is True
+    assert cfg["exempt_branches"] == ["main", "release/**"]
+
+
+def test_require_ticket_must_be_true_or_false(tmp_path: Path):
+    write_config(tmp_path, "require_ticket: maybe\n")
+    with pytest.raises(config.ConfigError, match="require_ticket.*true or false"):
+        config.load(tmp_path)
+
+
+def test_an_exempt_entry_must_be_text(tmp_path: Path):
+    write_config(tmp_path, "exempt_branches: [2024]\n")
+    with pytest.raises(config.ConfigError, match="exempt_branches.*text"):
+        config.load(tmp_path)
+
+
+def test_the_template_has_both_ticket_settings_with_a_comment_each():
+    template = Path(__file__).resolve().parent.parent / "templates" / "sdlc.yaml"
+    lines = template.read_text().splitlines()
+    for setting in ("require_ticket: false", "exempt_branches: []"):
+        assert setting in lines
+        assert lines[lines.index(setting) - 1].startswith("#")
