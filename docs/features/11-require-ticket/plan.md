@@ -151,7 +151,7 @@ Facts from reading the code that shape the plan:
 - **Files:**
   - `sdlc/cli.py`: `cmd_pre_push`.
   - `tests/test_commits.py`: new tests.
-- **Tests** (each feeds ref lines on stdin to `sdlc pre-push` in a repo with a commit `feat: a thing`, and the settings file `require_ticket: true` unless said otherwise):
+- **Tests** (each feeds ref lines on stdin to `sdlc pre-push` in a repo with a commit `feat: a thing`, and the settings file `require_ticket: true` unless said otherwise. `commits.check` refuses a commit with no `Refs:` footer when the local branch is numbered, so in any test whose local ref is a numbered branch (`11-foo`) the commit is `feat: a thing` with the footer `Refs: #11`. Every case that expects exit 1 for the new check also asserts that stderr names the remote branch and `/sdlc:triage`, so that a footer error cannot pass for it):
   - `tests/test_commits.py::test_pre_push_refuses_a_branch_with_no_ticket` proves R10: `refs/heads/fix-wheels` to `refs/heads/fix-wheels` exits 1; stderr names `fix-wheels` and `/sdlc:triage`; the commit itself is valid.
   - `tests/test_commits.py::test_pre_push_judges_the_remote_name` proves R10: `refs/heads/fix-wheels` to `refs/heads/11-foo` exits 0, and `refs/heads/11-foo` to `refs/heads/fix-wheels` exits 1.
   - `tests/test_commits.py::test_pre_push_judges_a_sha_pushed_to_a_branch` proves R10: `<sha>` to `refs/heads/fix-wheels` exits 1, and `<sha>` to `refs/heads/11-x` exits 0; the same with the local ref `HEAD~1` and with `HEAD`, which `git push origin HEAD:fix-wheels` sends.

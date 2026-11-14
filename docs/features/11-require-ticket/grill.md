@@ -16,6 +16,9 @@
 | 4 | grill-plan | zoom-out | ran | |
 | 4 | grill-plan | critic | ran | |
 | 4 | grill-plan | readiness | ran | |
+| 5 | grill-plan | zoom-out | ran | |
+| 5 | grill-plan | critic | ran | |
+| 5 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -516,22 +519,26 @@
 - applied: yes
 
 ### G44 Do the gate tests repeat the predicate tests from batch 2?
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 4
 - targets: plan.md batch 3 tests (12 gate tests), against batch 2's lacks_ticket tests
 - why: Batch 2 already covers main, an exempt branch, a numbered branch, HEAD and None against lacks_ticket. Batch 3 re-runs most of these through decide, which only adds the open-path check, the bypass check and the message.
 - recommendation: Keep the gate-only tests: block message, open path, bypass, settings file, linked worktree, bad-config warning, hook exit code. Merge or drop those that only restate the predicate's branch shapes. Same for batches 5 and 6.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### G45 Is tracker.has_implementation a new public helper with one caller?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 4
 - targets: plan.md batch 7 step 3
 - why: tracker.get already raises TrackerError for any tracker other than github. A separate has_implementation(cfg) puts the 'github' check in two places and adds a note-and-skip branch to cmd_start.
 - recommendation: Keep the skip, since the spec requires it, but make it one inline check in cmd_start, or a private _implemented used by get. Not a new public API.
+- resolution: Batch 7: no public has_implementation; cmd_start checks cfg tracker inline
+- applied: yes
 
 ### G46 Batch 4's marker refactor moves the session-id check after status.save
 - status: resolved
@@ -558,13 +565,15 @@
 - applied: yes
 
 ### G48 Batch 8 step 3 (refresh path) doesn't say how it fits step 1's skip to step 5
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 4
 - targets: plan.md batch 8 step 3; skills/init/SKILL.md step 1
 - why: The existing text says a refresh skips to step 5 and never overwrites a file that exists. The plan adds a clause to ask questions 5 and 6 and edit the existing file, without saying where the questions are asked or that it is an exception. Step 1 names no replacement for 'Don't ask about anything else', and R14's 'says where they are written' has no explicit instruction.
 - recommendation: Give the exact sentence to add or change in steps 1 and 3, and say the answers are written to .claude/sdlc.yaml.
+- resolution: Mooted by cutting the refresh path (G43)
+- applied: yes
 
 ### G49 Batch 7 says test_tracker.py is the only home of the fake gh, but test_build.py has its own
 - status: rejected
@@ -601,19 +610,107 @@
 - applied: yes
 
 ### G52 'Batches 2 to 7 can each be reverted alone' is false for batch 2
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 4
 - targets: plan.md How to revert
 - why: Batches 3, 4, 5 and 6 all call lookup.lacks_ticket, so reverting batch 2 alone leaves them failing. Batch 3 also leaves batch 4's cmd_bypass branch reachable only when the gate it opens is gone.
 - recommendation: Say only that reverse order is safe, or list the dependencies (3 to 6 depend on 2, and all depend on 1).
+- resolution: How to revert lists the dependencies between batches
+- applied: yes
 
 ### G53 Spec edge cases with no named test
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 4
 - targets: plan.md batches 3, 5 and 6 (R9, R10, R12)
 - why: R9 names a git call that times out or fails, but only None and HEAD are tested. R10 says the local ref can be HEAD~1, but only a sha is tested. R12 asks for the session line with git hooks installed and missing, but only missing is planned.
 - recommendation: Add a HEAD:refs/heads/fix-wheels pre-push line and a session-start run with hooks installed. Note that R9's failure case is covered by the None unit test, or add a gate test that stubs current_branch.
+- resolution: Batches 5 and 6 test HEAD~1 and HEAD as local refs and session start with hooks installed; Decisions notes R9's failed-git case
+- applied: yes
+
+### G54 Does the revert section need a full dependency list?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 5
+- targets: plan.md How to revert, Revert the change
+- why: The grill rewrote one sentence into a batch-by-batch dependency map. It is only a rationale, the action stays revert 8 to 1, and the claim that batches 8 and 7 revert alone must be kept true as the plan changes.
+- recommendation: Cut it to 'Revert the eight commits in reverse order, 8 to 1.' Keep the After a revert paragraph.
+
+### G55 Is the 'A git call that fails' decision entry worth keeping?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 5
+- targets: plan.md Decisions, A git call that fails
+- why: It records a non-decision, no separate stub test, and restates what batch 2 and batch 3 already test.
+- recommendation: Drop the entry. If it must stay, move it to one line in the batch 2 tests.
+
+### G56 Is the HEAD~1 and HEAD repetition in the pre-push sha test needed?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 5
+- targets: plan.md batch 5, test_pre_push_judges_a_sha_pushed_to_a_branch
+- why: The remote name alone decides the result (R10), so repeating the assertions for each spelling of the local ref mostly retests one rule.
+- recommendation: Keep the HEAD case, the real git push origin HEAD:x form. Drop HEAD~1.
+
+### G57 Batch 7 says json, os and stat are still used in test_tracker.py after the move, but they won't be
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 5
+- targets: plan.md batch 7, tests/test_tracker.py line about json, os and stat
+- why: In tests/test_tracker.py, json is used only in FAKE_GH and the gh fixture's calls(). os is used only there and in the fake. stat is used only in the fixture. After the fixture moves all three are unused and ruff will flag them. pytest and Path stay in use.
+- recommendation: Say the three imports are removed with the fixture (pytest, Path, config and tracker stay), instead of 'check'.
+
+### G58 Batch 8 adds a step after step 6 of init but doesn't say the report step is renumbered
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 5
+- targets: plan.md batch 8 step 2; skills/init/SKILL.md steps 1 to 7
+- why: 'Add a new step after step 6' collides with the existing step 7, Report. 'Step 7 then says the rule is on' could mean either.
+- recommendation: Say the new step is 7, Report becomes 8, and the line about the rule being on and the first push of sdlc-init goes in the Report step.
+
+### G59 R14's 'says where they are written' isn't in batch 8's wording for init
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 5
+- targets: plan.md batch 8 step 1, against spec.md R14
+- why: The question text covers the glob rule, main, the settings-file gate and the plugin update. It never says the answers are written to .claude/sdlc.yaml.
+- recommendation: Add to question 5 or to the report step: the answers are written to .claude/sdlc.yaml.
+
+### G60 The jira start test in batch 7 doesn't give --tier or --slug
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 5
+- targets: plan.md batch 7 tests, test_start_skips_the_check_for_a_tracker_with_no_implementation
+- why: cmd_start requires a slug and a tier. The plan gives only --ticket PROJ-12, and the branch name and whether a folder is made depend on them.
+- recommendation: Give them, for example --slug x --tier 0, matching the other start tests.
+
+### G61 Pre-push test for 11-foo pushed to fix-wheels would pass even if the remote name were never judged
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 5
+- targets: plan.md batch 5, test_pre_push_judges_the_remote_name (and the refs/heads/11-foo local-ref cases)
+- why: The fixture commit is 'feat: a thing' with no Refs footer. commits.check (commits.py lines 64-72) reports 'no ticket: add the footer' for a local branch 11-foo, which has ticket 11, so refs/heads/11-foo to refs/heads/fix-wheels exits 1 for the commit-message reason. The test cannot tell a working remote-name check from a missing one, which is the case the spec calls out (11-foo:fix-wheels is refused).
+- recommendation: Give the commit on 11-foo a Refs: #11 footer, or assert that stderr names fix-wheels and /sdlc:triage. Do the same wherever a test expects exit 1 and the local branch is numbered.
+- stance: fix
+- resolution: Batch 5: numbered local branches get a Refs footer on the commit, and every exit-1 case asserts the stderr names the remote branch and /sdlc:triage
+- applied: yes
+
+### G62 A state that is JSON null or not text gets past get_issue and crashes cmd_start with a traceback
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 5
+- targets: plan.md batch 7 steps 3 and 4, and test_an_unreadable_issue_reply_is_a_tracker_error
+- why: With reply {"number":34,"title":"t","state":null,"labels":[]}, raw['state'] is read without error, so no TrackerError is raised. In cmd_start None != 'OPEN' is true, so issue.state.lower() raises AttributeError, which cli.ERRORS doesn't catch. No branch or folder is made, so it is only noisy.
+- recommendation: In get_issue require raw['state'] to be a str and raise the same TrackerError otherwise. Add a state:null case to the parametrised test.
