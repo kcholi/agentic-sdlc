@@ -2,8 +2,9 @@ issue: "17"
 slug: split-grill-record
 tier: 2
 tier_reasons: ["blast radius 3: sdlc/grill.py, accept.py, cli.py and the grill and ship skills and agents template, which are the plugin's public surface", "newness 2: new behaviour inside the existing grill design", "reversibility 3: the grill record format is stored data that commit footers refer to", "rule: skills/** and templates/** set a floor of tier 2", "author chose tier 2 below the rubric's tier 3"]
-stage: intent
-accepted: {}
+stage: spec
+accepted:
+  intent: {hash: 12ff57e33cfcab0e, date: 2026-11-14}
 grill: {}
 build: {}
 bypasses: []
