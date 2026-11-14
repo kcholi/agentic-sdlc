@@ -154,7 +154,7 @@ Facts from reading the code that shape the plan:
 - **Tests** (each feeds ref lines on stdin to `sdlc pre-push` in a repo with a commit `feat: a thing`, and the settings file `require_ticket: true` unless said otherwise):
   - `tests/test_commits.py::test_pre_push_refuses_a_branch_with_no_ticket` proves R10: `refs/heads/fix-wheels` to `refs/heads/fix-wheels` exits 1; stderr names `fix-wheels` and `/sdlc:triage`; the commit itself is valid.
   - `tests/test_commits.py::test_pre_push_judges_the_remote_name` proves R10: `refs/heads/fix-wheels` to `refs/heads/11-foo` exits 0, and `refs/heads/11-foo` to `refs/heads/fix-wheels` exits 1.
-  - `tests/test_commits.py::test_pre_push_judges_a_sha_pushed_to_a_branch` proves R10: `<sha>` to `refs/heads/fix-wheels` exits 1, and `<sha>` to `refs/heads/11-x` exits 0.
+  - `tests/test_commits.py::test_pre_push_judges_a_sha_pushed_to_a_branch` proves R10: `<sha>` to `refs/heads/fix-wheels` exits 1, and `<sha>` to `refs/heads/11-x` exits 0; the same with the local ref `HEAD~1` and with `HEAD`, which `git push origin HEAD:fix-wheels` sends.
   - `tests/test_commits.py::test_pre_push_does_not_judge_tags_or_other_refs_or_deletions` proves R10: a tag line, a `refs/for/main` remote line and a deletion line (local sha zeros) all exit 0.
   - `tests/test_commits.py::test_pre_push_passes_an_exempt_branch` proves R7: with `exempt_branches: [main]`, pushing `refs/heads/main` exits 0.
   - `tests/test_commits.py::test_pre_push_judges_main_like_any_branch` proves R6: with the setting on and no exemptions, `refs/heads/main` exits 1.
@@ -172,7 +172,7 @@ Facts from reading the code that shape the plan:
   - `sdlc/session.py`: `summary`.
   - `tests/test_hooks.py`: new tests.
 - **Tests:**
-  - `tests/test_hooks.py::test_session_start_names_a_ticketless_branch` proves R12: with the setting on, on `fix-wheels`, `session_start.py` prints exactly one line containing `fix-wheels`, `source edits` and `/sdlc:triage`; the repo has no git hooks installed, and the output has no line about git hooks.
+  - `tests/test_hooks.py::test_session_start_names_a_ticketless_branch` proves R12: with the setting on, on `fix-wheels`, `session_start.py` prints exactly one line containing `fix-wheels`, `source edits` and `/sdlc:triage`; run twice, once with no git hooks installed and once after `sdlc hooks install`; R12 says the one line is returned instead of the line about git hooks, so in neither run is there another line.
   - `tests/test_hooks.py::test_session_start_says_nothing_for_an_exempt_branch` proves R7 and R12: with `exempt_branches: [main]` on `main`, stdout is empty.
   - `tests/test_hooks.py::test_session_start_says_nothing_on_a_numbered_branch_with_no_folder` proves R12: on `34-typo` with the setting on, stdout is empty.
   - `tests/test_hooks.py::test_session_start_says_nothing_with_the_setting_off` proves R2: on `fix-wheels` with no settings file, stdout is empty (the existing test for `main` stays).
@@ -186,7 +186,7 @@ Facts from reading the code that shape the plan:
 
 - **Mark:** red-first
 - **Files:**
-  - `sdlc/tracker.py`: add `has_implementation`; make `get` use it; make `get_issue` turn an unreadable reply into a `TrackerError`.
+  - `sdlc/tracker.py`: make `get_issue` turn an unreadable reply into a `TrackerError`. `get` is unchanged.
   - `sdlc/cli.py`: `cmd_start`.
   - `tests/conftest.py`: move `FAKE_GH` and the `gh` fixture here from `tests/test_tracker.py` (it then needs `json`, `os`, `stat` and `pytest` imported), and add two environment switches to the fake: `FAKE_GH_ISSUE_STATE` (default `OPEN`) and `FAKE_GH_ISSUE_RAW` (when set, `issue view` prints it as is).
   - `tests/test_tracker.py`: delete the moved fixture, and then any import that `ruff` reports as unused (`json`, `os` and `stat` are used elsewhere in the file at the time of writing, so check); add one test.
@@ -202,8 +202,8 @@ Facts from reading the code that shape the plan:
 - **Steps:**
   1. Move the fake and fixture to `conftest.py`, extending the fake's `issue view` branch to read the two environment switches; check `uv run pytest -q tests/test_tracker.py` still passes unchanged in meaning. This is a refactor within the batch, and the first red run is the new tests.
   2. Write the new tests. In `test_worktree.py` add a `settings(repo, text)` helper. See them fail.
-  3. In `tracker.py` add `def has_implementation(cfg) -> bool: return cfg["tracker"] == "github"` and have `get` raise its existing error when it is false. In `get_issue`, call `self._run(...)` first, then wrap the `json.loads` and the field reads in `try ... except (ValueError, KeyError, TypeError) as error: raise TrackerError(f"`gh issue view` gave a reply that can't be read: {error}") from error`.
-  4. In `cmd_start`, after the existing-folder check and before `status.new`, add: `if cfg["require_ticket"]:` and then either, when `not tracker.has_implementation(cfg)`, print ``f"note: the tracker `{cfg['tracker']}` has no implementation, so ticket {args.ticket} was not confirmed."``; or call `tracker.get(cfg, root).get_issue(args.ticket)` inside `try`, re-raising a `TrackerError` as `TrackerError(f"could not confirm that issue {args.ticket} is open: {error}")`, and raise `UsageError(f"issue {args.ticket} is {issue.state.lower()}, not open")` when `issue.state != "OPEN"`.
+  3. In `tracker.py`, in `get_issue`, call `self._run(...)` first, then wrap the `json.loads` and the field reads in `try ... except (ValueError, KeyError, TypeError) as error: raise TrackerError(f"`gh issue view` gave a reply that can't be read: {error}") from error`.
+  4. In `cmd_start`, after the existing-folder check and before `status.new`, add: `if cfg["require_ticket"]:` and then either, when `cfg["tracker"] != "github"` (the one tracker that `tracker.get` builds), print ``f"note: the tracker `{cfg['tracker']}` has no implementation, so ticket {args.ticket} was not confirmed."``; or call `tracker.get(cfg, root).get_issue(args.ticket)` inside `try`, re-raising a `TrackerError` as `TrackerError(f"could not confirm that issue {args.ticket} is open: {error}")`, and raise `UsageError(f"issue {args.ticket} is {issue.state.lower()}, not open")` when `issue.state != "OPEN"`.
   5. Run both gates. Commit as `feat(start): confirm a ticket's issue is open when a ticket is required`.
 
 ### Batch 8: the skills say how the setting works
@@ -217,9 +217,8 @@ Facts from reading the code that shape the plan:
 - **Steps:**
   1. In `skills/init/SKILL.md` step 3, add question 5: "Require every branch to start from a ticket? (default no)". If yes, add question 6: "Which branches need no ticket? (default none)". Tell the author, in the question text: `*` stays inside one `/` and `**` crosses, so `release/*` does not cover `release/1.2/rc`; `main` is refused for source edits and for pushes unless listed; the settings file is under the same gate, so on a branch with no ticket it can be edited only after the author runs `/sdlc:bypass`; and the plugin must be updated everywhere the file is used, because an older plugin rejects the two keys. Change "Don't ask about anything else" to cover these. When the author answers yes to question 5, the recommended first choice for question 6 is `sdlc-init`, the branch that `init` itself works on, because the push of a branch with no ticket is refused while the setting is on and `/sdlc:bypass` does not cover a push.
   2. Step 4 copies the template as it is, with `require_ticket: false`, so that the gate stays off while `init` writes the files in steps 5 and 6, none of which is under `open_paths`. After step 6 add a new step, "Turn on the ticket rule": if the author said yes to question 5, set `require_ticket: true` and `exempt_branches` from the answers in `.claude/sdlc.yaml`, as the last edit of the run. Step 7 then says that the rule is on and that the first push of `sdlc-init` passes only if it is listed.
-  3. In step 1, where an existing `.claude/sdlc.yaml` means a refresh, add: if the file has neither `require_ticket` nor `exempt_branches`, ask questions 5 and 6 and, after step 6, add those two keys to it in the new last step, changing nothing else.
-  4. In `skills/triage/SKILL.md`, add after section 2 a short paragraph: if the project requires a ticket, an edit or a push on a branch with no ticket is refused with a message that points here; triage is the way out, and it makes the branch `<issue>-<slug>`; `sdlc start` also refuses a number that is not an open issue. The author, not Claude, opens the gate early, with `/sdlc:bypass <reason>`.
-  5. Run both gates. Commit as `docs(skills)!: explain require_ticket in init and triage` with a `BREAKING CHANGE:` footer naming the two skills.
+  3. In `skills/triage/SKILL.md`, add after section 2 a short paragraph: if the project requires a ticket, an edit or a push on a branch with no ticket is refused with a message that points here; triage is the way out, and it makes the branch `<issue>-<slug>`; `sdlc start` also refuses a number that is not an open issue. The author, not Claude, opens the gate early, with `/sdlc:bypass <reason>`.
+  4. Run both gates. Commit as `docs(skills)!: explain require_ticket in init and triage` with a `BREAKING CHANGE:` footer naming the two skills.
 
 ## The gate
 
@@ -235,13 +234,14 @@ Batches marked `red-first` also have their tests written and run to a failure be
 - **Test files.** Tests go in the files that hold their neighbours (`test_gate.py`, `test_hooks.py`, `test_commits.py`, `test_worktree.py`, `test_config_and_lookup.py`). **Default: existing files.** The alternative is one new `tests/test_require_ticket.py`, which would be easier to read as a feature but would split each area's tests across two files.
 - **The shared fake `gh`.** Batch 7 moves it to `tests/conftest.py` so that `test_worktree.py` can use it. **Default: move it.** The alternative is a second copy in `test_worktree.py`, which would drift. `tests/test_build.py` already has its own smaller fake and keeps it, since merging the two would change a file this ticket doesn't touch. The fake always answers issue number 34, so every test of `sdlc start` here uses `--ticket 34` on purpose.
 - **Wording of the refusals.** The three messages (gate, pre-push, session start) and the two `sdlc start` messages are fixed in the steps above, and the tests assert only on the branch name and the command names. **Default: as written.** Wording can change without touching the tests.
-- **Refreshing an existing project.** When `/sdlc:init` meets a settings file with neither key, it asks the two questions and adds the keys (batch 8, step 3). **Default: ask.** The alternative is to leave existing files alone and let the author add the keys by hand.
+- **Refreshing an existing project.** `/sdlc:init` on a project that already has `.claude/sdlc.yaml` does not ask about the two settings (a refresh still skips to step 5). **Default: the author adds the keys by hand.** The alternative is a second flow in `init` that detects a file with neither key and patches it, which no requirement asks for.
 - **Documentation.** The plan changes no document under `docs/` (not `docs/design.md`). **Default: none**, since the spec records the design; the ADR folder is issue #15.
+- **A git call that fails.** R9 also covers a `git` call that times out or fails. `lookup._git` returns `None` for both, so the unit test of `lacks_ticket` on `None` (batch 2) and the gate test on a repository with no commits (batch 3) are its tests. **Default: no separate stub test.**
 - **A detached head.** The gate lets it through silently (R9, no warning). **Default: silent.** The alternative is a one-line warning on stderr, which the spec didn't ask for.
 
 ## How to revert
 
 - **Switch it off.** A project turns the setting off with `require_ticket: false`, which restores every behaviour (R2). Nothing is stored and no data needs cleaning up.
-- **Revert the change.** Revert the eight commits in reverse order, 8 to 1. Batches 2 to 7 can each be reverted alone, since each leaves the gates passing; batch 1 can only go last, because batches 2 and later read the two settings.
+- **Revert the change.** Revert the eight commits in reverse order, 8 to 1, which is the only order that is safe. The dependencies are: batches 3 to 6 call `lookup.lacks_ticket` from batch 2, batch 4 also relies on the gate of batch 3, batch 7 reads `require_ticket`, and every batch from 2 on reads the two settings from batch 1. Batch 8 depends on none, and batch 7 on none of 2 to 6, so those two can be reverted alone.
 - **After a revert.** A project that had set `require_ticket` or `exempt_branches` must remove them, because the older plugin rejects unknown keys (`config.load` raises) and its gate and session start would then warn and not check. The `.sdlc/bypass/` markers are harmless and are never committed.
 - **Marker-only bypass.** Reverting batch 4 leaves any marker files written on ticketless branches in `.sdlc/bypass/`. They can be deleted by hand and do nothing without the gate code that reads them for a ticketless branch.

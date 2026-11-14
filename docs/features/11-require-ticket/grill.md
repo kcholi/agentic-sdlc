@@ -505,13 +505,15 @@
 - applied: yes
 
 ### G43 Does /sdlc:init need a refresh path for existing settings files?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 4
 - targets: plan.md batch 8 step 3, Decisions 'Refreshing an existing project'
 - why: R14 and the intent only ask that init asks about the two settings and writes the answers. Step 3 adds a second flow that detects a file with neither key, asks and patches it. No requirement asks for it.
 - recommendation: Cut step 3 and the matching Decision. Steps 1 and 2 cover a project that runs init. Authors of existing files can add the keys by hand.
+- resolution: Batch 8: the refresh path and its Decision are cut; the author adds the keys by hand
+- applied: yes
 
 ### G44 Do the gate tests repeat the predicate tests from batch 2?
 - status: open
