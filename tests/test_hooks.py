@@ -59,6 +59,15 @@ def test_the_gate_hook_blocks_with_exit_code_two_and_a_reason(feature: Path):
     assert result.stdout == ""
 
 
+def test_the_gate_hook_blocks_a_ticketless_branch_with_exit_two(repo: Path):
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("require_ticket: true\n")
+    git(repo, "switch", "-q", "-c", "fix-wheels")
+    result = run(GATE, stdin=edit_event(repo, str(repo / "src" / "app.py")))
+    assert result.returncode == 2
+    assert "/sdlc:triage" in result.stderr
+
+
 def test_the_gate_hook_passes_an_open_file(feature: Path):
     repo = at_spec(feature)
     result = run(GATE, stdin=edit_event(repo, str(feature / "spec.md"), tool="Write"))
