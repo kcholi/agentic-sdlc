@@ -14,6 +14,12 @@ def summary(cwd: Path) -> str | None:
     except (config.ConfigError, lookup.FolderError) as error:
         return f"sdlc: can't read this project's state. {error}"
     if found.folder is None:
+        if found.config is not None and lookup.lacks_ticket(found.config, found.branch):
+            return (
+                f"sdlc: branch `{found.branch}` has no ticket, and this project requires one, "
+                f"so source edits outside {found.config['open_paths']} are refused. "
+                "Start one with /sdlc:triage."
+            )
         return None
     try:
         data = status.load(found.folder)

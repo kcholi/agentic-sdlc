@@ -243,6 +243,47 @@ def test_session_start_says_nothing_off_a_ticket_branch(repo: Path):
     assert result.stdout == ""
 
 
+def start_output(repo: Path):
+    return run(SESSION_START, stdin=json.dumps({"cwd": str(repo), "source": "startup"}))
+
+
+def test_session_start_names_a_ticketless_branch(repo: Path):
+    ticketless(repo)
+    for install in (False, True):
+        if install:
+            run(SDLC, "hooks", "install", cwd=repo)
+        result = start_output(repo)
+        assert result.returncode == 0
+        lines = result.stdout.strip().splitlines()
+        assert len(lines) == 1, result.stdout
+        for text in ("fix-wheels", "source edits", "/sdlc:triage"):
+            assert text in lines[0]
+
+
+def test_session_start_says_nothing_for_an_exempt_branch(repo: Path):
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("require_ticket: true\nexempt_branches: [main]\n")
+    assert start_output(repo).stdout == ""
+
+
+def test_session_start_says_nothing_on_a_numbered_branch_with_no_folder(repo: Path):
+    ticketless(repo, branch="34-typo")
+    assert start_output(repo).stdout == ""
+
+
+def test_session_start_says_nothing_with_the_setting_off(repo: Path):
+    ticketless(repo, setting=False)
+    assert start_output(repo).stdout == ""
+
+
+def test_session_start_reports_a_bad_require_ticket_and_does_not_fail(repo: Path):
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("require_ticket: maybe\n")
+    result = start_output(repo)
+    assert result.returncode == 0
+    assert "can't read this project's state" in result.stdout
+
+
 def test_session_start_reports_a_broken_status_file_and_does_not_fail(feature: Path):
     repo = feature.parents[2]
     (feature / "status.yaml").write_text("stage: |\n  x\n")
