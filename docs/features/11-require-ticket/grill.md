@@ -13,6 +13,9 @@
 | 3 | grill-spec | zoom-out | ran | |
 | 3 | grill-spec | naive-reader | ran | |
 | 3 | grill-spec | critic | ran | |
+| 4 | grill-plan | zoom-out | ran | |
+| 4 | grill-plan | critic | ran | |
+| 4 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -500,3 +503,106 @@
 - stance: fix
 - resolution: Risks states the missing committed record as accepted, with the reason.
 - applied: yes
+
+### G43 Does /sdlc:init need a refresh path for existing settings files?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 4
+- targets: plan.md batch 8 step 3, Decisions 'Refreshing an existing project'
+- why: R14 and the intent only ask that init asks about the two settings and writes the answers. Step 3 adds a second flow that detects a file with neither key, asks and patches it. No requirement asks for it.
+- recommendation: Cut step 3 and the matching Decision. Steps 1 and 2 cover a project that runs init. Authors of existing files can add the keys by hand.
+
+### G44 Do the gate tests repeat the predicate tests from batch 2?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 4
+- targets: plan.md batch 3 tests (12 gate tests), against batch 2's lacks_ticket tests
+- why: Batch 2 already covers main, an exempt branch, a numbered branch, HEAD and None against lacks_ticket. Batch 3 re-runs most of these through decide, which only adds the open-path check, the bypass check and the message.
+- recommendation: Keep the gate-only tests: block message, open path, bypass, settings file, linked worktree, bad-config warning, hook exit code. Merge or drop those that only restate the predicate's branch shapes. Same for batches 5 and 6.
+
+### G45 Is tracker.has_implementation a new public helper with one caller?
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 4
+- targets: plan.md batch 7 step 3
+- why: tracker.get already raises TrackerError for any tracker other than github. A separate has_implementation(cfg) puts the 'github' check in two places and adds a note-and-skip branch to cmd_start.
+- recommendation: Keep the skip, since the spec requires it, but make it one inline check in cmd_start, or a private _implemented used by get. Not a new public API.
+
+### G46 Batch 4's marker refactor moves the session-id check after status.save
+- status: resolved
+- severity: major
+- reviewer: readiness
+- round: 4
+- targets: plan.md batch 4 step 2; sdlc/bypass.py grant, _marker; tests/test_gate.py::test_a_bypass_refuses_a_session_id_that_is_not_a_plain_name
+- why: Today grant calls _marker(root, session_id) first, which validates the session id before status.load and status.save. The plan has _write_marker hold the lines from marker = _marker(...) on, called after status.save. A bad session id would then raise after status.yaml already has the bypass entry. The existing test still passes, but 'refused leaves nothing' is lost.
+- recommendation: Say that _write_marker takes the already-validated marker path. grant keeps marker = _marker(...) as its first line. grant_without_ticket calls _marker itself after the reason check.
+- stance: fix
+- resolution: Batch 4: _write_marker takes the validated marker path, grant keeps _marker first, grant_without_ticket calls _marker; added test_a_bad_session_id_changes_nothing
+- applied: yes
+
+### G47 Batch 8: init writes require_ticket: true before files the new gate and push check refuse on sdlc-init
+- status: open
+- severity: major
+- reviewer: readiness
+- round: 4
+- targets: plan.md batch 8 steps 1-3; skills/init/SKILL.md steps 1, 4, 5, 6
+- why: init makes the branch sdlc-init on the default branch, a name with no ticket. Step 4 writes .claude/sdlc.yaml. Steps 5 and 6 then write .github/..., REVIEW.md, .gitignore, AGENTS.md and CLAUDE.md, none in open_paths. With the setting on, the gate refuses them, and pre-push refuses the PR push unless sdlc-init is exempt. A refresh (step 1 skip to step 5) has the same trap. The plan doesn't say how to sequence it.
+- recommendation: Decide it in the plan: init writes the two keys as the last settings edit, or tells the author to run /sdlc:bypass or add sdlc-init to exempt_branches first. State it in batch 8.
+
+### G48 Batch 8 step 3 (refresh path) doesn't say how it fits step 1's skip to step 5
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 4
+- targets: plan.md batch 8 step 3; skills/init/SKILL.md step 1
+- why: The existing text says a refresh skips to step 5 and never overwrites a file that exists. The plan adds a clause to ask questions 5 and 6 and edit the existing file, without saying where the questions are asked or that it is an exception. Step 1 names no replacement for 'Don't ask about anything else', and R14's 'says where they are written' has no explicit instruction.
+- recommendation: Give the exact sentence to add or change in steps 1 and 3, and say the answers are written to .claude/sdlc.yaml.
+
+### G49 Batch 7 says test_tracker.py is the only home of the fake gh, but test_build.py has its own
+- status: rejected
+- severity: nit
+- reviewer: readiness
+- round: 4
+- targets: plan.md 'What was found' and batch 7 Files; tests/test_build.py lines 16-39
+- why: tests/test_build.py defines its own module-level FAKE_GH and gh fixture, which overrides the conftest one, so the move won't break it. The plan's drift argument is already true, and it doesn't say to leave test_build.py alone.
+- recommendation: Say test_build.py keeps its own fake. List the conftest.py imports the move needs (json, os, stat, pytest) and the test_tracker.py imports to keep.
+- resolution: duplicate of G51
+
+### G50 The get_issue unreadable-reply test does not isolate the no-state case
+- status: open
+- severity: major
+- reviewer: critic
+- round: 4
+- targets: plan.md batch 7 tests (test_an_unreadable_issue_reply_is_a_tracker_error), step 3
+- why: The spec says a reply with no state field must be a TrackerError. The plan tests only 'not json' and {}, and {} fails on raw['number'] first. A reply such as {"number":34,"title":"t"} is never exercised, nor is JSON null or a list (TypeError path). If the wrap were narrowed, state handling could break with all tests passing.
+- recommendation: Add cases for a reply with every field but state, and for a JSON list or null. Say the expected message in each.
+
+### G51 Batch 7 moves a fake gh that exists in two files and ignores the second
+- status: open
+- severity: major
+- reviewer: critic
+- round: 4
+- targets: plan.md 'What was found' (test helpers) and batch 7 files and step 1
+- why: tests/test_build.py defines its own FAKE_GH and gh fixture, different from the one in tests/test_tracker.py (no issue view branch, no FAKE_GH_FAIL). The plan says the fake lives in test_tracker.py. A conftest gh fixture is silently shadowed in test_build.py, so the two diverge, the drift the Decisions section says the move avoids. The fake also hard-codes issue 34, so start --ticket with another number would be confirmed against the wrong number unnoticed.
+- recommendation: State that test_build.py keeps its own fake (or is consolidated), and have the shared fake echo the requested number, or say the tests use 34 on purpose.
+
+### G52 'Batches 2 to 7 can each be reverted alone' is false for batch 2
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 4
+- targets: plan.md How to revert
+- why: Batches 3, 4, 5 and 6 all call lookup.lacks_ticket, so reverting batch 2 alone leaves them failing. Batch 3 also leaves batch 4's cmd_bypass branch reachable only when the gate it opens is gone.
+- recommendation: Say only that reverse order is safe, or list the dependencies (3 to 6 depend on 2, and all depend on 1).
+
+### G53 Spec edge cases with no named test
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 4
+- targets: plan.md batches 3, 5 and 6 (R9, R10, R12)
+- why: R9 names a git call that times out or fails, but only None and HEAD are tested. R10 says the local ref can be HEAD~1, but only a sha is tested. R12 asks for the session line with git hooks installed and missing, but only missing is planned.
+- recommendation: Add a HEAD:refs/heads/fix-wheels pre-push line and a session-start run with hooks installed. Note that R9's failure case is covered by the None unit test, or add a gate test that stubs current_branch.
