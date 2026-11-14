@@ -632,67 +632,81 @@
 - applied: yes
 
 ### G54 Does the revert section need a full dependency list?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 5
 - targets: plan.md How to revert, Revert the change
 - why: The grill rewrote one sentence into a batch-by-batch dependency map. It is only a rationale, the action stays revert 8 to 1, and the claim that batches 8 and 7 revert alone must be kept true as the plan changes.
 - recommendation: Cut it to 'Revert the eight commits in reverse order, 8 to 1.' Keep the After a revert paragraph.
+- resolution: How to revert is cut to revert 8 to 1
+- applied: yes
 
 ### G55 Is the 'A git call that fails' decision entry worth keeping?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 5
 - targets: plan.md Decisions, A git call that fails
 - why: It records a non-decision, no separate stub test, and restates what batch 2 and batch 3 already test.
 - recommendation: Drop the entry. If it must stay, move it to one line in the batch 2 tests.
+- resolution: The git-call Decision entry is dropped
+- applied: yes
 
 ### G56 Is the HEAD~1 and HEAD repetition in the pre-push sha test needed?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 5
 - targets: plan.md batch 5, test_pre_push_judges_a_sha_pushed_to_a_branch
 - why: The remote name alone decides the result (R10), so repeating the assertions for each spelling of the local ref mostly retests one rule.
 - recommendation: Keep the HEAD case, the real git push origin HEAD:x form. Drop HEAD~1.
+- resolution: HEAD~1 is dropped from the pre-push sha test, HEAD stays
+- applied: yes
 
 ### G57 Batch 7 says json, os and stat are still used in test_tracker.py after the move, but they won't be
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 5
 - targets: plan.md batch 7, tests/test_tracker.py line about json, os and stat
 - why: In tests/test_tracker.py, json is used only in FAKE_GH and the gh fixture's calls(). os is used only there and in the fake. stat is used only in the fixture. After the fixture moves all three are unused and ruff will flag them. pytest and Path stay in use.
 - recommendation: Say the three imports are removed with the fixture (pytest, Path, config and tracker stay), instead of 'check'.
+- resolution: Batch 7 says the three imports go with the fixture
+- applied: yes
 
 ### G58 Batch 8 adds a step after step 6 of init but doesn't say the report step is renumbered
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 5
 - targets: plan.md batch 8 step 2; skills/init/SKILL.md steps 1 to 7
 - why: 'Add a new step after step 6' collides with the existing step 7, Report. 'Step 7 then says the rule is on' could mean either.
 - recommendation: Say the new step is 7, Report becomes 8, and the line about the rule being on and the first push of sdlc-init goes in the Report step.
+- resolution: Batch 8: the new init step is 7 and Report is 8
+- applied: yes
 
 ### G59 R14's 'says where they are written' isn't in batch 8's wording for init
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 5
 - targets: plan.md batch 8 step 1, against spec.md R14
 - why: The question text covers the glob rule, main, the settings-file gate and the plugin update. It never says the answers are written to .claude/sdlc.yaml.
 - recommendation: Add to question 5 or to the report step: the answers are written to .claude/sdlc.yaml.
+- resolution: Batch 8: the Report step says the answers are written to .claude/sdlc.yaml
+- applied: yes
 
 ### G60 The jira start test in batch 7 doesn't give --tier or --slug
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 5
 - targets: plan.md batch 7 tests, test_start_skips_the_check_for_a_tracker_with_no_implementation
 - why: cmd_start requires a slug and a tier. The plan gives only --ticket PROJ-12, and the branch name and whether a folder is made depend on them.
 - recommendation: Give them, for example --slug x --tier 0, matching the other start tests.
+- resolution: Batch 7: the jira start test gives --slug x --tier 0
+- applied: yes
 
 ### G61 Pre-push test for 11-foo pushed to fix-wheels would pass even if the remote name were never judged
 - status: resolved
