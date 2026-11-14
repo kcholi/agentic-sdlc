@@ -575,13 +575,16 @@
 - resolution: duplicate of G51
 
 ### G50 The get_issue unreadable-reply test does not isolate the no-state case
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 4
 - targets: plan.md batch 7 tests (test_an_unreadable_issue_reply_is_a_tracker_error), step 3
 - why: The spec says a reply with no state field must be a TrackerError. The plan tests only 'not json' and {}, and {} fails on raw['number'] first. A reply such as {"number":34,"title":"t"} is never exercised, nor is JSON null or a list (TypeError path). If the wrap were narrowed, state handling could break with all tests passing.
 - recommendation: Add cases for a reply with every field but state, and for a JSON list or null. Say the expected message in each.
+- stance: fix
+- resolution: Batch 7: the unreadable-reply test is parametrised over five replies, including one with no state, null and a list
+- applied: yes
 
 ### G51 Batch 7 moves a fake gh that exists in two files and ignores the second
 - status: open

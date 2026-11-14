@@ -192,7 +192,7 @@ Facts from reading the code that shape the plan:
   - `tests/test_tracker.py`: delete the moved fixture and its imports; add one test.
   - `tests/test_worktree.py`: new start tests.
 - **Tests:**
-  - `tests/test_tracker.py::test_an_unreadable_issue_reply_is_a_tracker_error` proves R11: with `FAKE_GH_ISSUE_RAW` set to `not json` and again to `{}`, `get_issue("34")` raises `TrackerError`.
+  - `tests/test_tracker.py::test_an_unreadable_issue_reply_is_a_tracker_error` proves R11: parametrised over `FAKE_GH_ISSUE_RAW` set to `not json`, `{}`, `{"number":34,"title":"t","labels":[]}` (every field but `state`), `null` and `[]`, `get_issue("34")` raises `TrackerError` whose text contains `can't be read`; for the reply with no `state`, the text also contains `state`.
   - `tests/test_worktree.py::test_start_with_the_setting_on_checks_the_issue_is_open` proves R11: with `require_ticket: true` and the fake `gh`, `start --ticket 34` exits 0, makes the branch, and the fake saw one call `["issue", "view", "34", ...]`.
   - `tests/test_worktree.py::test_start_refuses_a_closed_issue` proves R11: with `FAKE_GH_ISSUE_STATE=CLOSED`, it exits 1, stderr contains `closed`, and no branch `34-x` and no folder exist.
   - `tests/test_worktree.py::test_start_refuses_when_the_tracker_cant_confirm_the_issue` proves R11: with `FAKE_GH_FAIL=1`, and again with `FAKE_GH_ISSUE_RAW=not json`, it exits 1, stderr contains `could not confirm that issue 34 is open`, and no branch or folder exist.
