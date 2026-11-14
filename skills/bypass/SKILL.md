@@ -21,6 +21,6 @@ The author has asked to edit source files before this ticket's plan is accepted.
 
 3. Tell the author what the command printed. If it failed, show its message and stop.
 
-The command writes a marker that the gate hook reads for this session only, and appends the date, stage and reason to `bypasses` in the ticket's `status.yaml`. That change to `status.yaml` is part of the audit trail: leave it in the working tree so that it goes into the next commit. Don't revert it.
+The command writes a marker that the gate hook reads for this session only, and appends the date, stage and reason to `bypasses` in the ticket's `status.yaml`. That change to `status.yaml` is part of the audit trail: leave it in the working tree so that it goes into the next commit. Don't revert it. On a branch with no ticket (in a project that requires one) there is no `status.yaml`: the command writes the marker only, and there is no change to keep.
 
 A bypass opens the gate. It doesn't change the tier or the stage, and it doesn't accept anything. When the work that needed it is done, carry on with `/sdlc:next`.

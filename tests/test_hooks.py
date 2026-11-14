@@ -140,6 +140,81 @@ def test_the_bypass_command_refuses_off_a_ticket_branch(repo: Path):
     assert "no feature folder" in result.stderr
 
 
+def ticketless(repo: Path, setting: bool = True, branch: str = "fix-wheels") -> None:
+    """A repo on a branch with no ticket, with the ticket rule on unless said otherwise."""
+    if setting:
+        (repo / ".claude").mkdir()
+        (repo / ".claude" / "sdlc.yaml").write_text("require_ticket: true\n")
+    git(repo, "switch", "-q", "-c", branch)
+
+
+def test_bypass_on_a_ticketless_branch_writes_only_the_marker(repo: Path):
+    ticketless(repo)
+    result = run(SDLC, "bypass", "--session", "s1", "--reason", "set up", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert (repo / ".sdlc" / "bypass" / "s1").read_text().strip() == "set up"
+    assert list(repo.rglob("status.yaml")) == []
+    assert ".sdlc" not in git(repo, "status", "--short", "--untracked-files=all", "--ignored=no")
+
+
+def test_that_bypass_opens_the_gate_for_that_session_only(repo: Path):
+    ticketless(repo)
+    event = edit_event(repo, str(repo / "src" / "app.py"))
+    assert run(GATE, stdin=event).returncode == 2
+    run(SDLC, "bypass", "--session", "s1", "--reason", "set up", cwd=repo)
+    assert run(GATE, stdin=event).returncode == 0
+    other = edit_event(repo, str(repo / "src" / "app.py"), session="s2")
+    assert run(GATE, stdin=other).returncode == 2
+
+
+def test_bypass_with_no_reason_is_refused_without_a_ticket(repo: Path):
+    ticketless(repo)
+    result = run(SDLC, "bypass", "--session", "s1", "--reason", "", cwd=repo)
+    assert result.returncode == 1
+    assert "reason" in result.stderr
+
+
+def test_bypass_still_refuses_with_the_setting_off(repo: Path):
+    ticketless(repo, setting=False)
+    result = run(SDLC, "bypass", "--session", "s1", "--reason", "x", cwd=repo)
+    assert result.returncode == 1
+    assert "no feature folder" in result.stderr
+
+
+def test_bypass_still_refuses_on_a_numbered_branch_with_no_folder(repo: Path):
+    ticketless(repo, branch="34-typo")
+    result = run(SDLC, "bypass", "--session", "s1", "--reason", "x", cwd=repo)
+    assert result.returncode == 1
+    assert "no feature folder" in result.stderr
+
+
+def test_a_bad_session_id_changes_nothing(feature: Path):
+    repo = at_spec(feature)
+    before = (feature / "status.yaml").read_bytes()
+    result = run(SDLC, "bypass", "--session", "bad id", "--reason", "x", cwd=repo)
+    assert result.returncode == 1
+    assert "session id" in result.stderr
+    assert (feature / "status.yaml").read_bytes() == before
+    assert not (repo / ".sdlc" / "bypass").exists()
+
+
+def test_a_bad_session_id_leaves_no_marker_without_a_ticket(repo: Path):
+    ticketless(repo)
+    result = run(SDLC, "bypass", "--session", "bad id", "--reason", "x", cwd=repo)
+    assert result.returncode == 1
+    assert "session id" in result.stderr
+    assert not (repo / ".sdlc" / "bypass").exists()
+
+
+def test_bypass_on_a_ticketed_branch_still_records_the_reason(feature: Path):
+    repo = at_spec(feature)
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("require_ticket: true\n")
+    granted = run(SDLC, "bypass", "--session", "s1", "--reason", "hotfix", cwd=repo)
+    assert granted.returncode == 0, granted.stderr
+    assert status.load(feature)["bypasses"][0]["reason"] == "hotfix"
+
+
 def test_the_gate_command_reports_like_the_hook(feature: Path):
     repo = at_spec(feature)
     blocked = run(SDLC, "gate", "--file", "src/app.py", cwd=repo)

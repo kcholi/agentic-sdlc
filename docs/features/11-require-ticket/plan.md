@@ -128,7 +128,8 @@ Facts from reading the code that shape the plan:
   - `tests/test_hooks.py::test_bypass_with_no_reason_is_refused_without_a_ticket` proves R15: `--reason ""` exits 1 and stderr contains `reason`.
   - `tests/test_hooks.py::test_bypass_still_refuses_with_the_setting_off` proves R2 and R15: on `fix-wheels` with no settings file, it exits 1 and stderr contains `no feature folder` (the existing `test_the_bypass_command_refuses_off_a_ticket_branch` on `main` stays as it is).
   - `tests/test_hooks.py::test_bypass_still_refuses_on_a_numbered_branch_with_no_folder` proves R15: on `34-typo` with the setting on, it exits 1 and stderr contains `no feature folder`.
-  - `tests/test_hooks.py::test_a_bad_session_id_changes_nothing` proves R15's "as today": with `--session "bad id"`, on a ticketed branch `status.yaml` is byte-for-byte unchanged and no `.sdlc/bypass/` file exists, and on `fix-wheels` with the setting on, no `.sdlc/bypass/` file exists; both exit 1 with stderr containing `session id`.
+  - `tests/test_hooks.py::test_a_bad_session_id_changes_nothing` proves R15's "as today": with `--session "bad id"`, on a ticketed branch `status.yaml` is byte-for-byte unchanged and no `.sdlc/bypass/` file exists; it exits 1 with stderr containing `session id`.
+  - `tests/test_hooks.py::test_a_bad_session_id_leaves_no_marker_without_a_ticket` proves R15: on `fix-wheels` with the setting on, `--session "bad id"` exits 1, stderr contains `session id` and no `.sdlc/bypass/` file exists.
   - `tests/test_hooks.py::test_bypass_on_a_ticketed_branch_still_records_the_reason` proves R15's "as today": the existing `test_the_bypass_command_opens_the_gate_for_the_session` still passes, and with the setting on in that repo the `status.yaml` still holds the reason.
 - **Steps:**
   1. Write the tests, with a helper `ticketless(repo)` that writes the settings file and switches to `fix-wheels`. See them fail.

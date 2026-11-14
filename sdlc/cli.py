@@ -75,6 +75,13 @@ def cmd_gate(args: argparse.Namespace) -> int:
 def cmd_bypass(args: argparse.Namespace) -> int:
     found = lookup.locate(Path.cwd())
     if found.folder is None:
+        if found.config is not None and lookup.lacks_ticket(found.config, found.branch):
+            bypass.grant_without_ticket(found.root, args.session, args.reason)
+            print(
+                "The gate is open for this session on a branch with no ticket. "
+                f"The reason is kept only in .sdlc/bypass/: {args.reason.strip()}"
+            )
+            return 0
         raise bypass.BypassError("this branch has no feature folder, so there is no gate to open")
     bypass.grant(found.root, found.folder, args.session, args.reason, _today())
     print(
