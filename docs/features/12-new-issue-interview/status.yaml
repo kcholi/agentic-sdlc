@@ -1,0 +1,11 @@
+issue: "12"
+slug: new-issue-interview
+tier: 3
+tier_reasons: ["blast 3: a new slash command, plus changes to triage, brainstorm and sdlc/tracker.py", "newness 3: a new entry point; separate skill vs triage is an ADR-worthy decision", "reversibility 1: a revert undoes it", "rules: skills/** and sdlc/** set a minimum of tier 2, below the rubric"]
+stage: intent
+accepted: {}
+grill: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
