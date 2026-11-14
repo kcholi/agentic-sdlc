@@ -323,7 +323,7 @@ def test_pre_push_refuses_a_branch_with_no_ticket(repo: Path):
 
 def test_pre_push_judges_the_remote_name(repo: Path):
     settings(repo, "require_ticket: true\n")
-    plain = branch_with_commit(repo, "fix-wheels")
+    plain = branch_with_commit(repo, "fix-wheels", "feat: a thing\n\nRefs: #11")
     git(repo, "switch", "-q", "main")
     numbered = branch_with_commit(repo, "11-foo", "feat: a thing\n\nRefs: #11")
     to_numbered = push_line("refs/heads/fix-wheels", plain, "refs/heads/11-foo")
@@ -332,6 +332,48 @@ def test_pre_push_judges_the_remote_name(repo: Path):
     result = sdlc("pre-push", cwd=repo, stdin=to_plain)
     assert result.returncode == 1
     assert "fix-wheels" in result.stderr
+    assert "/sdlc:triage" in result.stderr
+
+
+def test_pre_push_checks_footers_against_the_remote_ticket_when_the_local_name_has_none(
+    repo: Path,
+):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "fix-wheels")
+    line = push_line("refs/heads/fix-wheels", head, "refs/heads/11-foo")
+    result = sdlc("pre-push", cwd=repo, stdin=line)
+    assert result.returncode == 1
+    assert "Refs: #11" in result.stderr
+
+
+def test_pre_push_refuses_a_branch_pushed_under_another_ticket(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head,
+                                                        "refs/heads/12-y"))
+    assert result.returncode == 1
+    assert "11-x" in result.stderr
+    assert "12-y" in result.stderr
+    assert "#11" in result.stderr
+    assert "#12" in result.stderr
+
+
+def test_pre_push_with_the_setting_off_judges_footers_by_the_local_name(repo: Path):
+    head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
+    renamed = push_line("refs/heads/11-x", head, "refs/heads/12-y")
+    assert sdlc("pre-push", cwd=repo, stdin=renamed).returncode == 0
+    git(repo, "switch", "-q", "main")
+    plain = branch_with_commit(repo, "fix-wheels")
+    numbered = push_line("refs/heads/fix-wheels", plain, "refs/heads/11-foo")
+    assert sdlc("pre-push", cwd=repo, stdin=numbered).returncode == 0
+
+
+def test_pre_push_refuses_a_remote_branch_named_head(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head,
+                                                        "refs/heads/HEAD"))
+    assert result.returncode == 1
     assert "/sdlc:triage" in result.stderr
 
 

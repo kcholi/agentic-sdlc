@@ -51,9 +51,15 @@ def ticket_from_branch(branch: str, pattern: str) -> str | None:
     return match.group(1) if match else None
 
 
-def lacks_ticket(cfg: dict[str, Any], branch: str | None) -> bool:
-    """Whether a project that requires a ticket has none for this branch."""
-    if not cfg["require_ticket"] or branch is None or branch == "HEAD":
+def lacks_ticket(cfg: dict[str, Any], branch: str | None, *, head_is_detached: bool = True) -> bool:
+    """Whether a project that requires a ticket has none for this branch.
+
+    `HEAD` is how git names a detached checkout, so it is not judged. A pushed remote name is a
+    real branch even when it is called `HEAD`, so pre-push passes `head_is_detached=False`.
+    """
+    if not cfg["require_ticket"] or branch is None:
+        return False
+    if branch == "HEAD" and head_is_detached:
         return False
     if ticket_from_branch(branch, cfg["ticket_pattern"]) is not None:
         return False

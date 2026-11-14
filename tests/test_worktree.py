@@ -231,8 +231,17 @@ def test_start_skips_the_check_for_a_tracker_with_no_implementation(repo: Path, 
     settings(repo, "require_ticket: true\ntracker: jira\nticket_pattern: '[A-Z]+-\\d+'\n")
     result = sdlc("start", "--ticket", "PROJ-12", "--slug", "x", "--tier", "0", cwd=repo)
     assert result.returncode == 0, result.stderr
-    assert "has no implementation" in result.stdout
+    assert "has no implementation" in result.stderr
     assert gh() == []
+
+
+def test_start_refuses_a_bad_tier_before_asking_the_tracker(repo: Path, gh):
+    settings(repo, "require_ticket: true\n")
+    result = sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "9", cwd=repo)
+    assert result.returncode == 1
+    assert "tier" in result.stderr
+    assert gh() == []
+    assert made_nothing(repo)
 
 
 def test_the_tier_command_applies_the_hard_rules(repo: Path):
