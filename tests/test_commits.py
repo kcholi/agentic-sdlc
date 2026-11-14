@@ -295,6 +295,103 @@ def test_pre_push_ignores_a_branch_deletion_and_tags(feature: Path):
     assert sdlc("pre-push", cwd=repo, stdin=lines).returncode == 0
 
 
+def settings(repo: Path, text: str) -> None:
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "sdlc.yaml").write_text(text)
+
+
+def branch_with_commit(repo: Path, name: str, message: str = "feat: a thing") -> str:
+    """A new branch off main with one commit, and its sha. A numbered branch's commit names it."""
+    git(repo, "switch", "-q", "-c", name)
+    return commit(repo, message)
+
+
+def push_line(local: str, sha: str, remote: str, remote_sha: str = ZERO) -> str:
+    return f"{local} {sha} {remote} {remote_sha}\n"
+
+
+def test_pre_push_refuses_a_branch_with_no_ticket(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "fix-wheels")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/fix-wheels", head,
+                                                        "refs/heads/fix-wheels"))
+    assert result.returncode == 1
+    assert "fix-wheels" in result.stderr
+    assert "/sdlc:triage" in result.stderr
+    assert "conventional" not in result.stderr
+
+
+def test_pre_push_judges_the_remote_name(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    plain = branch_with_commit(repo, "fix-wheels")
+    git(repo, "switch", "-q", "main")
+    numbered = branch_with_commit(repo, "11-foo", "feat: a thing\n\nRefs: #11")
+    to_numbered = push_line("refs/heads/fix-wheels", plain, "refs/heads/11-foo")
+    assert sdlc("pre-push", cwd=repo, stdin=to_numbered).returncode == 0
+    to_plain = push_line("refs/heads/11-foo", numbered, "refs/heads/fix-wheels")
+    result = sdlc("pre-push", cwd=repo, stdin=to_plain)
+    assert result.returncode == 1
+    assert "fix-wheels" in result.stderr
+    assert "/sdlc:triage" in result.stderr
+
+
+@pytest.mark.parametrize("local", ["sha", "HEAD"])
+def test_pre_push_judges_a_sha_pushed_to_a_branch(repo: Path, local):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
+    name = head if local == "sha" else local
+    refused = sdlc("pre-push", cwd=repo, stdin=push_line(name, head, "refs/heads/fix-wheels"))
+    assert refused.returncode == 1
+    assert "fix-wheels" in refused.stderr
+    assert "/sdlc:triage" in refused.stderr
+    allowed = sdlc("pre-push", cwd=repo, stdin=push_line(name, head, "refs/heads/11-x"))
+    assert allowed.returncode == 0
+
+
+def test_pre_push_does_not_judge_tags_or_other_refs_or_deletions(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
+    lines = [
+        push_line("refs/tags/v1", head, "refs/tags/v1"),
+        push_line("refs/heads/11-x", head, "refs/for/main"),
+        f"(delete) {ZERO} refs/heads/fix-wheels {head}\n",
+    ]
+    for line in lines:
+        assert sdlc("pre-push", cwd=repo, stdin=line).returncode == 0, line
+
+
+def test_pre_push_passes_an_exempt_branch(repo: Path):
+    settings(repo, "require_ticket: true\nexempt_branches: [main]\n")
+    head = commit(repo, "feat: a thing")
+    line = push_line("refs/heads/main", head, "refs/heads/main")
+    assert sdlc("pre-push", cwd=repo, stdin=line).returncode == 0
+
+
+def test_pre_push_judges_main_like_any_branch(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = commit(repo, "feat: a thing")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/main", head,
+                                                        "refs/heads/main"))
+    assert result.returncode == 1
+    assert "main" in result.stderr
+    assert "/sdlc:triage" in result.stderr
+
+
+def test_pre_push_with_the_setting_off_does_not_check_names(repo: Path):
+    head = branch_with_commit(repo, "fix-wheels")
+    line = push_line("refs/heads/fix-wheels", head, "refs/heads/fix-wheels")
+    assert sdlc("pre-push", cwd=repo, stdin=line).returncode == 0
+
+
+def test_pre_push_stops_on_a_bad_require_ticket(repo: Path):
+    settings(repo, "require_ticket: maybe\n")
+    head = branch_with_commit(repo, "fix-wheels")
+    line = push_line("refs/heads/fix-wheels", head, "refs/heads/fix-wheels")
+    result = sdlc("pre-push", cwd=repo, stdin=line)
+    assert result.returncode == 1
+    assert "require_ticket" in result.stderr
+
+
 def test_hooks_install_then_git_runs_them(feature: Path):
     repo = feature.parents[2]
     git(repo, "config", "--unset", "core.hooksPath")

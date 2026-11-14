@@ -193,8 +193,18 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
         parts = line.split()
         if len(parts) != 4:
             continue
-        local_ref, local_sha, _remote_ref, remote_sha = parts
-        if local_sha == commits.ZERO or not local_ref.startswith("refs/heads/"):
+        local_ref, local_sha, remote_ref, remote_sha = parts
+        if local_sha == commits.ZERO:
+            continue
+        if remote_ref.startswith("refs/heads/"):
+            name = remote_ref[len("refs/heads/") :]
+            if lookup.lacks_ticket(cfg, name):
+                problems.append(
+                    f"branch `{name}` has no ticket, and this project requires one. "
+                    "Start it with /sdlc:triage, or push it under a name that begins with "
+                    "its ticket id"
+                )
+        if not local_ref.startswith("refs/heads/"):
             continue
         ticket = lookup.ticket_from_branch(local_ref[len("refs/heads/") :], cfg["ticket_pattern"])
         if remote_sha != commits.ZERO:
