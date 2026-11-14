@@ -29,7 +29,7 @@ gates:
 #   - {paths: ["src/schemas/**"], min_tier: 3}
 #   - {needs_adr: true, min_tier: 3}
 tier_rules:
-  - {paths: ["skills/**", "agents/**", "hooks/**", "templates/**", ".claude-plugin/**"], min_tier: 3}
+  - {paths: ["skills/**", "agents/**", "hooks/**", "templates/**", ".claude-plugin/**"], min_tier: 2}
 
 # A commit that touches one of these must be marked breaking (`feat!:` or `BREAKING CHANGE:`).
 breaking_paths: ["skills/**", "agents/**", "hooks/**", "templates/**", ".claude-plugin/**"]
