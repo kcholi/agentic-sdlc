@@ -64,7 +64,7 @@ def accept(root: Path, folder: Path, artifact: str, date: str) -> dict:
 
     if not again and grill_stage(tier, artifact):
         try:
-            reasons = grill.blocking(grill.load(folder))
+            reasons = grill.blocking(grill.load(folder, grill_stage(tier, artifact)))
         except grill.GrillError as error:
             reasons = [str(error)]
         if reasons:
@@ -74,13 +74,17 @@ def accept(root: Path, folder: Path, artifact: str, date: str) -> dict:
                 + "\nCarry on with /sdlc:grill."
             )
 
+    record = None
+    if data["stage"].startswith("grill-"):
+        record = grill.record_path(folder, data["stage"]).name
     status.record_acceptance(data, folder, artifact, date)
     if not again:
         status.set_stage(data, tiers.next_stage(tier, data["stage"]))
     status.save(folder, data)
     verb = "accept the" if not again else "accept the changed"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
-    _commit(root, folder, [f"{artifact}.md", status.FILE, "grill.md"], message, data["issue"])
+    names = [f"{artifact}.md", status.FILE] + ([record] if record else [])
+    _commit(root, folder, names, message, data["issue"])
     return data
 
 

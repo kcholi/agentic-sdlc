@@ -337,8 +337,8 @@ def cmd_grill(args: argparse.Namespace) -> int:
     root, folder = _ticket_folder()
     data = status.load(folder)
     reviewers = grill.stage_reviewers(data)
-    path = folder / grill.FILE
-    doc = grill.load(folder) if path.is_file() else grill.Doc(title=data["slug"])
+    path = grill.record_path(folder, data["stage"])
+    doc = grill.load(folder, data["stage"]) if path.is_file() else grill.new(folder, data)
     action = args.action
 
     if action == "next":
@@ -427,17 +427,17 @@ def cmd_grill(args: argparse.Namespace) -> int:
                 "Edit the document first, or use `sdlc grill resolve` for a branch that needs none."
             )
         grill.resolve(doc, args.id, args.resolution or "", applied=True)
-        grill.save(folder, doc)
+        grill.save(folder, doc, data["stage"])
         grill.sync(folder, doc, data)
         scope = data["stage"].removeprefix("grill-")
         scope = scope if scope in changed else changed[0]
         message = f"docs({scope}): grill fix {args.id}\n\nGrill: {args.id}\n"
-        names = [f"{name}.md" for name in changed] + [grill.FILE, status.FILE]
+        names = [f"{name}.md" for name in changed] + [path.name, status.FILE]
         accept._commit(root, folder, names, message, data["issue"])
         print(f"applied: {args.id}, in one commit with the footer `Grill: {args.id}`")
         return 0
 
-    grill.save(folder, doc)
+    grill.save(folder, doc, data["stage"])
     grill.sync(folder, doc, data)
     return 0
 
@@ -641,7 +641,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=["next", "show", "counts", "round", "reviewer", "add", "stance", "resolve",
                  "apply", "defer", "reject", "reopen", "duplicate", "decline-nits"],
     )  # fmt: skip
-    sub.add_argument("id", nargs="?", help="a branch id such as G3.1, or a reviewer's name")
+    sub.add_argument("id", nargs="?", help="a branch id such as P3.1, or a reviewer's name")
     sub.add_argument("--extra", action="store_true", help="a round past the third")
     sub.add_argument("--reviewers", help="override the round's reviewers, comma-separated")
     sub.add_argument("--status", choices=["ran", "not-run", "deferred"])

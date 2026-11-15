@@ -19,12 +19,12 @@ def put(folder: Path, tier: int, stage: str, accepted=()) -> None:
         status.record_acceptance(data, folder, artifact, date="2026-11-15")
     status.save(folder, data)
     if stage.startswith("grill-"):
-        doc = grill.Doc(title="build mode")
+        doc = grill.new(folder, data)
         reviewers = grill.reviewers_for(tier, stage)
         grill.start_round(doc, stage, reviewers)
         for name in reviewers:
             grill.reviewer_ran(doc, name)
-        grill.save(folder, doc)
+        grill.save(folder, doc, stage)
     repo = folder.parents[2]
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "docs: set up")
@@ -225,3 +225,95 @@ def test_the_advance_command_moves_a_draft_to_its_grill(feature: Path):
     result = sdlc("advance", cwd=repo)
     assert result.returncode == 0, result.stderr
     assert "stage: grill-spec" in result.stdout
+
+
+# One record per grill stage (issue #17).
+
+PRIOR = {"grill-spec": ["intent"], "grill-plan": ["intent", "spec"]}
+OTHER = {
+    "grill-spec": ("grill-plan", "grill-plan.md"),
+    "grill-plan": ("grill-spec", "grill-spec.md"),
+}
+
+
+def open_major(doc: grill.Doc) -> grill.Branch:
+    return grill.add(
+        doc, title="A gap", severity="major", reviewer="critic", targets="spec.md R1",
+        why="because", recommendation="do this",
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("tier", "stage", "artifact", "record"),
+    [
+        (3, "grill-spec", "spec", "grill-spec.md"),
+        (3, "grill-plan", "plan", "grill-plan.md"),
+        (2, "grill-plan", "plan", "grill-plan.md"),
+    ],
+)
+def test_accepting_checks_the_stages_own_record(feature: Path, tier, stage, artifact, record):
+    repo = feature.parents[2]
+    put(feature, tier, stage, accepted=PRIOR[stage])
+    (feature / f"{artifact}.md").write_text(f"# {artifact}\n")
+
+    doc = grill.load(feature, stage)
+    branch = open_major(doc)
+    grill.save(feature, doc, stage)
+    assert branch.id == ("S1" if stage == "grill-spec" else "P1")
+    with pytest.raises(accept.AcceptError, match=branch.id):
+        accept.accept(repo, feature, artifact, date="2026-11-16")
+
+    grill.resolve(doc, branch.id, "fixed", applied=True)
+    grill.save(feature, doc, stage)
+    other_stage, other_name = OTHER[stage]
+    other = grill.Doc(title="build mode")
+    grill.start_round(other, other_stage, ["critic"])
+    open_major(other)
+    (feature / other_name).write_text(grill.dumps(other))
+
+    accept.accept(repo, feature, artifact, date="2026-11-16")
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert f"docs/features/34-build-mode/{record}" in files
+    assert f"docs/features/34-build-mode/{other_name}" not in files
+
+
+@pytest.mark.parametrize(
+    ("tier", "stage", "artifact"), [(3, "grill-spec", "spec"), (3, "grill-plan", "plan")]
+)
+def test_accepting_against_a_legacy_record(feature: Path, tier, stage, artifact):
+    repo = feature.parents[2]
+    put(feature, tier, stage, accepted=PRIOR[stage])
+    (feature / f"{stage}.md").unlink()
+    legacy = grill.Doc(title="build mode")
+    reviewers = grill.reviewers_for(tier, stage)
+    grill.start_round(legacy, stage, reviewers)
+    for name in reviewers:
+        grill.reviewer_ran(legacy, name)
+    assert open_major(legacy).id == "G1"
+    (feature / "grill.md").write_text(grill.dumps(legacy))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "docs: legacy record")
+    (feature / f"{artifact}.md").write_text(f"# {artifact}, final\n")
+
+    with pytest.raises(accept.AcceptError, match="G1"):
+        accept.accept(repo, feature, artifact, date="2026-11-16")
+
+    doc = grill.load(feature, stage)
+    grill.resolve(doc, "G1", "fixed", applied=True)
+    grill.save(feature, doc, stage)
+    accept.accept(repo, feature, artifact, date="2026-11-16")
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert "docs/features/34-build-mode/grill.md" in files
+    assert not (feature / "grill-spec.md").exists()
+    assert not (feature / "grill-plan.md").exists()
+
+
+def test_accept_with_no_record_names_the_expected_file(feature: Path):
+    repo = feature.parents[2]
+    put(feature, 3, "grill-spec", accepted=["intent"])
+    (feature / "spec.md").write_text("# spec\n")
+    (feature / "grill-spec.md").unlink()
+    result = sdlc("accept", "spec", cwd=repo)
+    assert result.returncode == 1
+    assert "grill-spec.md" in result.stderr
+    assert "the grill hasn't run" in result.stderr

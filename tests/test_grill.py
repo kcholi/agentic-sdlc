@@ -386,23 +386,23 @@ def test_acceptance_waits_for_the_grill(feature: Path):
     assert "critic" in refused.stderr
 
     ok("grill", "reviewer", "critic", "--status", "ran", cwd=repo)
-    assert "G1" in ok("grill", "add", "--title", "No retry case", *FINDING, cwd=repo)
+    assert "S1" in ok("grill", "add", "--title", "No retry case", *FINDING, cwd=repo)
     assert status.load(feature)["grill"]["spec"] == {
         "round": 1, "open": 1, "deferred": 0, "not_run": [],
     }  # fmt: skip
     refused = sdlc("accept", "spec", cwd=repo)
     assert refused.returncode == 1
-    assert "G1" in refused.stderr
+    assert "S1" in refused.stderr
 
     ok("grill", "add", "--title", "Wording", *FINDING[:1], "nit", *FINDING[2:], cwd=repo)
-    ok("grill", "stance", "G1", "--stance", "fix", cwd=repo)
-    ok("grill", "resolve", "G1", "--resolution", "added R9", "--applied", cwd=repo)
+    ok("grill", "stance", "S1", "--stance", "fix", cwd=repo)
+    ok("grill", "resolve", "S1", "--resolution", "added R9", "--applied", cwd=repo)
     assert status.load(feature)["grill"]["spec"]["open"] == 0
 
     assert sdlc("accept", "spec", cwd=repo).returncode == 0
     assert status.load(feature)["stage"] == "plan"
     files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
-    assert "docs/features/34-build-mode/grill.md" in files
+    assert "docs/features/34-build-mode/grill-spec.md" in files
 
 
 def test_the_next_command_says_where_to_resume(feature: Path):
@@ -417,9 +417,9 @@ def test_the_next_command_says_where_to_resume(feature: Path):
     ok("grill", "reviewer", "readiness", "--status", "ran", cwd=repo)
     ok("grill", "add", "--title", "No retry case", *FINDING, cwd=repo)
     out = ok("grill", "next", cwd=repo)
-    assert "branch: G1" in out
+    assert "branch: P1" in out
     assert "No retry case" in out
-    ok("grill", "defer", "G1", "--reason", "v2", cwd=repo)
+    ok("grill", "defer", "P1", "--reason", "v2", cwd=repo)
     assert "done" in ok("grill", "next", cwd=repo)
 
 
@@ -431,17 +431,17 @@ def test_a_fix_commit_carries_the_branch_in_a_footer(feature: Path):
     ok("grill", "round", cwd=repo)
     ok("grill", "add", "--title", "No retry case", *FINDING, cwd=repo)
     (feature / "spec.md").write_text("# spec\n\n- **R9.** It retries.\n")
-    ok("grill", "stance", "G1", "--stance", "fix", cwd=repo)
-    ok("grill", "apply", "G1", "--resolution", "added R9", cwd=repo)
+    ok("grill", "stance", "S1", "--stance", "fix", cwd=repo)
+    ok("grill", "apply", "S1", "--resolution", "added R9", cwd=repo)
     message = git(repo, "log", "-1", "--format=%B")
-    assert message.splitlines()[0] == "docs(spec): grill fix G1"
-    assert "Grill: G1" in message
+    assert message.splitlines()[0] == "docs(spec): grill fix S1"
+    assert "Grill: S1" in message
     assert "Refs: #34" in message
-    doc = grill.load(feature)
-    assert doc.branch("G1").fields["status"] == "resolved"
-    assert doc.branch("G1").fields["applied"] == "yes"
+    doc = grill.load(feature, "grill-spec")
+    assert doc.branch("S1").fields["status"] == "resolved"
+    assert doc.branch("S1").fields["applied"] == "yes"
     assert git(repo, "status", "--porcelain") == ""
-    assert grill.fix_commit(repo, "G1") == git(repo, "rev-parse", "HEAD")
+    assert grill.fix_commit(repo, "S1") == git(repo, "rev-parse", "HEAD")
 
 
 def test_applying_with_nothing_changed_is_refused(feature: Path):
@@ -451,7 +451,7 @@ def test_applying_with_nothing_changed_is_refused(feature: Path):
     git(repo, "commit", "-q", "-m", "docs(spec): draft for the grill")
     ok("grill", "round", cwd=repo)
     ok("grill", "add", "--title", "No retry case", *FINDING, cwd=repo)
-    result = sdlc("grill", "apply", "G1", "--resolution", "added R9", cwd=repo)
+    result = sdlc("grill", "apply", "S1", "--resolution", "added R9", cwd=repo)
     assert result.returncode == 1
     assert "no change" in result.stderr
 
@@ -513,5 +513,229 @@ def test_the_duplicate_command(feature: Path):
     ok("grill", "round", cwd=repo)
     ok("grill", "add", "--title", "A", *FINDING, cwd=repo)
     ok("grill", "add", "--title", "A again", *FINDING, cwd=repo)
-    assert "G2" in ok("grill", "duplicate", "G2", "--of", "G1", cwd=repo)
+    assert "S2" in ok("grill", "duplicate", "S2", "--of", "S1", cwd=repo)
     assert status.load(feature)["grill"]["spec"]["open"] == 1
+
+
+# One record per grill stage (issue #17).
+
+
+def record(folder: Path, name: str, stage: str, rounds: int, findings: int = 0,
+           reviewers=("critic",)) -> None:  # fmt: skip
+    """Write a grill record by hand: finished rounds, then open majors in the last one."""
+    doc = grill.Doc(title="build mode")
+    for _ in range(rounds):
+        grill.start_round(doc, stage, list(reviewers), extra=True)
+        for name_ in reviewers:
+            grill.reviewer_ran(doc, name_)
+    for _ in range(findings):
+        add(doc)
+    (folder / name).write_text(grill.dumps(doc))
+
+
+def commit_all(repo: Path) -> None:
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "docs: fixture")
+
+
+def changed(repo: Path) -> str:
+    return git(repo, "status", "--porcelain")
+
+
+def test_the_spec_grill_writes_only_its_own_record(feature: Path):
+    repo = put(feature, 3, "grill-spec", accepted=["intent"])
+    ok("grill", "round", cwd=repo)
+    assert "S1" in ok("grill", "add", "--title", "A", *FINDING, cwd=repo)
+    assert (feature / "grill-spec.md").is_file()
+    assert not (feature / "grill-plan.md").exists()
+    assert not (feature / "grill.md").exists()
+
+
+def test_the_plan_grill_never_touches_the_spec_record(feature: Path):
+    repo = put(feature, 3, "grill-plan", accepted=["intent", "spec"])
+    record(feature, "grill-spec.md", "grill-spec", rounds=2, findings=1)
+    commit_all(repo)
+    ok("grill", "round", cwd=repo)
+    assert "P1" in ok("grill", "add", "--title", "A", *FINDING, cwd=repo)
+    assert (feature / "grill-plan.md").is_file()
+    assert "grill-spec.md" not in changed(repo)
+    assert not (feature / "grill.md").exists()
+
+
+def test_a_legacy_record_is_used_at_both_stages_spec(feature: Path):
+    repo = put(feature, 3, "grill-spec", accepted=["intent"])
+    record(feature, "grill.md", "grill-spec", rounds=1, findings=1)
+    commit_all(repo)
+    ok("grill", "round", cwd=repo)
+    assert "G2" in ok("grill", "add", "--title", "B", *FINDING, cwd=repo)
+    assert "grill.md" in changed(repo)
+    assert not (feature / "grill-spec.md").exists()
+    assert not (feature / "grill-plan.md").exists()
+
+
+def test_a_legacy_record_is_used_at_both_stages_plan(feature: Path):
+    repo = put(feature, 3, "grill-plan", accepted=["intent", "spec"])
+    record(feature, "grill.md", "grill-spec", rounds=3, findings=1)
+    commit_all(repo)
+    refused = sdlc("grill", "round", cwd=repo)
+    assert refused.returncode == 1
+    assert "three rounds have run" in refused.stderr
+    ok("grill", "round", "--extra", cwd=repo)
+    assert "G2" in ok("grill", "add", "--title", "B", *FINDING, cwd=repo)
+    assert "grill.md" in changed(repo)
+    assert not (feature / "grill-spec.md").exists()
+    assert not (feature / "grill-plan.md").exists()
+
+
+def test_a_plan_grill_counts_its_own_rounds(feature: Path):
+    repo = put(feature, 3, "grill-plan", accepted=["intent", "spec"])
+    record(feature, "grill-spec.md", "grill-spec", rounds=3)
+    commit_all(repo)
+    assert "round 1 of grill-plan" in ok("grill", "round", cwd=repo)
+    assert grill.load(feature, "grill-plan").round == 1
+    for number in (1, 2, 3):
+        if number > 1:
+            assert f"round {number} of grill-plan" in ok("grill", "round", cwd=repo)
+        for name in ("zoom-out", "critic", "readiness"):
+            ok("grill", "reviewer", name, "--status", "ran", cwd=repo)
+    refused = sdlc("grill", "round", cwd=repo)
+    assert refused.returncode == 1
+    assert "three rounds have run" in refused.stderr
+
+
+def test_ids_carry_the_records_prefix(tmp_path: Path):
+    spec = grill.new(tmp_path, {"slug": "build-mode", "stage": "grill-spec", "tier": 3})
+    grill.start_round(spec, "grill-spec", ["critic"])
+    assert add(spec).id == "S1"
+    assert add(spec).id == "S2"
+    assert add(spec, parent="S1").id == "S1.1"
+    plan = grill.new(tmp_path, {"slug": "build-mode", "stage": "grill-plan", "tier": 3})
+    grill.start_round(plan, "grill-plan", ["critic"])
+    assert add(plan).id == "P1"
+    assert add(plan, parent="P1").id == "P1.1"
+
+
+EVERY_PREFIX = """\
+# Grill: mixed
+
+## Branches
+
+### S1 Spec finding
+- status: open
+- severity: major
+
+### P2 Plan finding
+- status: resolved
+- severity: blocker
+
+### G3 Old finding
+- status: deferred
+- severity: major
+
+### G3.1 Old child
+- status: open
+- severity: nit
+- parent: G3
+
+### X1 Not a branch
+- status: rejected
+- severity: nit
+"""
+
+
+def test_the_reader_takes_every_prefix():
+    doc = grill.loads(EVERY_PREFIX)
+    assert [b.id for b in doc.branches] == ["S1", "P2", "G3", "G3.1"]
+    child = doc.branch("G3.1")
+    assert child.fields["status"] == "open"
+    assert child.fields["severity"] == "nit"
+
+
+@pytest.mark.parametrize(
+    ("tier", "stage", "line"),
+    [
+        (3, "grill-spec", "Grills spec.md."),
+        (3, "grill-plan", "Grills plan.md."),
+        (2, "grill-plan", "Grills plan.md and spec.md together."),
+    ],
+)
+def test_a_new_record_says_what_it_grills(feature: Path, tier, stage, line):
+    accepted = ["intent"] if stage == "grill-spec" else ["intent", "spec"]
+    repo = put(feature, tier, stage, accepted=accepted)
+    ok("grill", "round", cwd=repo)
+    name = f"{stage}.md"
+    lines = (feature / name).read_text().splitlines()
+    assert lines[0] == "# Grill: build-mode"
+    assert lines[2] == line
+    doc = grill.load(feature, stage)
+    assert doc.grills == line
+    assert grill.loads(grill.dumps(doc), prefix=doc.prefix) == doc
+
+
+def test_apply_commits_the_stages_record(feature: Path):
+    repo = put(feature, 3, "grill-plan", accepted=["intent", "spec"])
+    (feature / "plan.md").write_text("# plan\n")
+    commit_all(repo)
+    ok("grill", "round", cwd=repo)
+    ok("grill", "add", "--title", "No retry case", *FINDING, cwd=repo)
+    (feature / "plan.md").write_text("# plan\n\nIt retries.\n")
+    ok("grill", "stance", "P1", "--stance", "fix", cwd=repo)
+    ok("grill", "apply", "P1", "--resolution", "added the retry", cwd=repo)
+    files = set(git(repo, "show", "--name-only", "--format=", "HEAD").splitlines())
+    folder = "docs/features/34-build-mode"
+    assert files == {f"{folder}/plan.md", f"{folder}/grill-plan.md", f"{folder}/status.yaml"}
+    assert "Grill: P1" in git(repo, "log", "-1", "--format=%B")
+
+
+def test_apply_commits_a_legacy_record(feature: Path):
+    repo = put(feature, 3, "grill-plan", accepted=["intent", "spec"])
+    (feature / "plan.md").write_text("# plan\n")
+    record(feature, "grill.md", "grill-spec", rounds=1)
+    commit_all(repo)
+    ok("grill", "round", cwd=repo)
+    assert "G1" in ok("grill", "add", "--title", "No retry case", *FINDING, cwd=repo)
+    (feature / "plan.md").write_text("# plan\n\nIt retries.\n")
+    ok("grill", "stance", "G1", "--stance", "fix", cwd=repo)
+    ok("grill", "apply", "G1", "--resolution", "added the retry", cwd=repo)
+    files = set(git(repo, "show", "--name-only", "--format=", "HEAD").splitlines())
+    folder = "docs/features/34-build-mode"
+    assert files == {f"{folder}/plan.md", f"{folder}/grill.md", f"{folder}/status.yaml"}
+    assert changed(repo) == ""
+    assert not (feature / "grill-plan.md").exists()
+
+
+def test_legacy_record_wins_over_a_new_one(feature: Path):
+    repo = put(feature, 2, "grill-plan", accepted=["intent", "spec"])
+    record(feature, "grill.md", "grill-plan", rounds=1)
+    record(feature, "grill-plan.md", "grill-plan", rounds=1)
+    commit_all(repo)
+    ok("grill", "round", cwd=repo)
+    ok("grill", "add", "--title", "A", *FINDING, cwd=repo)
+    status_lines = changed(repo)
+    assert "grill.md" in status_lines
+    assert "grill-plan.md" not in status_lines
+
+
+def test_a_broken_record_is_named_in_the_error(feature: Path):
+    repo = put(feature, 2, "grill-plan", accepted=["intent", "spec"])
+    (feature / "grill-plan.md").write_text(
+        "# Grill: build-mode\n\n## Rounds\n\n" + grill.ROUNDS_HEAD + "\n"
+        "| --- | --- | --- | --- | --- |\n| x | grill-plan | critic | ran | |\n"
+    )
+    result = sdlc("grill", "next", cwd=repo)
+    assert result.returncode == 1
+    assert "grill-plan.md: line" in result.stderr
+
+
+def test_status_takes_each_stages_own_round(feature: Path):
+    repo = put(feature, 3, "grill-plan", accepted=["intent", "spec"])
+    record(feature, "grill-spec.md", "grill-spec", rounds=3)
+    data = status.load(feature)
+    data["grill"]["spec"] = {"round": 3, "open": 0, "deferred": 0, "not_run": []}
+    status.save(feature, data)
+    commit_all(repo)
+    ok("grill", "round", cwd=repo)
+    assert (feature / "grill-plan.md").is_file()
+    data = status.load(feature)
+    assert data["grill"]["plan"]["round"] == 1
+    assert data["grill"]["spec"] == {"round": 3, "open": 0, "deferred": 0, "not_run": []}
