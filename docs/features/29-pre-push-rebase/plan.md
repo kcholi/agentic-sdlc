@@ -34,6 +34,7 @@ Issue #29. As of 2026-11-16. Builds [spec.md](spec.md).
     3. Switch to `34-x`. `git rebase -q main`. `new = git rev-parse HEAD`.
     4. `sdlc pre-push` with `push_line("refs/heads/34-x", new, "refs/heads/34-x", old)` returns 0.
   - `test_pre_push_after_merging_main_passes` proves R3: steps 1 and 2 as above, then on `34-x` `git merge -q --no-edit main`, and the push from `old` to the merge's `HEAD` returns 0.
+  - `test_pre_push_after_a_rebase_onto_an_unfetched_local_main_passes` proves R1's local `main` part: the rebase test's steps 1 to 4, without the `remote(repo, "main", m)` call. No `origin/main` ref exists, so only local `main` knows `m`. The push returns 0.
   - `test_pre_push_leaves_out_a_commit_only_a_remote_branch_has` proves R1's remote-tracking part:
     1. `old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")`.
     2. `git switch -q -c 12-y main`, then `o = commit(repo, "feat: other\n\nRefs: #12", "o.txt")`, then `remote(repo, "12-y", o)`. Local `main` doesn't hold `o`.
@@ -45,8 +46,8 @@ Issue #29. As of 2026-11-16. Builds [spec.md](spec.md).
   - `test_pre_push_gives_no_fetch_hint_for_other_problems` proves R7: `old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")`, then `commit(repo, "not conventional\n\nRefs: #34")`. The push from `old` to `HEAD` returns 1, and its stderr doesn't contain `git fetch`. This test passes before the change: it guards against the hint showing too often. It is committed with the red tests but not run as red.
   - R8 is proven by the existing first-push tests (`test_pre_push_rejects_a_working_commit`, `test_pre_push_passes_tidy_commits`, and those with `ZERO` as the old tip). They stay unchanged.
 - **Steps:**
-  1. Add the `remote` helper and the seven tests to `tests/test_commits.py`.
-  2. Record the red state with the six tests that prove R1 to R6. They fail today: the four rebase and merge tests because `main`'s or `12-y`'s commit is refused, R5 because nothing is checked, and R6 because there is no hint.
+  1. Add the `remote` helper and the eight tests to `tests/test_commits.py`.
+  2. Record the red state with the seven tests that prove R1 to R6. They fail today: the five rebase and merge tests because `main`'s or `12-y`'s commit is refused, R5 because nothing is checked, and R6 because there is no hint.
   3. Add `WRONG_TICKET` and `is_commit` to `sdlc/commits.py`, and use `WRONG_TICKET` in `check`.
   4. In `sdlc/cli.py`, add `FETCH_HINT` and change `cmd_pre_push` as described in Files.
   5. Run the gate.

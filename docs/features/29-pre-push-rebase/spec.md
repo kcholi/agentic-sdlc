@@ -60,6 +60,7 @@ The refusal for a footer that names the wrong ticket comes from `commits.check` 
 All tests are in `tests/test_commits.py` and drive `sdlc pre-push` with a hand-written input line, as the existing pre-push tests do. Remote-tracking refs are made with `git update-ref refs/remotes/origin/<name> <sha>`. No real remote is needed.
 
 - **R1, R2:** a ticket branch whose old tip is pushed, then `main` gains a commit for another ticket that is also on `origin/main`, then the branch is rebased onto it. The hook passes.
+- **R1:** the same rebase with no `origin/main` ref, so only local `main` knows `main`'s commit. The hook passes. A second test merges a commit that only a remote-tracking ref of another ticket's branch knows. The hook passes.
 - **R3:** the same, with `main` merged into the branch instead of a rebase.
 - **R4:** R2's setup with one more own commit that is badly formed. The hook refuses it, and the report doesn't name `main`'s commit.
 - **R5:** an old remote tip that is forty hex digits but not a commit, with one badly formed own commit. The hook refuses it.

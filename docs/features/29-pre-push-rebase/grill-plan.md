@@ -1,0 +1,51 @@
+# Grill: pre-push-rebase
+
+Grills plan.md and spec.md together.
+
+## Rounds
+
+| Round | Stage | Reviewer | Status | Note |
+| --- | --- | --- | --- | --- |
+| 1 | grill-plan | critic | ran | |
+| 1 | grill-plan | readiness | ran | |
+
+## Branches
+
+### P1 The FETCH_HINT literal as written makes a 126-character line, which fails `uv run ruff check`
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 1
+- targets: plan.md batch 1, Files, `sdlc/cli.py` new constant `FETCH_HINT`; pyproject.toml `[tool.ruff]`
+- why: pyproject.toml sets `line-length = 120` and `select = ["E", ...]`, so E501 applies. `FETCH_HINT = " Commits that name another ticket may come from a branch that isn't fetched. Run `git fetch`, then push again."` on one line is 126 characters. `ruff format` doesn't split string literals, so the gate fails until the builder wraps the string by hand.
+- recommendation: Write the constant as two implicitly joined string literals inside parentheses, so the builder doesn't hit a failing gate. The text stays the same.
+
+### P2 No test shows that local `main` alone is a known ref for a branch already on the remote
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 1, tests `test_pre_push_after_a_rebase_onto_main_passes` and `test_pre_push_after_merging_main_passes`; spec.md R1
+- why: In both tests `m` is reachable from local `main` and also from `origin/main`, because each runs `remote(repo, "main", m)`. If `cmd_pre_push` dropped `*commits.base_refs(...)` from `known` for an already-pushed branch, every new test would still pass. The `origin/12-y` test only covers the remote-tracking part, and the old-tip part is covered by `test_pre_push_checks_only_what_the_remote_lacks`. So R1's "local `main` or `master`" clause has no test that would fail if it broke.
+- recommendation: Add a test, or a variant of the rebase test, where `m` is on local `main` and no `origin/main` ref exists. The push from `old` to the rebased `HEAD` must return 0.
+- stance: fix
+- resolution: Added test_pre_push_after_a_rebase_onto_an_unfetched_local_main_passes to the plan: the rebase with no origin/main ref, so only local main knows main's commit. It joins the red tests. The spec's Testing section names the R1 tests.
+- applied: yes
+
+### P3 R4 is tested only after a rebase with a badly formed commit, not after a merge and not for an own commit naming the wrong ticket
+- status: open
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 1, `test_pre_push_after_a_rebase_still_refuses_an_own_bad_commit`; spec.md R4, Testing "R4"
+- why: R4 covers both R2 (rebase) and R3 (merge), and both kinds of own commit: badly formed, and wrong ticket. The plan has one test: a rebase plus a non-conventional commit. If the merge path skipped own commits after `main` was merged in, or if a wrong-ticket own commit got through once `main`'s other-ticket commits are left out, no test would fail. That second case is exactly the one the spec's "Set aside: skipping commits whose footer names another ticket" rejects. I rated this major rather than nit: the code path is shared today, but this test is the only guard against a later shortcut that filters by ticket.
+- recommendation: After the merge, add an own commit with `Refs: #12` (or another wrong ticket). Assert a refusal that names that commit and doesn't contain `m[:7]`. Optionally also assert that the fetch hint appears.
+
+### P4 Adding `--remotes` to every push lets one broken remote-tracking ref skip the whole check
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: spec.md "Failure handling", bullet "`git rev-list` fails for another reason"; plan.md batch 1, the `cmd_pre_push` change
+- why: Today a branch already on the remote runs `rev-list <old>..<new>`, which doesn't read any remote-tracking ref. After the change, every push passes `--remotes`. If any `refs/remotes/*` points at a missing object (for example after a gc in a partial clone, or a corrupt ref), `rev-list` fails, `commits._git` returns `""`, `commits_in` returns `[]`, and the hook passes having checked nothing. That is the same silent pass R5 removes for an unknown old tip. The spec calls this case "unchanged", but it now affects every push, not only first pushes.
+- recommendation: Either state that this wider exposure is accepted, or have `cmd_pre_push` treat a failed `rev-list` as a refusal (or a warning) instead of an empty list.
