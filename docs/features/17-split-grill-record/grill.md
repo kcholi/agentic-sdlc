@@ -126,13 +126,15 @@
 - applied: yes
 
 ### G11 The "no record" accept test needs a folder at grill-spec with no record, but put always writes one at a grill stage
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 2
 - targets: plan.md batch 1, Tests, tests/test_accept.py::test_accept_with_no_record_names_the_expected_file; tests/test_accept.py put
 - why: At any grill-* stage put calls grill.save, which writes grill-spec.md, so "no record in the folder" needs the file deleted or another setup; the plan says neither.
 - recommendation: Say: after put(feature, 3, "grill-spec", accepted=["intent"]), delete grill-spec.md (or build the status without put).
+- resolution: the no-record test deletes grill-spec.md after put
+- applied: yes
 
 ### G12 The accept-test fixture still builds G-prefixed records with no Grills line inside the new files
 - status: open
