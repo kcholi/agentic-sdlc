@@ -43,8 +43,8 @@ A legacy ticket keeps its whole history in one place and behaves exactly as toda
 - **R8.** A child finding takes its parent's id plus `.<n>` (for example `P3.1`), in every record.
 - **R9.** The reader accepts ids with the prefixes `S`, `P` and `G` in any record, so a legacy record and a new one both load.
 - **R10.** A new record starts with `# Grill: <slug>`, then a line saying what it grills: `Grills spec.md.`, `Grills plan.md.` at tier 3, or `Grills plan.md and spec.md together.` at tier 2.
-- **R11.** `sdlc accept spec` at tier 3 checks that the grill is settled in `grill-spec.md`, or in `grill.md` when that exists, and commits that record.
-- **R12.** `sdlc accept plan` at tier 2 or 3 checks that the grill is settled in `grill-plan.md`, or in `grill.md` when that exists, and commits that record.
+- **R11.** The first `sdlc accept spec` at tier 3 checks that the grill is settled in `grill-spec.md`, or in `grill.md` when that exists, and commits that record. A re-acceptance of a changed spec doesn't check a grill, and commits the record of the stage the ticket is at (none outside a grill stage).
+- **R12.** The first `sdlc accept plan` at tier 2 or 3 checks that the grill is settled in `grill-plan.md`, or in `grill.md` when that exists, and commits that record. A re-acceptance follows the same rule as in R11.
 - **R13.** `sdlc grill apply <id>` commits the document change together with the stage's record and `status.yaml`, with the footer `Grill: <id>`.
 - **R14.** `sdlc grill` writes the stage's own counts into `status.yaml` under `grill.spec` or `grill.plan`, with `round` taken from that stage's record.
 - **R15.** `docs/design.md`, the `grill` and `ship` skills, `templates/agents-block.md`, `CLAUDE.md` and `REVIEW.md` no longer name `grill.md` as the only record. They name the per-stage records, the `S`/`P` ids, and say that a legacy `grill.md` is still used where it exists.

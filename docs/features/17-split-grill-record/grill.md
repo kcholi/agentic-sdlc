@@ -184,10 +184,12 @@
 - applied: yes
 
 ### G16 R11/R12 do not say what a re-acceptance checks or commits, and the plan choice differs from their wording
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: spec.md R11, R12; plan.md Decisions; sdlc/accept.py accept again path
 - why: Re-accepting a changed spec at T3 during grill-plan skips the grill check and, under the plan, commits grill-plan.md. Read literally, R11 says accept spec commits grill-spec.md. Two testers could write opposite assertions.
 - recommendation: Have R11/R12 say they apply to the first acceptance, and that a re-acceptance commits the current stage record (or none outside a grill stage), as the plan decision says.
+- resolution: R11/R12 cover the first acceptance; re-acceptance commits the current stage's record
+- applied: yes
