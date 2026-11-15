@@ -150,13 +150,15 @@
 - applied: yes
 
 ### G13 The legacy grill-plan case does not say the three spec rounds in grill.md must be finished
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 3
 - targets: plan.md batch 1, test_a_legacy_record_is_used_at_both_stages second case; sdlc/grill.py start_round
 - why: start_round checks _unfinished before MAX_ROUNDS. If round 3 rows are left pending, the run without --extra is refused for the wrong reason and the run with --extra is refused too. The first case says "one settled round", the second only "three spec rounds".
 - recommendation: Say every reviewer row in the three spec rounds has status ran, and assert the refusal without --extra is the "three rounds" message.
+- resolution: legacy grill-plan case: every spec round row ran; asserts the three-rounds message
+- applied: yes
 
 ### G14 test_applying_with_nothing_changed_is_refused still uses G1 and is not in the list of updated tests
 - status: open
