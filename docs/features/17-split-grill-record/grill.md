@@ -55,13 +55,15 @@
 - applied: yes
 
 ### G5 R3 is tested for the grill command at grill-plan only, not at both stages
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 1, test_a_legacy_record_is_used_at_both_stages; spec.md R3
 - why: The test name and R3 say both stages, but the test sets T3 grill-plan only. The grill-spec side of the legacy path is covered only through accept.
 - recommendation: Parametrise over grill-spec and grill-plan, or add a grill-spec case checking grill add writes grill.md and creates no new file.
+- resolution: the legacy test has a grill-spec case and a grill-plan case
+- applied: yes
 
 ### G6 Batch 1 gives no commit message
 - status: open
