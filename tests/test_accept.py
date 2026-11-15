@@ -48,8 +48,9 @@ def sdlc(*args: str, cwd: Path):
         (3, "grill-plan", "plan", ["intent", "spec"], "build"),
     ],
 )
-def test_accepting_moves_to_the_tiers_next_stage(feature: Path, tier, stage, artifact, accepted,
-                                                 after):
+def test_accepting_moves_to_the_tiers_next_stage(
+    feature: Path, tier, stage, artifact, accepted, after
+):
     repo = feature.parents[2]
     put(feature, tier, stage, accepted)
     (feature / f"{artifact}.md").write_text(f"# {artifact}, final\n")

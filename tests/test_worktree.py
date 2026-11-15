@@ -118,8 +118,18 @@ def sdlc(*args: str, cwd: Path):
 
 def test_start_in_the_main_checkout_makes_branch_folder_and_status(repo: Path):
     result = sdlc(
-        "start", "--ticket", "34", "--slug", "build-mode", "--tier", "2",
-        "--reason", "new behaviour", "--reason", "one package", cwd=repo,
+        "start",
+        "--ticket",
+        "34",
+        "--slug",
+        "build-mode",
+        "--tier",
+        "2",
+        "--reason",
+        "new behaviour",
+        "--reason",
+        "one package",
+        cwd=repo,
     )
     assert result.returncode == 0, result.stderr
     assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "34-build-mode"

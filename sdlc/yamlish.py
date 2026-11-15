@@ -146,7 +146,7 @@ def _unescape(body: str, number: int) -> str:
         char = body[i]
         if char == "\\":
             if i + 1 >= len(body) or body[i + 1] not in '"\\':
-                raise YamlishError(f"line {number}: an escape other than \\\" or \\\\")
+                raise YamlishError(f'line {number}: an escape other than \\" or \\\\')
             out.append(body[i + 1])
             i += 2
         elif char == '"':

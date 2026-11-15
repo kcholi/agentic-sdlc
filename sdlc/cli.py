@@ -351,8 +351,11 @@ def cmd_grill(args: argparse.Namespace) -> int:
         elif step == "branch":
             print(_show(doc.branch(what)))
         elif step == "nits":
-            open_nits = [b for b in doc.branches
-                         if b.fields["status"] == "open" and b.fields["severity"] == "nit"]
+            open_nits = [
+                b
+                for b in doc.branches
+                if b.fields["status"] == "open" and b.fields["severity"] == "nit"
+            ]
             print("nits: " + ", ".join(b.id for b in open_nits))
             for branch in open_nits:
                 print(f"  {branch.id} {branch.title}")

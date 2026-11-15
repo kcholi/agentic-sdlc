@@ -180,8 +180,9 @@ def test_the_gate_holds_inside_a_worktree(feature: Path, tmp_path: Path):
     tree = tmp_path / "trees" / "34-build-mode"
     git(repo, "worktree", "add", "-q", str(tree), "34-build-mode")
     assert gate.decide(tree, tree / "src" / "app.py", session_id="s1").blocked
-    assert not gate.decide(tree, tree / "docs" / "features" / "34-build-mode" / "spec.md",
-                           session_id="s1").blocked
+    assert not gate.decide(
+        tree, tree / "docs" / "features" / "34-build-mode" / "spec.md", session_id="s1"
+    ).blocked
     assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
 
 

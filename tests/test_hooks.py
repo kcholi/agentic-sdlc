@@ -46,8 +46,9 @@ def test_hooks_json_wires_both_hooks():
     pre = hooks["PreToolUse"][0]
     assert pre["matcher"] == "Edit|Write|MultiEdit|NotebookEdit"
     assert "${CLAUDE_PLUGIN_ROOT}/hooks/gate.py" in pre["hooks"][0]["command"]
-    assert "${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py" in (
-        hooks["SessionStart"][0]["hooks"][0]["command"]
+    assert (
+        "${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py"
+        in (hooks["SessionStart"][0]["hooks"][0]["command"])
     )
 
 

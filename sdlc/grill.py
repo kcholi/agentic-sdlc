@@ -187,9 +187,7 @@ def new(folder: Path, data: dict) -> Doc:
 def load(folder: Path, stage: str) -> Doc:
     path = record_path(folder, stage)
     if not path.is_file():
-        raise GrillError(
-            f"there is no {path.name} in {Path(folder).name}/: the grill hasn't run"
-        )
+        raise GrillError(f"there is no {path.name} in {Path(folder).name}/: the grill hasn't run")
     try:
         return loads(path.read_text(encoding="utf-8"), prefix=PREFIXES[path.name])
     except GrillError as error:
@@ -303,7 +301,7 @@ def set_stance(doc: Doc, branch_id: str, stance: str, evidence: str | None = Non
         if not (evidence or "").strip():
             raise GrillError(
                 "a contest needs evidence the reviewer could have read: a file and symbol, an "
-                "ADR, or a line of the document. \"It was intended\" is not evidence."
+                'ADR, or a line of the document. "It was intended" is not evidence.'
             )
     if stance == "decline" and branch.fields["severity"] != "nit":
         raise GrillError("only a nit can be declined. Contest a blocker or a major, or fix it.")
