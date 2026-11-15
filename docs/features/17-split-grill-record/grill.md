@@ -44,13 +44,15 @@
 - applied: yes
 
 ### G4 The R9 reader test leaves out details the builder has to guess
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 1, test_the_reader_takes_every_prefix; sdlc/grill.py loads and _validate
 - why: _validate refuses G3.1 unless G3 is in the text, and the plan does not say whether ### G3 is included. loads does not reset current on an unmatched ### X1 line, so field lines under X1 would overwrite the previous branch.
 - recommendation: State that the text includes ### G3, and that ### X1 has no field lines (or that its fields must not attach to the previous branch, if that is wanted).
+- resolution: R9 test includes ### G3 and checks X1's fields don't land on G3.1; step 3 resets current on an unmatched ### line
+- applied: yes
 
 ### G5 R3 is tested for the grill command at grill-plan only, not at both stages
 - status: open
