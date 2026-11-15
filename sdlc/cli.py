@@ -194,8 +194,7 @@ def cmd_commit_check(args: argparse.Namespace) -> int:
 
 
 FETCH_HINT = (
-    "  Commits that name another ticket may come from a branch that isn't fetched. "
-    "Run `git fetch`, then push again."
+    "  Commits that name another ticket may come from a branch that isn't fetched. Run `git fetch`, then push again."
 )
 
 
