@@ -31,7 +31,7 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
   - `sdlc/cli.py` `cmd_grill`: uses `grill.record_path` and `grill.new`, passes the stage to `load` and `save`, and `apply` commits the record by its own name.
   - `sdlc/accept.py` `accept`: the settled-grill check loads the record of `grill_stage(tier, artifact)`. The commit list names the current stage's record in place of `"grill.md"`.
   - `tests/test_grill.py`: new tests below, plus updates to existing command tests (`G1` becomes `S1` or `P1`, `grill.md` becomes the stage's file, and `grill.load(feature)` becomes `grill.load(feature, "<stage>")`).
-  - `tests/test_accept.py`: `put` saves with the stage, `grill.save(folder, doc, stage)`, and the new tests below.
+  - `tests/test_accept.py`: at a grill stage, `put` builds its record with `grill.new(folder, data)` in place of `grill.Doc(title="build mode")`, so the record has the stage's prefix and Grills line, and saves it with `grill.save(folder, doc, stage)`. Plus the new tests below.
 - **Tests** (all new, in `tests/test_grill.py` unless named otherwise):
   - `test_the_spec_grill_writes_only_its_own_record` proves R1: T3 at `grill-spec`, run `grill round` and `grill add`. `grill-spec.md` exists and `grill-plan.md` and `grill.md` don't.
   - `test_the_plan_grill_never_touches_the_spec_record` proves R2: T3 at `grill-plan`, with a committed `grill-spec.md` from an earlier spec grill. Run a round and a finding. `grill-plan.md` exists and `git status --porcelain` shows no change to `grill-spec.md`.

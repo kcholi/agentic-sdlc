@@ -137,10 +137,12 @@
 - applied: yes
 
 ### G12 The accept-test fixture still builds G-prefixed records with no Grills line inside the new files
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 2
 - targets: plan.md batch 1, Files, tests/test_accept.py put; tests/test_accept.py line 22
 - why: put keeps building grill.Doc(title="build mode"), whose prefix defaults to G and grills is empty, so grill-spec.md and grill-plan.md in the accept tests are in the legacy layout and any finding added is G1. "Accept is refused naming its id" then never checks that an S/P id reaches the refusal.
 - recommendation: Have put build its doc with grill.new(folder, data) (or set the matching prefix and Grills line), so the accept tests run against records shaped like real ones.
+- resolution: put builds its record with grill.new, so accept tests use S/P ids and the Grills line
+- applied: yes
