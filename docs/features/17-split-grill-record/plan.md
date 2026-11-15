@@ -45,6 +45,7 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
     - With an open major only in the *other* record, it is not refused.
     - Settled, the accept commit's files include the stage's record.
   - `tests/test_accept.py::test_accepting_against_a_legacy_record` proves R11 for a legacy record: T3 at `grill-spec` with a `grill.md` holding an open `G1` major. Accept is refused naming `G1`. Once `G1` is resolved, it succeeds and the commit holds `grill.md`.
+  - `test_a_broken_record_is_named_in_the_error` proves the spec's "Malformed record" case: T2 at `grill-plan`, with a `grill-plan.md` whose rounds table has a bad row. `sdlc grill next` exits 1, and its stderr contains `grill-plan.md: line`.
   - `test_apply_commits_the_stages_record` proves R13: T3 at `grill-plan`, apply `P1` after a plan edit. The commit's files are `plan.md`, `grill-plan.md` and `status.yaml`, and the footer is `Grill: P1`.
   - `test_status_takes_each_stages_own_round` proves R14: a `grill-spec.md` with three rounds and `status.yaml` `grill.spec.round == 3`. One plan round gives `grill.plan.round == 1`, and `grill.spec` is unchanged.
   - The existing `test_acceptance_waits_for_the_grill`, `test_the_next_command_says_where_to_resume`, `test_a_fix_commit_carries_the_branch_in_a_footer` and `test_the_duplicate_command` are updated to expect `S`/`P` ids and the stage's file, and go on proving what they proved.
@@ -56,7 +57,7 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
      - `new(folder: Path, data: dict) -> Doc` returns `Doc(title=data["slug"], prefix=PREFIXES[record_path(folder, data["stage"]).name], grills=grills_line(data["tier"], data["stage"]))`.
   3. `loads(text, prefix="G")` sets `doc.prefix`. A line that starts with `Grills ` before the first `## ` heading is kept, whole, in `doc.grills`.
   4. `dumps` writes `doc.grills` and a blank line after the title when `doc.grills` is not empty. A legacy record (empty `grills`) is written exactly as today.
-  5. `load(folder, stage)` reads `record_path(folder, stage)` with `prefix=PREFIXES[path.name]`. When the file is missing, it raises `GrillError` naming that file: `there is no grill-plan.md in 34-build-mode/: the grill hasn't run`. `save(folder, doc, stage)` writes to the same path.
+  5. `load(folder, stage)` reads `record_path(folder, stage)` with `prefix=PREFIXES[path.name]`. When the file is missing, it raises `GrillError` naming that file: `there is no grill-plan.md in 34-build-mode/: the grill hasn't run`. A `GrillError` raised by `loads` is raised again with the file's name in front: `grill-plan.md: line 12: not a row of the rounds table`. `save(folder, doc, stage)` writes to the same path.
   6. In `add`, the new top-level id is `f"{doc.prefix}{n}"`.
   7. In `cmd_grill`:
      - `path = grill.record_path(folder, data["stage"])`.

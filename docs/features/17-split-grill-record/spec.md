@@ -52,7 +52,7 @@ A legacy ticket keeps its whole history in one place and behaves exactly as toda
 ## Failure handling
 
 - **No record yet.** At the start of a grill the stage's file doesn't exist; `sdlc grill` starts a new one, as it does today for `grill.md`. `sdlc accept` with no record refuses with "the grill hasn't run", naming the expected file.
-- **Malformed record.** A file the reader can't parse raises `GrillError` naming the file, as today. Nothing falls back to another file.
+- **Malformed record.** A file the reader can't parse raises `GrillError`, and the message starts with the file's name, for example `grill-plan.md: line 12: not a row of the rounds table`. Today's message gives no file name. Nothing falls back to another file.
 - **Both `grill.md` and a new record exist** (for example a hand-made file): `grill.md` wins, by R3. The other file is left alone, not read and not deleted.
 - **A stage that has no grill** at the ticket's tier: refused as today by `stage_reviewers`.
 

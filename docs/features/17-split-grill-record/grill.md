@@ -67,7 +67,7 @@
 - recommendation: Give batch 1 its commit, e.g. feat(grill): one record per grilled document, and say whether it carries the breaking marker.
 
 ### G7 The spec says a malformed record's error names the file "as today", but today it does not, and the plan does not add it
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
@@ -75,6 +75,8 @@
 - why: loads raises messages like "line 12: not a row of the rounds table" and load passes them on unchanged, so no error names the file. With two records per folder (and possibly a stray legacy grill.md, which wins), an author whose sdlc grill or sdlc accept fails cannot tell which file is broken. Step 5 only names the file when it is missing.
 - recommendation: In step 5, have load catch GrillError from loads and re-raise it with the file name in front (e.g. "grill-plan.md: line 12: ..."), and add a test that a broken grill-plan.md gives an error naming grill-plan.md. Otherwise drop "naming the file, as today" from the spec.
 - stance: fix
+- resolution: load puts the file name in front of a parse error; test added; spec no longer says 'as today'
+- applied: yes
 
 ### G8 Two failure cases in the spec have no test: accept with no record, and grill.md alongside a new record
 - status: open
