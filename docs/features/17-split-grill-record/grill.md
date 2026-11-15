@@ -79,7 +79,7 @@
 - applied: yes
 
 ### G8 Two failure cases in the spec have no test: accept with no record, and grill.md alongside a new record
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
@@ -87,6 +87,8 @@
 - why: Nothing tests that sdlc accept spec at T3 with no grill-spec.md refuses naming grill-spec.md. Nothing tests that a folder holding both grill.md and grill-plan.md reads and writes only grill.md and leaves grill-plan.md unchanged. record_path could check the new name first and every listed test would still pass.
 - recommendation: Add test_accept_with_no_record_names_the_expected_file (T3 grill-spec, no record; error contains grill-spec.md and "the grill hasn't run") and test_legacy_record_wins_over_a_new_one (both files present; a round and an add; grill-plan.md unchanged, grill.md changed).
 - stance: fix
+- resolution: added test_accept_with_no_record_names_the_expected_file and test_legacy_record_wins_over_a_new_one
+- applied: yes
 
 ### G9 Step 4 does not say where the Grills line goes, and the R10 test expects it on line 3
 - status: open

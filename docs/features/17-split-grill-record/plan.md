@@ -45,6 +45,8 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
     - With an open major only in the *other* record, it is not refused.
     - Settled, the accept commit's files include the stage's record.
   - `tests/test_accept.py::test_accepting_against_a_legacy_record` proves R11 for a legacy record: T3 at `grill-spec` with a `grill.md` holding an open `G1` major. Accept is refused naming `G1`. Once `G1` is resolved, it succeeds and the commit holds `grill.md`.
+  - `tests/test_accept.py::test_accept_with_no_record_names_the_expected_file` proves the spec's "No record yet" case: T3 at `grill-spec`, with `spec.md` and no record in the folder. `sdlc accept spec` exits 1, and its stderr contains `grill-spec.md` and `the grill hasn't run`.
+  - `test_legacy_record_wins_over_a_new_one` proves the spec's "Both `grill.md` and a new record exist" case: T2 at `grill-plan`, with a committed `grill.md` and a committed `grill-plan.md`. After `grill round` and `grill add`, `git status --porcelain` shows `grill.md` changed and `grill-plan.md` unchanged.
   - `test_a_broken_record_is_named_in_the_error` proves the spec's "Malformed record" case: T2 at `grill-plan`, with a `grill-plan.md` whose rounds table has a bad row. `sdlc grill next` exits 1, and its stderr contains `grill-plan.md: line`.
   - `test_apply_commits_the_stages_record` proves R13: T3 at `grill-plan`, apply `P1` after a plan edit. The commit's files are `plan.md`, `grill-plan.md` and `status.yaml`, and the footer is `Grill: P1`.
   - `test_status_takes_each_stages_own_round` proves R14: a `grill-spec.md` with three rounds and `status.yaml` `grill.spec.round == 3`. One plan round gives `grill.plan.round == 1`, and `grill.spec` is unchanged.
