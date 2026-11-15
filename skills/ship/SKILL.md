@@ -21,7 +21,7 @@ Write `summary.md` in the ticket's folder, from `${CLAUDE_PLUGIN_ROOT}/templates
 
 - **What was built:** one or two lines for each batch.
 - **What changed from the plan:** every departure and its reason. Compare the commits with `plan.md`; don't rely on memory.
-- **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, and each deferred branch in `grill.md`, by name.
+- **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, and each deferred branch in the grill records (`grill-spec.md`, `grill-plan.md`, or an old `grill.md`), by name.
 - **Evidence:** run the project's gate commands now and paste their output. Not "the tests pass": the output.
 
 ## 3. Write the PR's description

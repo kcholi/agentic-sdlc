@@ -15,7 +15,7 @@ This document covers the whole workplan in outline and milestone 1 in detail. Mi
 | How firmly gates hold | Hooks block, with a bypass that only the author can run and that is recorded |
 | Plugin structure | One skill per stage over a shared `status.yaml` in the feature folder |
 | Who drafts intent, spec and plan | A fork of the `brainstorming` skill, carried in the plugin |
-| How spec and plan are tested | A grill stage: up to four fresh-context reviewers in rounds, then a walk through their findings, all recorded in `grill.md` |
+| How spec and plan are tested | A grill stage: up to four fresh-context reviewers in rounds, then a walk through their findings, all recorded in the grill record |
 | Where the work happens | A per-project worktree policy: never, when the checkout is busy, or always. Worktrees go in `../<repo>-worktrees/` |
 | Order of tests and code | Red tests first, batch by batch, as the plan lays out. Mandatory for T1 bug fixes, the default elsewhere |
 | Commits | Tidied before each push into the fewest commits that each pass the gates. Conventional commit messages, with the ticket in a `Refs:` footer |
@@ -67,7 +67,8 @@ docs/features/34-build-mode/
   status.yaml   always (T1 and up)
   intent.md     T2, T3
   spec.md       T2, T3
-  grill.md      T2, T3
+  grill-spec.md T3
+  grill-plan.md T2, T3
   plan.md       T1 and up
   review.md     written at review (milestone 3)
   summary.md    written at ship
@@ -99,7 +100,7 @@ The trail must survive a rebase onto the main branch, which gives every commit o
 | Recorded | How | Why it survives |
 | --- | --- | --- |
 | That an artifact was accepted, and in what form | The artifact's content hash and the date, in `status.yaml` | The hash depends only on the file's text. It is written in the same commit as the artifact |
-| Which commit accepted an artifact, or applied a grill fix | A footer in the commit's message: `Accepted: spec`, `Grill: G3.1` | A rebase keeps messages. `git log --grep` finds the commit under whatever SHA it has now |
+| Which commit accepted an artifact, or applied a grill fix | A footer in the commit's message: `Accepted: spec`, `Grill: P3.1` | A rebase keeps messages. `git log --grep` finds the commit under whatever SHA it has now |
 | What the review covered | The patch id of the branch's diff against the main branch | It is the same after a clean rebase, and changes when the diff does |
 
 The content hash also shows an edit that was never accepted: if `spec.md` no longer matches its recorded hash, the gate hook warns and `ship` refuses, until the artifact is accepted again.
@@ -171,7 +172,7 @@ The session that wrote an artifact reviews it badly: it takes what it remembers 
 **A round** goes in this order:
 
 1. *Zoom-out first,* where it runs. If it raises a blocker, the round stops there and the author settles it before the costlier reviewers run.
-2. *The other reviewers,* in parallel. Each finding becomes a branch in `grill.md`, with duplicates merged.
+2. *The other reviewers,* in parallel. Each finding becomes a branch in the grill record, with duplicates merged.
 3. *The stance.* The authoring session, which holds the context, takes a stance on each branch: fix, contest, escalate or decline.
 4. *The walk.* The author goes through blockers and majors one at a time, and may open sub-branches. Nits are shown as one list and declined together, unless the author picks some to fix.
 5. *The fixes.* Each accepted change is applied in a commit whose message carries the branch's id in a `Grill:` footer, and the branch is marked as applied.
@@ -192,23 +193,25 @@ A finding from `naive-reader` can't be contested: if a fresh reader couldn't fol
 Each branch is a record:
 
 ```markdown
-### G3.1 What happens when the join code expires mid-claim?
+### P3.1 What happens when the join code expires mid-claim?
 - status: resolved        # open, resolved, deferred, rejected
 - severity: major         # blocker, major, nit
 - reviewer: critic
 - round: 1
-- parent: G3
+- parent: P3
 - targets: spec.md R7
 - why: two phones can hold the same sub-build
 - recommendation: the claim is atomic on the server; the loser is told
 - stance: fix
 - resolution: accepted as recommended
-- applied: yes            # the commit is found by its `Grill: G3.1` footer
+- applied: yes            # the commit is found by its `Grill: P3.1` footer
 ```
 
-`grill.md` also has a table for each round: which reviewers ran, and which did not.
+The grill record also has a table for each round: which reviewers ran, and which did not.
 
-A session that breaks resumes from `grill.md`: at the first open branch, or at the reviewer that hasn't run. An artifact can't be accepted while it has an open blocker or major, or a reviewer that didn't run. Deferring or rejecting a branch needs a reason, written in `resolution`; a contested branch that the author upholds is rejected with its evidence. Deferred branches are carried into the PR brief. At T2 the single grill runs in the `grill-plan` stage, before the plan is accepted, and covers the spec too: a branch that changes the already accepted spec is applied in a commit, and the spec's hash in `status.yaml` is updated in that same commit.
+A session that breaks resumes from the grill record: at the first open branch, or at the reviewer that hasn't run. An artifact can't be accepted while it has an open blocker or major, or a reviewer that didn't run. Deferring or rejecting a branch needs a reason, written in `resolution`; a contested branch that the author upholds is rejected with its evidence. Deferred branches are carried into the PR brief. At T2 the single grill runs in the `grill-plan` stage, before the plan is accepted, and covers the spec too: a branch that changes the already accepted spec is applied in a commit, and the spec's hash in `status.yaml` is updated in that same commit.
+
+**One record per grilled document.** Each grill stage keeps its own record in the feature folder: `grill-spec.md` at `grill-spec` and `grill-plan.md` at `grill-plan`. A record counts its own rounds, so a plan grill starts at round 1 and the three-round limit applies to each grill separately; a finished spec grill is never rewritten. A finding's id carries the record's letter, `S` for the spec grill and `P` for the plan grill (`S1`, `P3.1`), so ids are unique within a ticket and a `Grill:` footer names one finding. A new record says under its title which document it grills. A ticket whose folder already holds the old single `grill.md` keeps using it for both stages, with `G` ids and one shared round count; it isn't migrated.
 
 ## Red tests first
 
@@ -324,7 +327,7 @@ It then runs five passes and records them in `review.md`.
    - *Redundant:* tests whose removal loses no coverage, judged by per-test coverage where the project's runner supports it.
    - *Hollow:* tests whose assertions touch only mocks, and that still pass when the code under test is stubbed out.
    - *Mergeable:* near-duplicates that become one parametrised test.
-   - *Missing:* cases from the spec's numbered requirements and from `grill.md`'s branches that no test exercises.
+   - *Missing:* cases from the spec's numbered requirements and from the grill records' branches that no test exercises.
 
    It runs coverage only over the tests that the diff touches. It never removes a test in a T1 bug fix.
 
@@ -396,8 +399,8 @@ The values shown are this project's. The gate commands and schema paths are chec
 - **`status.yaml` missing or unreadable.** The gate hook warns and lets the edit through. A broken file must not stop work.
 - **Labels and file disagree.** The file wins.
 - **A branch with no issue number.** The hooks do nothing. `main` and scratch branches work as they do today.
-- **A grill session breaks.** `grill.md` holds every branch and its status, so the next session resumes at the first open one.
-- **The reviewers find nothing.** `grill.md` records that each one ran and found nothing, and the gate opens.
+- **A grill session breaks.** The grill record holds every branch and its status, so the next session resumes at the first open one.
+- **The reviewers find nothing.** The grill record records that each one ran and found nothing, and the gate opens.
 - **A reviewer fails twice.** It is recorded as not run, and the gate stays shut until it runs or the author defers it with a reason.
 - **The grill doesn't settle in three rounds.** It stops and the author chooses: accept, go on, or return to drafting.
 - **A red test passes before the code is written.** `build` stops and reports it. The author decides whether the test is wrong or the batch is already done.
@@ -414,7 +417,7 @@ The values shown are this project's. The gate commands and schema paths are chec
 - **The commit check** is tested on messages: each conventional type, a missing or wrong ticket, a breaking mark missing on a breaking path, a branch with no ticket. **Tidying** is tested in a fixture repo: a red, a code and a fix-up commit become one; a pushed commit and an acceptance commit are left alone; a failing result is undone.
 - **The worktree policy** is tested for each mode against a fixture repo: a clean checkout, a dirty one, and one on another issue's branch.
 - **The classifier** is tested on this repo's merged PRs #19 to #32, each labelled by the author with the tier it should have had. The hard rules are tested directly: a schema path always gives T3.
-- **`grill.md`** has parser tests: a file with open, resolved and deferred branches of each severity gives the right counts; a resume picks the first open branch or the reviewer that hasn't run; an open nit doesn't shut the gate and an open major does.
+- **The grill record** has parser tests: a file with open, resolved and deferred branches of each severity gives the right counts; a resume picks the first open branch or the reviewer that hasn't run; an open nit doesn't shut the gate and an open major does.
 - **The pilot.** Build mode runs through the chain here. What gets in the way is written down and fixed before the plugin goes to the other projects.
 
 ## Out of scope

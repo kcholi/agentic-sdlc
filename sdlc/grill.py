@@ -1,4 +1,5 @@
-"""`grill.md`: the record of a grill, as a tree of findings and a table of who reviewed.
+"""The grill records (`grill-spec.md`, `grill-plan.md`, or a legacy `grill.md`): each a tree of
+findings and a table of who reviewed.
 
 Everything a broken session needs to resume is in the file: which reviewers have run in the
 current round, and which branches are still open. The gate on acceptance reads it too.
@@ -13,7 +14,8 @@ from pathlib import Path
 
 from sdlc import status, tiers
 
-FILE = "grill.md"
+LEGACY = "grill.md"
+PREFIXES = {"grill-spec.md": "S", "grill-plan.md": "P", LEGACY: "G"}
 STATUSES = ("open", "resolved", "deferred", "rejected")
 SEVERITIES = ("blocker", "major", "nit")
 STANCES = ("fix", "contest", "escalate", "decline")
@@ -25,7 +27,7 @@ REVIEWERS = {
     (3, "grill-plan"): ["zoom-out", "critic", "readiness"],
 }
 TITLE = re.compile(r"^# Grill: (.+)$")
-BRANCH = re.compile(r"^### (G\d+(?:\.\d+)*) (.+)$")
+BRANCH = re.compile(r"^### ([GSP]\d+(?:\.\d+)*) (.+)$")
 FIELD = re.compile(r"^- ([a-z_]+): ?(.*)$")
 ROUNDS_HEAD = "| Round | Stage | Reviewer | Status | Note |"
 
@@ -48,6 +50,8 @@ class Branch:
 @dataclass
 class Doc:
     title: str
+    prefix: str = "G"
+    grills: str = ""
     rounds: list[dict] = field(default_factory=list)
     branches: list[Branch] = field(default_factory=list)
 
@@ -75,19 +79,21 @@ def reviewers_for(tier: int, stage: str) -> list[str]:
 # Reading and writing.
 
 
-def loads(text: str) -> Doc:
+def loads(text: str, prefix: str = "G") -> Doc:
     lines = text.splitlines()
     first = next((line for line in lines if line.strip()), "")
     match = TITLE.match(first)
     if not match:
         raise GrillError("the file must start with `# Grill: <title>`")
-    doc = Doc(title=match.group(1).strip())
+    doc = Doc(title=match.group(1).strip(), prefix=prefix)
     section = None
     current: Branch | None = None
     for number, line in enumerate(lines, start=1):
         if line.startswith("## "):
             section = line[3:].strip()
             current = None
+        elif section is None and line.startswith("Grills ") and not doc.grills:
+            doc.grills = line.strip()
         elif section == "Rounds" and line.startswith("|"):
             cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
             if cells[0] in ("Round", "---") or set(cells[0]) <= {"-", " "}:
@@ -105,6 +111,8 @@ def loads(text: str) -> Doc:
                     raise GrillError(f"line {number}: the branch {head.group(1)} appears twice")
                 current = Branch(id=head.group(1), title=head.group(2).strip())
                 doc.branches.append(current)
+            elif line.startswith("### "):
+                current = None
             elif current is not None:
                 item = FIELD.match(line)
                 if item:
@@ -126,7 +134,10 @@ def _validate(doc: Doc, branch: Branch) -> None:
 
 def dumps(doc: Doc) -> str:
     rule = "| --- | --- | --- | --- | --- |"
-    out = [f"# Grill: {doc.title}", "", "## Rounds", "", ROUNDS_HEAD, rule]
+    out = [f"# Grill: {doc.title}", ""]
+    if doc.grills:
+        out += [doc.grills, ""]
+    out += ["## Rounds", "", ROUNDS_HEAD, rule]
     for row in doc.rounds:
         note = f" {row['note']} " if row["note"] else " "
         out.append(
@@ -146,15 +157,47 @@ def dumps(doc: Doc) -> str:
     return "\n".join(out).rstrip("\n") + "\n"
 
 
-def load(folder: Path) -> Doc:
-    path = Path(folder) / FILE
+def record_path(folder: Path, stage: str) -> Path:
+    """The record a stage reads and writes: a legacy `grill.md` if there is one, else its own."""
+    legacy = Path(folder) / LEGACY
+    if legacy.is_file():
+        return legacy
+    return Path(folder) / f"grill-{stage.removeprefix('grill-')}.md"
+
+
+def grills_line(tier: int, stage: str) -> str:
+    """The line under a new record's title that says which document it grills."""
+    if stage == "grill-spec":
+        return "Grills spec.md."
+    if tier == 2:
+        return "Grills plan.md and spec.md together."
+    return "Grills plan.md."
+
+
+def new(folder: Path, data: dict) -> Doc:
+    """An empty record for the ticket's current grill stage."""
+    stage = data["stage"]
+    return Doc(
+        title=data["slug"],
+        prefix=PREFIXES[record_path(folder, stage).name],
+        grills=grills_line(data["tier"], stage),
+    )
+
+
+def load(folder: Path, stage: str) -> Doc:
+    path = record_path(folder, stage)
     if not path.is_file():
-        raise GrillError(f"there is no {FILE} in {Path(folder).name}/: the grill hasn't run")
-    return loads(path.read_text(encoding="utf-8"))
+        raise GrillError(
+            f"there is no {path.name} in {Path(folder).name}/: the grill hasn't run"
+        )
+    try:
+        return loads(path.read_text(encoding="utf-8"), prefix=PREFIXES[path.name])
+    except GrillError as error:
+        raise GrillError(f"{path.name}: {error}") from None
 
 
-def save(folder: Path, doc: Doc) -> None:
-    (Path(folder) / FILE).write_text(dumps(doc), encoding="utf-8")
+def save(folder: Path, doc: Doc, stage: str) -> None:
+    record_path(folder, stage).write_text(dumps(doc), encoding="utf-8")
 
 
 # Rounds and reviewers.
@@ -233,7 +276,7 @@ def add(
         position = family[-1] + 1
     else:
         tops = [int(b.id[1:]) for b in doc.branches if b.parent_id is None]
-        new_id = f"G{1 + max(tops, default=0)}"
+        new_id = f"{doc.prefix}{1 + max(tops, default=0)}"
         position = len(doc.branches)
     fields = {"status": "open", "severity": severity, "reviewer": reviewer,
               "round": str(doc.round)}  # fmt: skip

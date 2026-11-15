@@ -4,7 +4,7 @@ Instructions for reviewers of this repo, human or agent. A rule that the code mu
 
 ## What failure looks like here
 
-This repo's skills, hooks and git hooks run inside other people's projects. The worst outcomes are a gate that silently lets edits through, a hook that blocks or corrupts a user's commit, and `status.yaml` or `grill.md` state that is written wrongly and strands a ticket. Also hunt for skill text that tells the model to do something the helper program doesn't support.
+This repo's skills, hooks and git hooks run inside other people's projects. The worst outcomes are a gate that silently lets edits through, a hook that blocks or corrupts a user's commit, and `status.yaml` or grill-record state that is written wrongly and strands a ticket. Also hunt for skill text that tells the model to do something the helper program doesn't support.
 
 ## Evidence
 
