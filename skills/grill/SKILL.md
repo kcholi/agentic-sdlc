@@ -1,13 +1,13 @@
 ---
 name: grill
-description: Test the current ticket's spec or plan before it is accepted. Runs fresh-context reviewers over it, records every finding in grill.md, then walks the author through the findings and applies the fixes. Use at the grill-spec or grill-plan stage of an sdlc ticket, when /sdlc:next hands over to it, or to resume a grill that a session left unfinished.
+description: Test the current ticket's spec or plan before it is accepted. Runs fresh-context reviewers over it, records every finding in the stage's grill record, then walks the author through the findings and applies the fixes. Use at the grill-spec or grill-plan stage of an sdlc ticket, when /sdlc:next hands over to it, or to resume a grill that a session left unfinished.
 ---
 
 # Grill: test a spec or a plan before it is accepted
 
 The session that wrote a document reviews it badly: it takes what it remembers for what the text says. So the review is done by agents that start with no history, and you, who hold the context, answer their findings in front of the author.
 
-Everything is recorded in `grill.md` in the ticket's folder, through the `sdlc grill` command. Never write `grill.md` or `status.yaml` by hand. Because the record is complete, this skill can stop at any point and resume later.
+Everything is recorded in the stage's grill record in the ticket's folder, through the `sdlc grill` command: `grill-spec.md` at `grill-spec`, with findings `S1`, `S2`…, and `grill-plan.md` at `grill-plan`, with findings `P1`, `P2`…. A ticket that already has an old `grill.md` keeps using it, with `G` ids. Never write a grill record or `status.yaml` by hand. Because the record is complete, this skill can stop at any point and resume later.
 
 ## 1. Find where the grill stands
 
