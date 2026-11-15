@@ -12,13 +12,15 @@ Grills plan.md and spec.md together.
 ## Branches
 
 ### P1 The FETCH_HINT literal as written makes a 126-character line, which fails `uv run ruff check`
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 1, Files, `sdlc/cli.py` new constant `FETCH_HINT`; pyproject.toml `[tool.ruff]`
 - why: pyproject.toml sets `line-length = 120` and `select = ["E", ...]`, so E501 applies. `FETCH_HINT = " Commits that name another ticket may come from a branch that isn't fetched. Run `git fetch`, then push again."` on one line is 126 characters. `ruff format` doesn't split string literals, so the gate fails until the builder wraps the string by hand.
 - recommendation: Write the constant as two implicitly joined string literals inside parentheses, so the builder doesn't hit a failing gate. The text stays the same.
+- resolution: FETCH_HINT is now written in the plan as two string literals in parentheses, so no line passes 120 characters; the text is the same. The WRONG_TICKET constant's code span uses double backticks so its inner backticks render.
+- applied: yes
 
 ### P2 No test shows that local `main` alone is a known ref for a branch already on the remote
 - status: resolved

@@ -20,10 +20,17 @@ Issue #29. As of 2026-11-16. Builds [spec.md](spec.md).
 - **Mark:** red-first
 - **Files:**
   - `sdlc/commits.py`:
-    - New constant `WRONG_TICKET = "the `Refs:` footer doesn't name this branch's ticket"`. `check` builds its problem as `f"{WRONG_TICKET}, {wanted}"`, so the text doesn't change.
+    - New constant ``WRONG_TICKET = "the `Refs:` footer doesn't name this branch's ticket"``. `check` builds its problem as `f"{WRONG_TICKET}, {wanted}"`, so the text doesn't change.
     - New function `is_commit(root: Path, sha: str) -> bool`: true when `_git(root, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}")` is not empty.
   - `sdlc/cli.py`:
-    - New constant `FETCH_HINT = "  Commits that name another ticket may come from a branch that isn't fetched. Run `git fetch`, then push again."`.
+    - New constant `FETCH_HINT`, written as two string literals inside parentheses so that no line passes ruff's 120-character limit. Python joins them into one string:
+
+      ```python
+      FETCH_HINT = (
+          "  Commits that name another ticket may come from a branch that isn't fetched. "
+          "Run `git fetch`, then push again."
+      )
+      ```
     - `cmd_pre_push`: the `if remote_sha != commits.ZERO: … else: …` block is replaced by one list: `known = ["--remotes", *commits.base_refs(root, local_ref)]`, then `if remote_sha != commits.ZERO and commits.is_commit(root, remote_sha): known.append(remote_sha)`, then `shas = commits.commits_in(root, local_sha, "--not", *known)`.
     - `cmd_pre_push`'s last line: `code = _report(problems)`. If `code` is not 0 and any problem contains `commits.WRONG_TICKET`, print `FETCH_HINT` to stderr. Return `code`.
   - `tests/test_commits.py`: the new tests below, and a helper `remote(repo, name, sha)` that runs `git update-ref refs/remotes/origin/<name> <sha>`.
