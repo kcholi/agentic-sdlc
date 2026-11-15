@@ -5,7 +5,7 @@ tier_reasons: ["blast radius 3: sdlc/grill.py, accept.py, cli.py and the grill a
 stage: grill-plan
 accepted:
   intent: {hash: 12ff57e33cfcab0e, date: 2026-11-14}
-  spec: {hash: 8df3047fff34d50c, date: 2026-11-15}
+  spec: {hash: 09cdcc5d9b3104c5, date: 2026-11-15}
 grill:
   plan: {round: 3, open: 0, deferred: 0, not_run: []}
 build: {}
