@@ -22,13 +22,15 @@
 - applied: yes
 
 ### G2 The grill skill edit points at "section 1", but the `grill.md` sentence is in the intro paragraph
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 2, skills/grill/SKILL.md bullet; skills/grill/SKILL.md lines 3 and 10
 - why: "records every finding in grill.md" is only in the frontmatter description (line 3); section 1 does not mention grill.md. The body mentions are on line 10. The plan also leaves the new body wording to the builder.
 - recommendation: Name line 10 as the place to change, with its two grill.md mentions, and give the replacement sentence; or say where in the body the S/P and legacy note goes.
+- resolution: names skill line 3 and line 10 and gives line 10's new text
+- applied: yes
 
 ### G3 Two other mentions of `G`/`grill.md` in files the batch already touches are not listed
 - status: open

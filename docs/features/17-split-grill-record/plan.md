@@ -77,8 +77,8 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
 - **Mark:** none. This batch changes prose only, which no test reads. The existing `tests/test_templates.py` checks that the skills still name only real commands.
 - **Files:**
   - `skills/grill/SKILL.md`:
-    - In the description and in section 1, "records every finding in grill.md" becomes "records every finding in the stage's grill record".
-    - The body names `grill-spec.md` and `grill-plan.md`, the `S`/`P` ids, and that a ticket with an old `grill.md` keeps using it.
+    - In the frontmatter description (line 3), "records every finding in grill.md" becomes "records every finding in the stage's grill record".
+    - The intro paragraph on line 10 becomes: "Everything is recorded in the stage's grill record in the ticket's folder, through the `sdlc grill` command: `grill-spec.md` at `grill-spec`, with findings `S1`, `S2`…, and `grill-plan.md` at `grill-plan`, with findings `P1`, `P2`…. A ticket that already has an old `grill.md` keeps using it, with `G` ids. Never write a grill record or `status.yaml` by hand. Because the record is complete, this skill can stop at any point and resume later."
   - `skills/ship/SKILL.md` line 24: "each deferred branch in `grill.md`" becomes "each deferred branch in the grill records (`grill-spec.md`, `grill-plan.md`, or an old `grill.md`)".
   - `templates/agents-block.md` and `CLAUDE.md`: "`status.yaml` and `grill.md`" becomes "`status.yaml` and the grill records (`grill-*.md`)".
   - `REVIEW.md`: "`status.yaml` or `grill.md` state" becomes "`status.yaml` or grill-record state".
