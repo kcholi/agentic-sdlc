@@ -10,6 +10,8 @@ Grills plan.md and spec.md together.
 | 1 | grill-plan | readiness | ran | |
 | 2 | grill-plan | critic | ran | |
 | 2 | grill-plan | readiness | ran | |
+| 3 | grill-plan | critic | ran | |
+| 3 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -69,4 +71,15 @@ Grills plan.md and spec.md together.
 - recommendation: Add a test. On `main`, with `remote(repo, "main", old)` set, add a commit `not conventional`, then push `refs/heads/main` from `old` to `HEAD`. Assert it returns 1 and stderr contains `not conventional`. The test passes before the change, so mark it as a guard, the way the R7 test is marked.
 - stance: fix
 - resolution: Added guard test test_pre_push_of_main_still_judges_its_new_commits to the plan: a push of main from a known old tip, with a non-conventional new commit, is refused. It passes before the change and is committed with the red tests but not run as red. The spec's Testing section names it under R1.
+- applied: yes
+
+### P6 The spec's stale-main failure handling says the hint follows, but a stale `main` commit with no `Refs:` footer gets no hint
+- status: resolved
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md "Failure handling", the "Stale local `main`" bullet; plan.md batch 1, `cmd_pre_push`'s last line (the hint shows only when a problem contains `commits.WRONG_TICKET`)
+- why: The bullet says `main`'s unfetched commits are "refused for their footers. R6 adds the fetch hint." That holds only when the footer names another ticket. A commit on `main` with no `Refs:` footer, for example one made on `main` itself, is refused with "no ticket: add the footer `Refs: #34`" (`commits.check`, sdlc/commits.py line 68). No hint follows, and the author is told to add their own ticket to a commit that isn't theirs. The intent only asks for the hint when the footer names a different ticket, so the behaviour is in scope as planned. The spec's sentence is what is wrong.
+- recommendation: Narrow the bullet to say the hint follows only when a stale commit's footer names another ticket. Also say that a stale commit with no footer is refused as "no ticket" without the hint, and that this is accepted.
+- resolution: The spec's 'Stale local main' bullet now says the fetch hint follows only when a refused commit's footer names another ticket, and that a stale commit with no footer is refused as 'no ticket' without the hint, which is accepted.
 - applied: yes
