@@ -2,14 +2,14 @@ issue: "29"
 slug: pre-push-rebase
 tier: 2
 tier_reasons: ["blast 1: one check in the sdlc command's pre-push hook", "newness 1: corrects existing behaviour", "reversibility 1: a revert undoes it", "rule: sdlc/cli.py is a protected path (sdlc/**): at least T2", "split: the tier-0 routing half moved to #30"]
-stage: build
+stage: review
 accepted:
   intent: {hash: 067f36102839d91b, date: 2026-11-16}
   spec: {hash: 9b98b2c1df90c6be, date: 2026-11-16}
   plan: {hash: af4c1aab0f9206cc, date: 2026-11-16}
 grill:
   plan: {round: 3, open: 0, deferred: 0, not_run: []}
-build: {}
+build: {batch: 1, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null

@@ -53,6 +53,9 @@ def is_breaking(message: str) -> bool:
     return marked or re.search(r"^BREAKING CHANGE: \S", _body(message), re.MULTILINE) is not None
 
 
+WRONG_TICKET = "the `Refs:` footer doesn't name this branch's ticket"
+
+
 def check(message: str, ticket: str | None, changed: list[str], cfg: dict[str, Any]) -> list[str]:
     """What is wrong with a message, as sentences. An empty list means nothing."""
     header = _header(message)
@@ -67,7 +70,7 @@ def check(message: str, ticket: str | None, changed: list[str], cfg: dict[str, A
         if not named:
             problems.append(f"no ticket: add the footer `Refs: {wanted}`")
         elif wanted not in named:
-            problems.append(f"the `Refs:` footer doesn't name this branch's ticket, {wanted}")
+            problems.append(f"{WRONG_TICKET}, {wanted}")
     hit = next((path for path in changed if globs.matches_any(path, cfg["breaking_paths"])), None)
     if hit and not is_breaking(message):
         problems.append(
@@ -108,6 +111,11 @@ def staged_paths(root: Path) -> list[str]:
 def commits_in(root: Path, *rev_list_args: str) -> list[str]:
     out = _git(root, "rev-list", "--no-merges", "--reverse", *rev_list_args)
     return [line for line in out.splitlines() if line]
+
+
+def is_commit(root: Path, sha: str) -> bool:
+    """Whether `sha` is a commit in the local repository."""
+    return bool(_git(root, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}"))
 
 
 def check_commit(
