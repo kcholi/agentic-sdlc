@@ -36,7 +36,7 @@ This happened twice on PR #28 (ticket #23). Each time, the branch was right, and
 
 - What the hook checks in a commit doesn't change: the form of the message, the footer, working commits. Only which commits it checks changes.
 - The hook makes no network calls. It judges with the refs the local repository already has.
-- Pushes that pass today still pass, and the existing pre-push tests still hold. That includes a push of `main` itself, tags, deletions and the `require_ticket` checks on the branch name.
+- Pushes that pass today still pass, and the existing pre-push tests still hold. That includes a push of `main` itself, tags, deletions and the `require_ticket` checks on the branch name. One exception: when the old remote tip isn't a commit in the local repository, the hook today checks nothing and passes. After this change it judges the branch's own commits, so a badly formed one is refused.
 - CI's `sdlc commit-check --range "origin/$BASE_REF..$HEAD_SHA"` already checks only the branch's own commits. It doesn't change.
 - Out of scope: tier-0 routing in `sdlc next` and `sdlc ship` (#30), and fetching from inside the hook.
 
