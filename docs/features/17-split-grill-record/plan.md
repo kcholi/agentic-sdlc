@@ -54,7 +54,7 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
   - `test_a_broken_record_is_named_in_the_error` proves the spec's "Malformed record" case: T2 at `grill-plan`, with a `grill-plan.md` whose rounds table has a bad row. `sdlc grill next` exits 1, and its stderr contains `grill-plan.md: line`.
   - `test_apply_commits_the_stages_record` proves R13: T3 at `grill-plan`, apply `P1` after a plan edit. The commit's files are `plan.md`, `grill-plan.md` and `status.yaml`, and the footer is `Grill: P1`.
   - `test_status_takes_each_stages_own_round` proves R14: a `grill-spec.md` with three rounds and `status.yaml` `grill.spec.round == 3`. One plan round gives `grill.plan.round == 1`, and `grill.spec` is unchanged.
-  - The existing `test_acceptance_waits_for_the_grill`, `test_the_next_command_says_where_to_resume`, `test_a_fix_commit_carries_the_branch_in_a_footer` and `test_the_duplicate_command` are updated to expect `S`/`P` ids and the stage's file, and go on proving what they proved.
+  - The existing `test_acceptance_waits_for_the_grill`, `test_the_next_command_says_where_to_resume`, `test_a_fix_commit_carries_the_branch_in_a_footer`, `test_applying_with_nothing_changed_is_refused` (its `grill apply G1` becomes `grill apply S1`) and `test_the_duplicate_command` are updated to expect `S`/`P` ids and the stage's file, and go on proving what they proved.
 - **Steps:**
   1. Write the new tests and update the existing ones, then run `uv run pytest -q tests/test_grill.py tests/test_accept.py` and see the new ones fail.
   2. In `sdlc/grill.py`:

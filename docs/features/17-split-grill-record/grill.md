@@ -161,13 +161,15 @@
 - applied: yes
 
 ### G14 test_applying_with_nothing_changed_is_refused still uses G1 and is not in the list of updated tests
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 3
 - targets: plan.md batch 1, tests, last bullet; tests/test_grill.py test_applying_with_nothing_changed_is_refused
 - why: After the change the finding this test adds at grill-spec is S1, but the test still runs grill apply G1. It passes because the no-change check runs before resolve, but it names a branch that does not exist. The general rule covers it, but the list of four updated tests leaves it out.
 - recommendation: Add this test to the list and change its id to S1, or say it is left as it is on purpose.
+- resolution: test_applying_with_nothing_changed_is_refused is in the updated list, with S1
+- applied: yes
 
 ### G15 No test covers a legacy grill.md at grill-plan for accept (R12) or for grill apply (R13)
 - status: resolved
