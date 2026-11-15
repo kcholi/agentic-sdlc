@@ -63,9 +63,7 @@ def test_a_draft_pr_links_the_issue(gh, tmp_path: Path):
     assert "Closes #34" in call[call.index("--body") + 1]
 
 
-@pytest.mark.parametrize(
-    ("state", "merged"), [("OPEN", False), ("MERGED", True), ("CLOSED", False)]
-)
+@pytest.mark.parametrize(("state", "merged"), [("OPEN", False), ("MERGED", True), ("CLOSED", False)])
 def test_a_pr_is_merged_only_when_github_says_so(gh, tmp_path: Path, monkeypatch, state, merged):
     monkeypatch.setenv("FAKE_PR_STATE", state)
     assert tracker.get(cfg(), tmp_path).pr_merged("34-build-mode") is merged

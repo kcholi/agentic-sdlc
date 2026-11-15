@@ -120,9 +120,7 @@ def record_bypass(data: dict[str, Any], reason: str, date: str) -> None:
     data["bypasses"].append({"date": date, "stage": data["stage"], "reason": reason.strip()})
 
 
-def set_batch(
-    data: dict[str, Any], batch: int, phase: str, failed: list[str] | None = None
-) -> None:
+def set_batch(data: dict[str, Any], batch: int, phase: str, failed: list[str] | None = None) -> None:
     if phase not in PHASES:
         raise StatusError(f"`{phase}` is not a batch phase: {PHASES}")
     data["build"] = {"batch": batch, "phase": phase, "failed": list(failed or [])}

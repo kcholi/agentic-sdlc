@@ -20,9 +20,7 @@ BRICKS = dict(
 
 @pytest.mark.parametrize("rubric", [0, 1, 2, 3])
 def test_a_schema_path_gives_tier_three_from_any_start(rubric):
-    result = tiers.apply_rules(
-        rubric, ["packages/engine/src/brickgen/schemas/part.py"], False, cfg(**BRICKS)
-    )
+    result = tiers.apply_rules(rubric, ["packages/engine/src/brickgen/schemas/part.py"], False, cfg(**BRICKS))
     assert result.tier == 3
     named = any("packages/**/schemas/**" in reason for reason in result.raised_by)
     assert named is (rubric < 3)

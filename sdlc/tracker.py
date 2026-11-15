@@ -49,9 +49,7 @@ class GitHub:
 
     def _run(self, *args: str) -> str:
         try:
-            result = subprocess.run(
-                [GH, *args], cwd=self.root, capture_output=True, text=True, timeout=60, check=False
-            )
+            result = subprocess.run([GH, *args], cwd=self.root, capture_output=True, text=True, timeout=60, check=False)
         except FileNotFoundError as error:
             raise TrackerError("`gh` is not installed or not on the path") from error
         except subprocess.TimeoutExpired as error:
@@ -63,9 +61,7 @@ class GitHub:
 
     def ensure_labels(self) -> None:
         for name, (color, description) in TIER_LABELS.items():
-            self._run(
-                "label", "create", name, "--color", color, "--description", description, "--force"
-            )
+            self._run("label", "create", name, "--color", color, "--description", description, "--force")
         for stage in status.STAGES:
             self._run(
                 "label", "create", f"stage:{stage}", "--color", STAGE_COLOR,
@@ -98,11 +94,7 @@ class GitHub:
         wanted = [f"tier:{tier}", f"stage:{stage}"]
         current = self.get_issue(issue).labels
         add = [label for label in wanted if label not in current]
-        remove = [
-            label
-            for label in current
-            if label.startswith(("tier:", "stage:")) and label not in wanted
-        ]
+        remove = [label for label in current if label.startswith(("tier:", "stage:")) and label not in wanted]
         if not add and not remove:
             return
         args = ["issue", "edit", issue]

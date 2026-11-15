@@ -18,9 +18,7 @@ def cfg(**over):
 
 
 def sdlc(*args: str, cwd: Path, stdin: str = ""):
-    return subprocess.run(
-        [sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True, text=True)
 
 
 @pytest.mark.parametrize(
@@ -137,9 +135,7 @@ def test_the_footer_joins_existing_footers():
 
 def test_the_footer_goes_before_gits_comments():
     message = "feat: a thing\n\n# Please enter the commit message\n"
-    assert commits.add_refs(message, "34") == (
-        "feat: a thing\n\nRefs: #34\n\n# Please enter the commit message\n"
-    )
+    assert commits.add_refs(message, "34") == ("feat: a thing\n\nRefs: #34\n\n# Please enter the commit message\n")
 
 
 def test_an_empty_message_gets_no_footer():
@@ -297,10 +293,7 @@ def test_pre_push_checks_only_what_the_remote_lacks(feature: Path):
 def test_pre_push_ignores_a_branch_deletion_and_tags(feature: Path):
     repo = feature.parents[2]
     head = commit(repo, "not conventional")
-    lines = (
-        f"(delete) {ZERO} refs/heads/34-build-mode {head}\n"
-        f"refs/tags/v1 {head} refs/tags/v1 {ZERO}\n"
-    )
+    lines = f"(delete) {ZERO} refs/heads/34-build-mode {head}\nrefs/tags/v1 {head} refs/tags/v1 {ZERO}\n"
     assert sdlc("pre-push", cwd=repo, stdin=lines).returncode == 0
 
 
@@ -452,9 +445,7 @@ def test_hooks_install_then_git_runs_them(feature: Path):
 
     (repo / "a.txt").write_text("a\n")
     git(repo, "add", "a.txt")
-    bad = subprocess.run(
-        ["git", "commit", "-q", "-m", "did a thing"], cwd=repo, capture_output=True, text=True
-    )
+    bad = subprocess.run(["git", "commit", "-q", "-m", "did a thing"], cwd=repo, capture_output=True, text=True)
     assert bad.returncode != 0
     assert "conventional" in bad.stderr
     git(repo, "commit", "-q", "-m", "feat: a thing")

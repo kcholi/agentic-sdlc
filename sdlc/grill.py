@@ -140,9 +140,7 @@ def dumps(doc: Doc) -> str:
     out += ["## Rounds", "", ROUNDS_HEAD, rule]
     for row in doc.rounds:
         note = f" {row['note']} " if row["note"] else " "
-        out.append(
-            f"| {row['round']} | {row['stage']} | {row['reviewer']} | {row['status']} |{note}|"
-        )
+        out.append(f"| {row['round']} | {row['stage']} | {row['reviewer']} | {row['status']} |{note}|")
     out += ["", "## Branches", ""]
     if not doc.branches:
         finished = doc.rounds and all(row["status"] == "ran" for row in doc.current())
@@ -208,9 +206,7 @@ def _unfinished(doc: Doc) -> list[str]:
 def start_round(doc: Doc, stage: str, reviewers: list[str], extra: bool = False) -> int:
     waiting = _unfinished(doc)
     if waiting:
-        raise GrillError(
-            f"round {doc.round} isn't finished: {', '.join(waiting)} hasn't run or been deferred"
-        )
+        raise GrillError(f"round {doc.round} isn't finished: {', '.join(waiting)} hasn't run or been deferred")
     if doc.round >= MAX_ROUNDS and not extra:
         raise GrillError(
             "three rounds have run and the grill hasn't settled. It is the author's call: accept "
@@ -218,9 +214,7 @@ def start_round(doc: Doc, stage: str, reviewers: list[str], extra: bool = False)
         )
     number = doc.round + 1
     for name in reviewers:
-        doc.rounds.append(
-            {"round": number, "stage": stage, "reviewer": name, "status": "pending", "note": ""}
-        )
+        doc.rounds.append({"round": number, "stage": stage, "reviewer": name, "status": "pending", "note": ""})
     return number
 
 
@@ -280,9 +274,7 @@ def add(
               "round": str(doc.round)}  # fmt: skip
     if parent:
         fields["parent"] = parent
-    fields.update(
-        targets=_one_line(targets), why=_one_line(why), recommendation=_one_line(recommendation)
-    )
+    fields.update(targets=_one_line(targets), why=_one_line(why), recommendation=_one_line(recommendation))
     branch = Branch(id=new_id, title=_one_line(title), fields=fields)
     doc.branches.insert(position, branch)
     return branch
@@ -410,9 +402,7 @@ def blocking(doc: Doc) -> list[str]:
     if doc.round == 0:
         return ["the grill hasn't run"]
     reasons = [f"the reviewer `{name}` hasn't run and wasn't deferred" for name in _unfinished(doc)]
-    reasons += [
-        f"{b.id} is an open {b.fields['severity']}: {b.title}" for b in _open(doc, nits=False)
-    ]
+    reasons += [f"{b.id} is an open {b.fields['severity']}: {b.title}" for b in _open(doc, nits=False)]
     return reasons
 
 

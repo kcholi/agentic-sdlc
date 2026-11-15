@@ -16,9 +16,7 @@ SDLC = ROOT / "bin" / "sdlc"
 
 
 def run(script: Path, *args: str, stdin: str = "", cwd: Path | None = None):
-    return subprocess.run(
-        [sys.executable, str(script), *args], input=stdin, cwd=cwd, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(script), *args], input=stdin, cwd=cwd, capture_output=True, text=True)
 
 
 def edit_event(cwd: Path, file_path: str | None, tool: str = "Edit", session: str = "s1") -> str:
@@ -46,10 +44,7 @@ def test_hooks_json_wires_both_hooks():
     pre = hooks["PreToolUse"][0]
     assert pre["matcher"] == "Edit|Write|MultiEdit|NotebookEdit"
     assert "${CLAUDE_PLUGIN_ROOT}/hooks/gate.py" in pre["hooks"][0]["command"]
-    assert (
-        "${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py"
-        in (hooks["SessionStart"][0]["hooks"][0]["command"])
-    )
+    assert "${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py" in (hooks["SessionStart"][0]["hooks"][0]["command"])
 
 
 def test_the_gate_hook_blocks_with_exit_code_two_and_a_reason(feature: Path):

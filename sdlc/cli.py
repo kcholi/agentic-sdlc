@@ -84,10 +84,7 @@ def cmd_bypass(args: argparse.Namespace) -> int:
             return 0
         raise bypass.BypassError("this branch has no feature folder, so there is no gate to open")
     bypass.grant(found.root, found.folder, args.session, args.reason, _today())
-    print(
-        f"The gate is open for this session. Recorded in {found.folder.name}/status.yaml: "
-        f"{args.reason.strip()}"
-    )
+    print(f"The gate is open for this session. Recorded in {found.folder.name}/status.yaml: {args.reason.strip()}")
     return 0
 
 
@@ -107,10 +104,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     root = _root()
     cfg = config.load(root)
     if not re.fullmatch(cfg["ticket_pattern"], args.ticket):
-        raise UsageError(
-            f"`{args.ticket}` doesn't match this project's ticket_pattern, "
-            f"`{cfg['ticket_pattern']}`"
-        )
+        raise UsageError(f"`{args.ticket}` doesn't match this project's ticket_pattern, `{cfg['ticket_pattern']}`")
     if not SLUG.match(args.slug):
         raise UsageError(f"the slug `{args.slug}` must be lower-case words joined by `-`")
     existing = lookup.find_folder(root, cfg, args.ticket)
@@ -128,9 +122,7 @@ def cmd_start(args: argparse.Namespace) -> int:
             try:
                 issue = tracker.get(cfg, root).get_issue(args.ticket)
             except tracker.TrackerError as error:
-                raise tracker.TrackerError(
-                    f"could not confirm that issue {args.ticket} is open: {error}"
-                ) from error
+                raise tracker.TrackerError(f"could not confirm that issue {args.ticket} is open: {error}") from error
             if issue.state != "OPEN":
                 raise UsageError(f"issue {args.ticket} is {issue.state.lower()}, not open")
 
@@ -351,11 +343,7 @@ def cmd_grill(args: argparse.Namespace) -> int:
         elif step == "branch":
             print(_show(doc.branch(what)))
         elif step == "nits":
-            open_nits = [
-                b
-                for b in doc.branches
-                if b.fields["status"] == "open" and b.fields["severity"] == "nit"
-            ]
+            open_nits = [b for b in doc.branches if b.fields["status"] == "open" and b.fields["severity"] == "nit"]
             print("nits: " + ", ".join(b.id for b in open_nits))
             for branch in open_nits:
                 print(f"  {branch.id} {branch.title}")
@@ -457,9 +445,7 @@ def cmd_batch(args: argparse.Namespace) -> int:
         return 0
     if not args.message:
         raise UsageError("`batch green` needs --message, the commit message for the batch")
-    notes, folded = build.green(
-        root, folder, args.batch, args.message, config.load(root), last=args.last
-    )
+    notes, folded = build.green(root, folder, args.batch, args.message, config.load(root), last=args.last)
     for note in notes:
         print(note, file=sys.stderr)
     data = status.load(folder)
@@ -529,9 +515,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
 
     status.set_stage(data, "done")
     status.save(folder, data)
-    accept._commit(
-        root, folder, ["summary.md", status.FILE], "docs: summary of the work\n", data["issue"]
-    )
+    accept._commit(root, folder, ["summary.md", status.FILE], "docs: summary of the work\n", data["issue"])
     branch = lookup.current_branch(root)
     if not args.no_push:
         pushed = build._git(root, "push", "-q", "-u", "origin", branch)

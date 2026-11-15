@@ -55,9 +55,7 @@ def test_the_designs_example_branch_parses():
     assert child.fields["parent"] == "G3"
     assert child.fields["targets"] == "spec.md R7"
     assert child.fields["applied"] == "yes"
-    assert doc.rounds == [
-        {"round": 1, "stage": "grill-spec", "reviewer": "critic", "status": "ran", "note": ""}
-    ]
+    assert doc.rounds == [{"round": 1, "stage": "grill-spec", "reviewer": "critic", "status": "ran", "note": ""}]
 
 
 def test_dump_then_load_round_trips():
@@ -75,8 +73,7 @@ def test_dump_then_load_round_trips():
         "# Grill: x\n\n## Branches\n\n### G1 Bad severity\n- status: open\n- severity: huge\n",
         "# Grill: x\n\n## Branches\n\n### G1 A\n- status: open\n- severity: nit\n\n"
         "### G1 Again\n- status: open\n- severity: nit\n",
-        "# Grill: x\n\n## Branches\n\n### G2.1 Orphan\n- status: open\n- severity: nit\n"
-        "- parent: G2\n",
+        "# Grill: x\n\n## Branches\n\n### G2.1 Orphan\n- status: open\n- severity: nit\n- parent: G2\n",
     ],
 )
 def test_a_malformed_file_is_refused(text):
@@ -354,9 +351,7 @@ def put(folder: Path, tier: int, stage: str, accepted=()) -> Path:
 
 
 def sdlc(*args: str, cwd: Path):
-    return subprocess.run(
-        [sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
 
 
 def ok(*args: str, cwd: Path) -> str:

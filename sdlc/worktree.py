@@ -78,9 +78,7 @@ def create(root: Path, cfg: dict[str, Any], branch: str, base: str) -> Path:
     main = main_root(root)
     for command in cfg["worktrees"]["setup"]:
         filled = command.replace("{main}", str(main))
-        ran = subprocess.run(
-            filled, cwd=path, shell=True, capture_output=True, text=True, check=False
-        )
+        ran = subprocess.run(filled, cwd=path, shell=True, capture_output=True, text=True, check=False)
         if ran.returncode != 0:
             detail = (ran.stderr.strip() or ran.stdout.strip())[-2000:]
             raise WorktreeError(
