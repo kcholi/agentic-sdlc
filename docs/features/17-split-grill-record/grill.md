@@ -8,6 +8,8 @@
 | 1 | grill-plan | readiness | ran | |
 | 2 | grill-plan | critic | ran | |
 | 2 | grill-plan | readiness | ran | |
+| 3 | grill-plan | critic | ran | |
+| 3 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -146,3 +148,42 @@
 - recommendation: Have put build its doc with grill.new(folder, data) (or set the matching prefix and Grills line), so the accept tests run against records shaped like real ones.
 - resolution: put builds its record with grill.new, so accept tests use S/P ids and the Grills line
 - applied: yes
+
+### G13 The legacy grill-plan case does not say the three spec rounds in grill.md must be finished
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 3
+- targets: plan.md batch 1, test_a_legacy_record_is_used_at_both_stages second case; sdlc/grill.py start_round
+- why: start_round checks _unfinished before MAX_ROUNDS. If round 3 rows are left pending, the run without --extra is refused for the wrong reason and the run with --extra is refused too. The first case says "one settled round", the second only "three spec rounds".
+- recommendation: Say every reviewer row in the three spec rounds has status ran, and assert the refusal without --extra is the "three rounds" message.
+
+### G14 test_applying_with_nothing_changed_is_refused still uses G1 and is not in the list of updated tests
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 3
+- targets: plan.md batch 1, tests, last bullet; tests/test_grill.py test_applying_with_nothing_changed_is_refused
+- why: After the change the finding this test adds at grill-spec is S1, but the test still runs grill apply G1. It passes because the no-change check runs before resolve, but it names a branch that does not exist. The general rule covers it, but the list of four updated tests leaves it out.
+- recommendation: Add this test to the list and change its id to S1, or say it is left as it is on purpose.
+
+### G15 No test covers a legacy grill.md at grill-plan for accept (R12) or for grill apply (R13)
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 3
+- targets: plan.md batch 1 tests test_accepting_against_a_legacy_record, test_apply_commits_the_stages_record; spec.md Testing; plan steps 7 and 8
+- why: The spec Testing section asks for the legacy case for R11 and R12, but the legacy accept test runs only at T3 grill-spec and the apply test only on a new grill-plan.md. A builder who writes the record name as f"grill-{scope}.md" instead of record_path(...).name would leave grill.md changed but uncommitted in a legacy folder at grill-plan (#11 case), as _commit skips the missing file, and no planned test would fail.
+- recommendation: Add cases for a committed legacy grill.md at T3 grill-plan with an open G major: accept plan is refused naming it; once resolved, the accept commit holds grill.md and no grill-plan.md is created; grill apply G<n> commits grill.md and git status is clean after.
+- stance: fix
+- resolution: legacy accept test runs at grill-spec and grill-plan; new test_apply_commits_a_legacy_record
+- applied: yes
+
+### G16 R11/R12 do not say what a re-acceptance checks or commits, and the plan choice differs from their wording
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md R11, R12; plan.md Decisions; sdlc/accept.py accept again path
+- why: Re-accepting a changed spec at T3 during grill-plan skips the grill check and, under the plan, commits grill-plan.md. Read literally, R11 says accept spec commits grill-spec.md. Two testers could write opposite assertions.
+- recommendation: Have R11/R12 say they apply to the first acceptance, and that a re-acceptance commits the current stage record (or none outside a grill stage), as the plan decision says.
