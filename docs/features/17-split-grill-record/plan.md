@@ -76,6 +76,7 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
      - The `id` help text of the `grill` command in `sdlc/cli.py` becomes `"a branch id such as P3.1, or a reviewer's name"`.
      - The module docstring of `sdlc/grill.py` begins: "The grill records (`grill-spec.md`, `grill-plan.md`, or a legacy `grill.md`): each a tree of findings and a table of who reviewed."
   10. Run the gate.
+  11. Commit as `feat(grill): one record per grilled document`. It carries no breaking marker: it touches no path under `breaking_paths`, and the breaking change is announced in batch 2's commit, together with the skills that describe it.
 
 ### Batch 2: say so in the docs and skills
 

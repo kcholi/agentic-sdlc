@@ -66,13 +66,15 @@
 - applied: yes
 
 ### G6 Batch 1 gives no commit message
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 1 steps; CLAUDE.md commits rule
 - why: Batch 2 names its commit; batch 1 ends at "Run the gate" with no type or message, though it changes the files new tickets write.
 - recommendation: Give batch 1 its commit, e.g. feat(grill): one record per grilled document, and say whether it carries the breaking marker.
+- resolution: step 11 gives batch 1's commit message, with no breaking marker, and says why
+- applied: yes
 
 ### G7 The spec says a malformed record's error names the file "as today", but today it does not, and the plan does not add it
 - status: resolved
