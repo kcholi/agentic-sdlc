@@ -2,9 +2,10 @@ issue: "29"
 slug: pre-push-rebase
 tier: 2
 tier_reasons: ["blast 1: one check in the sdlc command's pre-push hook", "newness 1: corrects existing behaviour", "reversibility 1: a revert undoes it", "rule: sdlc/cli.py is a protected path (sdlc/**): at least T2", "split: the tier-0 routing half moved to #30"]
-stage: spec
+stage: plan
 accepted:
   intent: {hash: 067f36102839d91b, date: 2026-11-16}
+  spec: {hash: 9138a5565690eb73, date: 2026-11-16}
 grill: {}
 build: {}
 bypasses: []
