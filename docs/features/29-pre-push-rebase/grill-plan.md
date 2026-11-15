@@ -47,10 +47,12 @@ Grills plan.md and spec.md together.
 - applied: yes
 
 ### P4 Adding `--remotes` to every push lets one broken remote-tracking ref skip the whole check
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: spec.md "Failure handling", bullet "`git rev-list` fails for another reason"; plan.md batch 1, the `cmd_pre_push` change
 - why: Today a branch already on the remote runs `rev-list <old>..<new>`, which doesn't read any remote-tracking ref. After the change, every push passes `--remotes`. If any `refs/remotes/*` points at a missing object (for example after a gc in a partial clone, or a corrupt ref), `rev-list` fails, `commits._git` returns `""`, `commits_in` returns `[]`, and the hook passes having checked nothing. That is the same silent pass R5 removes for an unknown old tip. The spec calls this case "unchanged", but it now affects every push, not only first pushes.
 - recommendation: Either state that this wider exposure is accepted, or have `cmd_pre_push` treat a failed `rev-list` as a refusal (or a warning) instead of an empty list.
+- resolution: The spec's Failure handling now says that a broken remote-tracking ref makes rev-list fail and the hook check nothing, that this now reaches every push, and that it is accepted. No code change. Also a blank line after the plan's FETCH_HINT code block.
+- applied: yes

@@ -31,6 +31,7 @@ Issue #29. As of 2026-11-16. Builds [spec.md](spec.md).
           "Run `git fetch`, then push again."
       )
       ```
+
     - `cmd_pre_push`: the `if remote_sha != commits.ZERO: … else: …` block is replaced by one list: `known = ["--remotes", *commits.base_refs(root, local_ref)]`, then `if remote_sha != commits.ZERO and commits.is_commit(root, remote_sha): known.append(remote_sha)`, then `shas = commits.commits_in(root, local_sha, "--not", *known)`.
     - `cmd_pre_push`'s last line: `code = _report(problems)`. If `code` is not 0 and any problem contains `commits.WRONG_TICKET`, print `FETCH_HINT` to stderr. Return `code`.
   - `tests/test_commits.py`: the new tests below, and a helper `remote(repo, name, sha)` that runs `git update-ref refs/remotes/origin/<name> <sha>`.

@@ -53,7 +53,7 @@ The refusal for a footer that names the wrong ticket comes from `commits.check` 
 - **Stale local `main`:** `main`'s new commits aren't known, so they are judged as own commits and refused for their footers. R6 adds the fetch hint. The hook doesn't fetch.
 - **Unknown old remote tip:** R5.
 - **No remote-tracking refs and no local `main` or `master`:** the known refs are only the old remote tip, if it is known, so the hook behaves as it does today.
-- **`git rev-list` fails for another reason:** unchanged. `commits_in` returns no commits.
+- **`git rev-list` fails for another reason:** unchanged. `commits_in` returns no commits, and the hook passes having checked nothing. One such reason is a remote-tracking ref that points at a missing object, as can happen after a gc in a partial clone. Today only a first push reads remote-tracking refs. After this change every push does, so that case now reaches every push. This is accepted: it needs a broken repository, and the fix, treating a failed `rev-list` as a refusal, is outside this ticket.
 
 ## Testing
 
