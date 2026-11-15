@@ -62,7 +62,7 @@ All tests are in `tests/test_commits.py` and drive `sdlc pre-push` with a hand-w
 - **R1, R2:** a ticket branch whose old tip is pushed, then `main` gains a commit for another ticket that is also on `origin/main`, then the branch is rebased onto it. The hook passes.
 - **R1:** the same rebase with no `origin/main` ref, so only local `main` knows `main`'s commit. The hook passes. A second test merges a commit that only a remote-tracking ref of another ticket's branch knows. The hook passes.
 - **R3:** the same, with `main` merged into the branch instead of a rebase.
-- **R4:** R2's setup with one more own commit that is badly formed. The hook refuses it, and the report doesn't name `main`'s commit.
+- **R4:** R2's setup with one more own commit that is badly formed, and R3's setup with one more own commit that names another ticket. The hook refuses each, and the report doesn't name `main`'s commit.
 - **R5:** an old remote tip that is forty hex digits but not a commit, with one badly formed own commit. The hook refuses it.
 - **R6:** a pushed branch that holds a commit for another ticket, which no remote-tracking ref and no local `main` or `master` reaches. This is how a stale fetch looks to the hook. The hook refuses that commit, and the report ends with the fetch hint.
 - **R7:** a badly formed own commit with a correct footer. The report has no fetch hint.

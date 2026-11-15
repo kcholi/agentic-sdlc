@@ -33,13 +33,16 @@ Grills plan.md and spec.md together.
 - applied: yes
 
 ### P3 R4 is tested only after a rebase with a badly formed commit, not after a merge and not for an own commit naming the wrong ticket
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
 - targets: plan.md batch 1, `test_pre_push_after_a_rebase_still_refuses_an_own_bad_commit`; spec.md R4, Testing "R4"
 - why: R4 covers both R2 (rebase) and R3 (merge), and both kinds of own commit: badly formed, and wrong ticket. The plan has one test: a rebase plus a non-conventional commit. If the merge path skipped own commits after `main` was merged in, or if a wrong-ticket own commit got through once `main`'s other-ticket commits are left out, no test would fail. That second case is exactly the one the spec's "Set aside: skipping commits whose footer names another ticket" rejects. I rated this major rather than nit: the code path is shared today, but this test is the only guard against a later shortcut that filters by ticket.
 - recommendation: After the merge, add an own commit with `Refs: #12` (or another wrong ticket). Assert a refusal that names that commit and doesn't contain `m[:7]`. Optionally also assert that the fetch hint appears.
+- stance: fix
+- resolution: Added test_pre_push_after_a_merge_still_refuses_an_own_wrong_ticket_commit to the plan: after a merge of main, an own commit with Refs: #12 is refused and named, main's commit isn't named, and the fetch hint ends the report. It joins the red tests. The spec's Testing line for R4 names both cases.
+- applied: yes
 
 ### P4 Adding `--remotes` to every push lets one broken remote-tracking ref skip the whole check
 - status: open

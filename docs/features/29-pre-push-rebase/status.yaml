@@ -7,7 +7,7 @@ accepted:
   intent: {hash: 067f36102839d91b, date: 2026-11-16}
   spec: {hash: 9138a5565690eb73, date: 2026-11-16}
 grill:
-  plan: {round: 1, open: 1, deferred: 0, not_run: []}
+  plan: {round: 1, open: 0, deferred: 0, not_run: []}
 build: {}
 bypasses: []
 reviewed_patch: null

@@ -41,13 +41,14 @@ Issue #29. As of 2026-11-16. Builds [spec.md](spec.md).
     3. Switch to `34-x`. `git merge -q --no-edit 12-y`. Delete the local branch with `git branch -q -D 12-y`, so only `origin/12-y` knows `o`.
     4. The push from `old` to `HEAD` returns 0.
   - `test_pre_push_after_a_rebase_still_refuses_an_own_bad_commit` proves R4: the rebase test's steps 1 to 3, then `commit(repo, "not conventional\n\nRefs: #34")`. The push from `old` to `HEAD` returns 1, its stderr contains `not conventional`, and it doesn't contain `m[:7]`.
+  - `test_pre_push_after_a_merge_still_refuses_an_own_wrong_ticket_commit` proves R4 for a merge and for a wrong ticket: the merge test's setup, then `w = commit(repo, "feat: misfiled\n\nRefs: #12")` on `34-x`. The push from `old` to `HEAD` returns 1. Its stderr contains `w[:7]`, doesn't contain `m[:7]`, and its last line contains `git fetch`.
   - `test_pre_push_judges_own_commits_when_the_old_tip_is_unknown` proves R5: `branch_with_commit(repo, "34-x", "not conventional\n\nRefs: #34")`, and a push with old remote tip `"1234567890" * 4`, which is no commit. It returns 1 and its stderr contains `not conventional`.
   - `test_pre_push_suggests_a_fetch_for_another_tickets_commit` proves R6: `old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")`, then `commit(repo, "feat: other\n\nRefs: #12")` on the same branch. No remote-tracking ref or local `main` reaches it. The push from `old` to `HEAD` returns 1, and the last line of its stderr contains `git fetch`.
   - `test_pre_push_gives_no_fetch_hint_for_other_problems` proves R7: `old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")`, then `commit(repo, "not conventional\n\nRefs: #34")`. The push from `old` to `HEAD` returns 1, and its stderr doesn't contain `git fetch`. This test passes before the change: it guards against the hint showing too often. It is committed with the red tests but not run as red.
   - R8 is proven by the existing first-push tests (`test_pre_push_rejects_a_working_commit`, `test_pre_push_passes_tidy_commits`, and those with `ZERO` as the old tip). They stay unchanged.
 - **Steps:**
-  1. Add the `remote` helper and the eight tests to `tests/test_commits.py`.
-  2. Record the red state with the seven tests that prove R1 to R6. They fail today: the five rebase and merge tests because `main`'s or `12-y`'s commit is refused, R5 because nothing is checked, and R6 because there is no hint.
+  1. Add the `remote` helper and the nine tests to `tests/test_commits.py`.
+  2. Record the red state with the eight tests that prove R1 to R6. They fail today: the six rebase and merge tests because `main`'s or `12-y`'s commit is refused or named, R5 because nothing is checked, and R6 because there is no hint.
   3. Add `WRONG_TICKET` and `is_commit` to `sdlc/commits.py`, and use `WRONG_TICKET` in `check`.
   4. In `sdlc/cli.py`, add `FETCH_HINT` and change `cmd_pre_push` as described in Files.
   5. Run the gate.
