@@ -70,7 +70,10 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
      - The check calls `grill.load(folder, grill_stage(tier, artifact))`.
      - Before `set_stage`, compute `record = grill.record_path(folder, data["stage"]).name if data["stage"].startswith("grill-") else None`.
      - The commit list is `[f"{artifact}.md", status.FILE] + ([record] if record else [])`.
-  9. Run the gate.
+  9. Update two strings:
+     - The `id` help text of the `grill` command in `sdlc/cli.py` becomes `"a branch id such as P3.1, or a reviewer's name"`.
+     - The module docstring of `sdlc/grill.py` begins: "The grill records (`grill-spec.md`, `grill-plan.md`, or a legacy `grill.md`): each a tree of findings and a table of who reviewed."
+  10. Run the gate.
 
 ### Batch 2: say so in the docs and skills
 

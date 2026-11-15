@@ -33,13 +33,15 @@
 - applied: yes
 
 ### G3 Two other mentions of `G`/`grill.md` in files the batch already touches are not listed
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 1; sdlc/cli.py line 644 help text; sdlc/grill.py line 1 module docstring
 - why: Both files are in batch 1, but no step updates the help text "a branch id such as G3.1" or the docstring "grill.md: the record of a grill". After the change they describe the legacy format only.
 - recommendation: Add a step: the help text reads "such as P3.1", and the docstring names the per-stage records (grill-spec.md, grill-plan.md, or a legacy grill.md).
+- resolution: step 9 updates the cli help text and the grill.py docstring
+- applied: yes
 
 ### G4 The R9 reader test leaves out details the builder has to guess
 - status: open
