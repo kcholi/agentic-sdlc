@@ -60,7 +60,7 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
      - `grills_line(tier: int, stage: str) -> str` returns `"Grills spec.md."` for `grill-spec`, `"Grills plan.md."` for `grill-plan` at tier 3, and `"Grills plan.md and spec.md together."` for `grill-plan` at tier 2.
      - `new(folder: Path, data: dict) -> Doc` returns `Doc(title=data["slug"], prefix=PREFIXES[record_path(folder, data["stage"]).name], grills=grills_line(data["tier"], data["stage"]))`.
   3. `loads(text, prefix="G")` sets `doc.prefix`. A line that starts with `Grills ` before the first `## ` heading is kept, whole, in `doc.grills`. In the Branches section, a `### ` line that doesn't match `BRANCH` sets `current = None`, so the field lines under it attach to no branch.
-  4. `dumps` writes `doc.grills` and a blank line after the title when `doc.grills` is not empty. A legacy record (empty `grills`) is written exactly as today.
+  4. When `doc.grills` is not empty, `dumps` starts the file with these lines: `# Grill: <title>`, a blank line, `doc.grills`, a blank line, then `## Rounds`. A legacy record (empty `grills`) is written exactly as today.
   5. `load(folder, stage)` reads `record_path(folder, stage)` with `prefix=PREFIXES[path.name]`. When the file is missing, it raises `GrillError` naming that file: `there is no grill-plan.md in 34-build-mode/: the grill hasn't run`. A `GrillError` raised by `loads` is raised again with the file's name in front: `grill-plan.md: line 12: not a row of the rounds table`. `save(folder, doc, stage)` writes to the same path.
   6. In `add`, the new top-level id is `f"{doc.prefix}{n}"`.
   7. In `cmd_grill`:

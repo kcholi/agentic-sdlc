@@ -101,10 +101,12 @@
 - applied: yes
 
 ### G9 Step 4 does not say where the Grills line goes, and the R10 test expects it on line 3
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: plan.md batch 1 step 4; test_a_new_record_says_what_it_grills
 - why: "writes doc.grills and a blank line after the title" can be built as [title, grills, "", ...], which puts the line on line 2, while the test expects [title, "", grills, "", ...].
 - recommendation: Give the exact start in step 4: # Grill: <slug>, a blank line, Grills ..., a blank line, then ## Rounds.
+- resolution: step 4 gives the exact first lines: title, blank, Grills line, blank, ## Rounds
+- applied: yes
