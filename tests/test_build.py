@@ -41,9 +41,7 @@ def gh(tmp_path: Path, monkeypatch):
 
 
 def sdlc(*args: str, cwd: Path):
-    return subprocess.run(
-        [sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
 
 
 def ok(*args: str, cwd: Path) -> str:

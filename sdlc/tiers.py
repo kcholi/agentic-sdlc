@@ -60,9 +60,7 @@ def next_stage(tier: int, stage: str) -> str | None:
     return None
 
 
-def apply_rules(
-    rubric_tier: int, changed: list[str], needs_adr: bool, cfg: dict[str, Any]
-) -> Result:
+def apply_rules(rubric_tier: int, changed: list[str], needs_adr: bool, cfg: dict[str, Any]) -> Result:
     """Raise the rubric's tier by the project's rules. Each rule that raised it gives a reason."""
     _check(rubric_tier, "the rubric's tier")
     tier = rubric_tier
@@ -104,9 +102,7 @@ def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False) ->
     if tier == old:
         raise TierError(f"the ticket is already tier {tier}")
     if tier < old and not lower:
-        raise TierError(
-            f"going from T{old} down to T{tier} is the author's call: run it again with --lower"
-        )
+        raise TierError(f"going from T{old} down to T{tier} is the author's call: run it again with --lower")
     data["tier"] = tier
     data["tier_reasons"].append(f"re-triaged from T{old} to T{tier}: {reason.strip()}")
 

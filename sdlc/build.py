@@ -64,9 +64,7 @@ def red(root: Path, folder: Path, batch: int, tests: list[str], paths: list[str]
     status.set_batch(data, batch, "red", failed=tests)
     status.save(folder, data)
     targets = [*paths, str(Path(folder) / status.FILE)]
-    message = commits.add_refs(
-        f"test: red tests for batch {batch}\n\nWorking: red\n", data["issue"]
-    )
+    message = commits.add_refs(f"test: red tests for batch {batch}\n\nWorking: red\n", data["issue"])
     added = _git(root, "add", "--", *targets)
     made = added if added.returncode else _git(root, "commit", "-q", "-m", message, "--", *targets)
     if made.returncode != 0:

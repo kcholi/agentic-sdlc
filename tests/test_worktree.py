@@ -111,15 +111,23 @@ def test_a_branch_that_exists_is_refused(repo: Path):
 
 
 def sdlc(*args: str, cwd: Path):
-    return subprocess.run(
-        [sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
 
 
 def test_start_in_the_main_checkout_makes_branch_folder_and_status(repo: Path):
     result = sdlc(
-        "start", "--ticket", "34", "--slug", "build-mode", "--tier", "2",
-        "--reason", "new behaviour", "--reason", "one package", cwd=repo,
+        "start",
+        "--ticket",
+        "34",
+        "--slug",
+        "build-mode",
+        "--tier",
+        "2",
+        "--reason",
+        "new behaviour",
+        "--reason",
+        "one package",
+        cwd=repo,
     )
     assert result.returncode == 0, result.stderr
     assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "34-build-mode"
@@ -207,12 +215,8 @@ def test_start_refuses_a_closed_issue(repo: Path, gh, monkeypatch):
     assert made_nothing(repo)
 
 
-@pytest.mark.parametrize(
-    ("name", "value"), [("FAKE_GH_FAIL", "1"), ("FAKE_GH_ISSUE_RAW", "not json")]
-)
-def test_start_refuses_when_the_tracker_cant_confirm_the_issue(
-    repo: Path, gh, monkeypatch, name, value
-):
+@pytest.mark.parametrize(("name", "value"), [("FAKE_GH_FAIL", "1"), ("FAKE_GH_ISSUE_RAW", "not json")])
+def test_start_refuses_when_the_tracker_cant_confirm_the_issue(repo: Path, gh, monkeypatch, name, value):
     settings(repo, "require_ticket: true\n")
     monkeypatch.setenv(name, value)
     result = sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "1", cwd=repo)
@@ -246,9 +250,7 @@ def test_start_refuses_a_bad_tier_before_asking_the_tracker(repo: Path, gh):
 
 def test_the_tier_command_applies_the_hard_rules(repo: Path):
     (repo / ".claude").mkdir()
-    (repo / ".claude" / "sdlc.yaml").write_text(
-        'tier_rules:\n  - {paths: ["schemas/**"], min_tier: 3}\n'
-    )
+    (repo / ".claude" / "sdlc.yaml").write_text('tier_rules:\n  - {paths: ["schemas/**"], min_tier: 3}\n')
     result = sdlc("tier", "--rubric", "1", "--path", "schemas/part.py", cwd=repo)
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines()[0] == "tier: 3"

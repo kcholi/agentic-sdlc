@@ -58,8 +58,7 @@ def accept(root: Path, folder: Path, artifact: str, date: str) -> dict:
             if data["stage"] == artifact:
                 hint = f" It is grilled first: `sdlc advance` moves it to `{own}`."
             raise AcceptError(
-                f"the {artifact} is accepted at stage `{own}`, and the ticket is at "
-                f"`{data['stage']}`.{hint}"
+                f"the {artifact} is accepted at stage `{own}`, and the ticket is at `{data['stage']}`.{hint}"
             )
 
     if not again and grill_stage(tier, artifact):

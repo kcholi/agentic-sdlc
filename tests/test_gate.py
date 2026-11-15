@@ -136,9 +136,7 @@ def test_a_bypass_opens_the_gate_for_its_session_only(feature: Path):
     assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
     assert gate.decide(repo, repo / "src" / "app.py", session_id="s2").blocked
     assert gate.decide(repo, repo / "src" / "app.py", session_id=None).blocked
-    assert status.load(feature)["bypasses"] == [
-        {"date": "2026-11-17", "stage": "spec", "reason": "hotfix"}
-    ]
+    assert status.load(feature)["bypasses"] == [{"date": "2026-11-17", "stage": "spec", "reason": "hotfix"}]
 
 
 @pytest.mark.parametrize("session", ["", "../../etc", "a/b", "a b", None])
@@ -180,8 +178,7 @@ def test_the_gate_holds_inside_a_worktree(feature: Path, tmp_path: Path):
     tree = tmp_path / "trees" / "34-build-mode"
     git(repo, "worktree", "add", "-q", str(tree), "34-build-mode")
     assert gate.decide(tree, tree / "src" / "app.py", session_id="s1").blocked
-    assert not gate.decide(tree, tree / "docs" / "features" / "34-build-mode" / "spec.md",
-                           session_id="s1").blocked
+    assert not gate.decide(tree, tree / "docs" / "features" / "34-build-mode" / "spec.md", session_id="s1").blocked
     assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
 
 

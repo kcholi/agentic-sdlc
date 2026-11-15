@@ -63,9 +63,7 @@ def check(message: str, ticket: str | None, changed: list[str], cfg: dict[str, A
         problems.append(f"the first line isn't in the conventional form: {FORM}")
     if ticket:
         wanted = ref_text(ticket)
-        named = [
-            token for line in REFS.findall(_body(message)) for token in re.split(r"[,\s]+", line)
-        ]
+        named = [token for line in REFS.findall(_body(message)) for token in re.split(r"[,\s]+", line)]
         if not named:
             problems.append(f"no ticket: add the footer `Refs: {wanted}`")
         elif wanted not in named:

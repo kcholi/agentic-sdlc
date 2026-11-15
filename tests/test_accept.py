@@ -31,9 +31,7 @@ def put(folder: Path, tier: int, stage: str, accepted=()) -> None:
 
 
 def sdlc(*args: str, cwd: Path):
-    return subprocess.run(
-        [sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
 
 
 @pytest.mark.parametrize(
@@ -48,8 +46,7 @@ def sdlc(*args: str, cwd: Path):
         (3, "grill-plan", "plan", ["intent", "spec"], "build"),
     ],
 )
-def test_accepting_moves_to_the_tiers_next_stage(feature: Path, tier, stage, artifact, accepted,
-                                                 after):
+def test_accepting_moves_to_the_tiers_next_stage(feature: Path, tier, stage, artifact, accepted, after):
     repo = feature.parents[2]
     put(feature, tier, stage, accepted)
     (feature / f"{artifact}.md").write_text(f"# {artifact}, final\n")
@@ -277,9 +274,7 @@ def test_accepting_checks_the_stages_own_record(feature: Path, tier, stage, arti
     assert f"docs/features/34-build-mode/{other_name}" not in files
 
 
-@pytest.mark.parametrize(
-    ("tier", "stage", "artifact"), [(3, "grill-spec", "spec"), (3, "grill-plan", "plan")]
-)
+@pytest.mark.parametrize(("tier", "stage", "artifact"), [(3, "grill-spec", "spec"), (3, "grill-plan", "plan")])
 def test_accepting_against_a_legacy_record(feature: Path, tier, stage, artifact):
     repo = feature.parents[2]
     put(feature, tier, stage, accepted=PRIOR[stage])

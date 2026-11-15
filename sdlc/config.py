@@ -84,9 +84,7 @@ def _command(item: Any) -> str:
 
 def _validate(cfg: dict[str, Any], path: Path) -> None:
     if cfg["worktrees"]["mode"] not in WORKTREE_MODES:
-        raise ConfigError(
-            f"{path}: `worktrees.mode` is `{cfg['worktrees']['mode']}`, not one of {WORKTREE_MODES}"
-        )
+        raise ConfigError(f"{path}: `worktrees.mode` is `{cfg['worktrees']['mode']}`, not one of {WORKTREE_MODES}")
     pattern = cfg["ticket_pattern"]
     try:
         re.compile(str(pattern))

@@ -26,9 +26,7 @@ def summary(cwd: Path) -> str | None:
     except status.StatusError as error:
         return f"sdlc: can't read this ticket's state. {error}"
 
-    open_branches = sum(
-        entry.get("open") or 0 for entry in data["grill"].values() if isinstance(entry, dict)
-    )
+    open_branches = sum(entry.get("open") or 0 for entry in data["grill"].values() if isinstance(entry, dict))
     lines = [
         f"sdlc: issue #{data['issue']} ({data['slug']}), tier {data['tier']}, "
         f"stage {data['stage']}, {open_branches} open grill blockers and majors. "
@@ -39,7 +37,6 @@ def summary(cwd: Path) -> str | None:
     hooks = githooks.state(found.root)
     if hooks != "installed":
         lines.append(
-            f"sdlc: the git hooks that check commit messages are {hooks} here. "
-            "Run /sdlc:init to install them."
+            f"sdlc: the git hooks that check commit messages are {hooks} here. Run /sdlc:init to install them."
         )
     return "\n".join(lines)

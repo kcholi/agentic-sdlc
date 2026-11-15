@@ -18,14 +18,12 @@ def cfg(**over):
 
 
 def sdlc(*args: str, cwd: Path, stdin: str = ""):
-    return subprocess.run(
-        [sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True, text=True
-    )
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True, text=True)
 
 
 @pytest.mark.parametrize(
-    "kind", ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore",
-             "revert"]
+    "kind",
+    ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"],
 )
 def test_each_conventional_type_is_accepted(kind):
     assert commits.check(f"{kind}: do a thing\n\nRefs: #34\n", "34", [], cfg()) == []
@@ -41,8 +39,14 @@ def test_scope_and_breaking_mark_are_accepted(header):
 
 @pytest.mark.parametrize(
     "header",
-    ["update stuff", "Feat: capital type", "feature: not a type", "feat:no space", "feat: ",
-     "feat(): empty scope"],
+    [
+        "update stuff",
+        "Feat: capital type",
+        "feature: not a type",
+        "feat:no space",
+        "feat: ",
+        "feat(): empty scope",
+    ],
 )
 def test_a_header_outside_the_conventional_form_is_a_problem(header):
     problems = commits.check(f"{header}\n\nRefs: #34\n", "34", [], cfg())
@@ -101,8 +105,11 @@ def test_another_path_needs_no_breaking_mark():
 
 @pytest.mark.parametrize(
     "message",
-    ["Merge branch 'main' into 34-build-mode\n", "Merge pull request #9 from x/y\n",
-     'Revert "feat: a thing"\n\nThis reverts commit abc.\n'],
+    [
+        "Merge branch 'main' into 34-build-mode\n",
+        "Merge pull request #9 from x/y\n",
+        'Revert "feat: a thing"\n\nThis reverts commit abc.\n',
+    ],
 )
 def test_merges_and_git_reverts_are_not_checked(message):
     assert commits.check(message, "34", [], cfg()) == []
@@ -128,9 +135,7 @@ def test_the_footer_joins_existing_footers():
 
 def test_the_footer_goes_before_gits_comments():
     message = "feat: a thing\n\n# Please enter the commit message\n"
-    assert commits.add_refs(message, "34") == (
-        "feat: a thing\n\nRefs: #34\n\n# Please enter the commit message\n"
-    )
+    assert commits.add_refs(message, "34") == ("feat: a thing\n\nRefs: #34\n\n# Please enter the commit message\n")
 
 
 def test_an_empty_message_gets_no_footer():
@@ -288,10 +293,7 @@ def test_pre_push_checks_only_what_the_remote_lacks(feature: Path):
 def test_pre_push_ignores_a_branch_deletion_and_tags(feature: Path):
     repo = feature.parents[2]
     head = commit(repo, "not conventional")
-    lines = (
-        f"(delete) {ZERO} refs/heads/34-build-mode {head}\n"
-        f"refs/tags/v1 {head} refs/tags/v1 {ZERO}\n"
-    )
+    lines = f"(delete) {ZERO} refs/heads/34-build-mode {head}\nrefs/tags/v1 {head} refs/tags/v1 {ZERO}\n"
     assert sdlc("pre-push", cwd=repo, stdin=lines).returncode == 0
 
 
@@ -313,8 +315,11 @@ def push_line(local: str, sha: str, remote: str, remote_sha: str = ZERO) -> str:
 def test_pre_push_refuses_a_branch_with_no_ticket(repo: Path):
     settings(repo, "require_ticket: true\n")
     head = branch_with_commit(repo, "fix-wheels")
-    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/fix-wheels", head,
-                                                        "refs/heads/fix-wheels"))
+    result = sdlc(
+        "pre-push",
+        cwd=repo,
+        stdin=push_line("refs/heads/fix-wheels", head, "refs/heads/fix-wheels"),
+    )
     assert result.returncode == 1
     assert "fix-wheels" in result.stderr
     assert "/sdlc:triage" in result.stderr
@@ -349,8 +354,7 @@ def test_pre_push_checks_footers_against_the_remote_ticket_when_the_local_name_h
 def test_pre_push_refuses_a_branch_pushed_under_another_ticket(repo: Path):
     settings(repo, "require_ticket: true\n")
     head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
-    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head,
-                                                        "refs/heads/12-y"))
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head, "refs/heads/12-y"))
     assert result.returncode == 1
     assert "11-x" in result.stderr
     assert "12-y" in result.stderr
@@ -371,8 +375,7 @@ def test_pre_push_with_the_setting_off_judges_footers_by_the_local_name(repo: Pa
 def test_pre_push_refuses_a_remote_branch_named_head(repo: Path):
     settings(repo, "require_ticket: true\n")
     head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
-    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head,
-                                                        "refs/heads/HEAD"))
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head, "refs/heads/HEAD"))
     assert result.returncode == 1
     assert "/sdlc:triage" in result.stderr
 
@@ -412,8 +415,7 @@ def test_pre_push_passes_an_exempt_branch(repo: Path):
 def test_pre_push_judges_main_like_any_branch(repo: Path):
     settings(repo, "require_ticket: true\n")
     head = commit(repo, "feat: a thing")
-    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/main", head,
-                                                        "refs/heads/main"))
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/main", head, "refs/heads/main"))
     assert result.returncode == 1
     assert "main" in result.stderr
     assert "/sdlc:triage" in result.stderr
@@ -443,9 +445,7 @@ def test_hooks_install_then_git_runs_them(feature: Path):
 
     (repo / "a.txt").write_text("a\n")
     git(repo, "add", "a.txt")
-    bad = subprocess.run(
-        ["git", "commit", "-q", "-m", "did a thing"], cwd=repo, capture_output=True, text=True
-    )
+    bad = subprocess.run(["git", "commit", "-q", "-m", "did a thing"], cwd=repo, capture_output=True, text=True)
     assert bad.returncode != 0
     assert "conventional" in bad.stderr
     git(repo, "commit", "-q", "-m", "feat: a thing")
