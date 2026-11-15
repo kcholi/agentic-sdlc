@@ -43,9 +43,10 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
   - `test_the_reader_takes_every_prefix` proves R9: `loads` of a text holding `### S1`, `### P2`, `### G3` and `### G3.1` (parent `G3`), each with a valid status and severity, returns those four ids. A `### X1` heading after `### G3.1`, with `- status: rejected` and `- severity: nit` under it, is not read as a branch, and `G3.1` keeps its own status and severity.
   - `test_a_new_record_says_what_it_grills` proves R10, parametrised over (3, `grill-spec`, `Grills spec.md.`), (3, `grill-plan`, `Grills plan.md.`) and (2, `grill-plan`, `Grills plan.md and spec.md together.`). After `grill round`, the record's first line is `# Grill: build-mode` and its third line is the expected text. `grill.loads(grill.dumps(doc), prefix=doc.prefix) == doc` keeps the line.
   - `tests/test_accept.py::test_accepting_checks_the_stages_own_record` proves R11 and R12, parametrised over (3, `grill-spec`, `spec`, `grill-spec.md`), (3, `grill-plan`, `plan`, `grill-plan.md`) and (2, `grill-plan`, `plan`, `grill-plan.md`):
-    - With an open major in the stage's record, accept is refused naming its id.
-    - With an open major only in the *other* record, it is not refused.
-    - Settled, the accept commit's files include the stage's record.
+    These steps run in order in one folder:
+    1. After `put`, write the artifact and add an open major to the stage's record with `grill.add` and `grill.save`. Accept is refused, naming that major's id (`S1` or `P1`).
+    2. Resolve that major with `grill.resolve` and save the record, which leaves it changed and uncommitted. Then write the *other* record (`grill-plan.md` at `grill-spec`, `grill-spec.md` at `grill-plan`) with an open major in it.
+    3. Accept succeeds. `git show --name-only HEAD` lists the stage's record and not the other record.
   - `tests/test_accept.py::test_accepting_against_a_legacy_record` proves R11 for a legacy record: T3 at `grill-spec` with a `grill.md` holding an open `G1` major. Accept is refused naming `G1`. Once `G1` is resolved, it succeeds and the commit holds `grill.md`.
   - `tests/test_accept.py::test_accept_with_no_record_names_the_expected_file` proves the spec's "No record yet" case: T3 at `grill-spec`, with `spec.md` and no record in the folder. `sdlc accept spec` exits 1, and its stderr contains `grill-spec.md` and `the grill hasn't run`.
   - `test_legacy_record_wins_over_a_new_one` proves the spec's "Both `grill.md` and a new record exist" case: T2 at `grill-plan`, with a committed `grill.md` and a committed `grill-plan.md`. After `grill round` and `grill add`, `git status --porcelain` shows `grill.md` changed and `grill-plan.md` unchanged.

@@ -6,6 +6,8 @@
 | --- | --- | --- | --- | --- |
 | 1 | grill-plan | critic | ran | |
 | 1 | grill-plan | readiness | ran | |
+| 2 | grill-plan | critic | ran | |
+| 2 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -110,3 +112,33 @@
 - recommendation: Give the exact start in step 4: # Grill: <slug>, a blank line, Grills ..., a blank line, then ## Rounds.
 - resolution: step 4 gives the exact first lines: title, blank, Grills line, blank, ## Rounds
 - applied: yes
+
+### G10 The "settled" case of test_accepting_checks_the_stages_own_record cannot see the record in the commit if the record is unchanged since put
+- status: resolved
+- severity: major
+- reviewer: readiness
+- round: 2
+- targets: plan.md batch 1, Tests, tests/test_accept.py::test_accepting_checks_the_stages_own_record, third bullet; tests/test_accept.py put; sdlc/accept.py _commit
+- why: put saves and commits a settled record, and _commit runs git add then git commit -- <paths>, so a file unchanged since then is not in the accept commit. The plan lists three cases but does not say whether they run in sequence in one folder or each from a fresh put, nor how the stage record is changed before the settled accept. Run from a fresh put, the assertion fails.
+- recommendation: Give the order: put; add an open major to the stage record and see accept refused; resolve it (record changed, uncommitted) and put an open major in the other record; accept succeeds and the commit holds the stage record but not the other.
+- stance: fix
+- resolution: the R11/R12 accept test is three ordered steps in one folder, so the stage record has an uncommitted change at accept
+- applied: yes
+
+### G11 The "no record" accept test needs a folder at grill-spec with no record, but put always writes one at a grill stage
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 2
+- targets: plan.md batch 1, Tests, tests/test_accept.py::test_accept_with_no_record_names_the_expected_file; tests/test_accept.py put
+- why: At any grill-* stage put calls grill.save, which writes grill-spec.md, so "no record in the folder" needs the file deleted or another setup; the plan says neither.
+- recommendation: Say: after put(feature, 3, "grill-spec", accepted=["intent"]), delete grill-spec.md (or build the status without put).
+
+### G12 The accept-test fixture still builds G-prefixed records with no Grills line inside the new files
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 2
+- targets: plan.md batch 1, Files, tests/test_accept.py put; tests/test_accept.py line 22
+- why: put keeps building grill.Doc(title="build mode"), whose prefix defaults to G and grills is empty, so grill-spec.md and grill-plan.md in the accept tests are in the legacy layout and any finding added is G1. "Accept is refused naming its id" then never checks that an S/P id reaches the refusal.
+- recommendation: Have put build its doc with grill.new(folder, data) (or set the matching prefix and Grills line), so the accept tests run against records shaped like real ones.
