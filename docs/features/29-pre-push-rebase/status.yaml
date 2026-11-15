@@ -5,7 +5,7 @@ tier_reasons: ["blast 1: one check in the sdlc command's pre-push hook", "newnes
 stage: grill-plan
 accepted:
   intent: {hash: 067f36102839d91b, date: 2026-11-16}
-  spec: {hash: 9138a5565690eb73, date: 2026-11-16}
+  spec: {hash: 9b98b2c1df90c6be, date: 2026-11-16}
 grill:
   plan: {round: 3, open: 0, deferred: 0, not_run: []}
 build: {}
