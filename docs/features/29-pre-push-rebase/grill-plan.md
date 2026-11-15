@@ -8,6 +8,8 @@ Grills plan.md and spec.md together.
 | --- | --- | --- | --- | --- |
 | 1 | grill-plan | critic | ran | |
 | 1 | grill-plan | readiness | ran | |
+| 2 | grill-plan | critic | ran | |
+| 2 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -55,4 +57,16 @@ Grills plan.md and spec.md together.
 - why: Today a branch already on the remote runs `rev-list <old>..<new>`, which doesn't read any remote-tracking ref. After the change, every push passes `--remotes`. If any `refs/remotes/*` points at a missing object (for example after a gc in a partial clone, or a corrupt ref), `rev-list` fails, `commits._git` returns `""`, `commits_in` returns `[]`, and the hook passes having checked nothing. That is the same silent pass R5 removes for an unknown old tip. The spec calls this case "unchanged", but it now affects every push, not only first pushes.
 - recommendation: Either state that this wider exposure is accepted, or have `cmd_pre_push` treat a failed `rev-list` as a refusal (or a warning) instead of an empty list.
 - resolution: The spec's Failure handling now says that a broken remote-tracking ref makes rev-list fail and the hook check nothing, that this now reaches every push, and that it is accepted. No code change. Also a blank line after the plan's FETCH_HINT code block.
+- applied: yes
+
+### P5 Nothing tests that local `main` stays out of the known refs when `main` itself is pushed, and after this change that rule decides every ordinary push of `main`
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: spec.md R1 ("unless that is the ref being pushed") and Testing; plan.md batch 1 Tests (the R8 bullet); sdlc/commits.py `base_refs`
+- why: Today a push of `refs/heads/main` with a known old tip uses `<old>..<new>`, so `base_refs` doesn't matter there. After the change, `known = ["--remotes", *base_refs(root, local_ref)]` applies to that push too. If `base_refs` stopped leaving out the pushed ref, for example through a refactor, or for `refs/heads/master` pushed while local `main` also holds its commits, `rev-list <new> --not refs/heads/main` would be empty. The hook would then pass every bad commit pushed to `main` while the whole suite stays green. No current test covers this. The two `main` tests (`test_pre_push_passes_an_exempt_branch`, `test_pre_push_judges_main_like_any_branch`) use ZERO as the old tip. The second one is also refused only by the branch-name check, not by a commit check.
+- recommendation: Add a test. On `main`, with `remote(repo, "main", old)` set, add a commit `not conventional`, then push `refs/heads/main` from `old` to `HEAD`. Assert it returns 1 and stderr contains `not conventional`. The test passes before the change, so mark it as a guard, the way the R7 test is marked.
+- stance: fix
+- resolution: Added guard test test_pre_push_of_main_still_judges_its_new_commits to the plan: a push of main from a known old tip, with a non-conventional new commit, is refused. It passes before the change and is committed with the red tests but not run as red. The spec's Testing section names it under R1.
 - applied: yes
