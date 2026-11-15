@@ -39,7 +39,7 @@ Issue #17. As of 2026-11-15. Builds [spec.md](spec.md).
   - `test_a_plan_grill_counts_its_own_rounds` proves R4 and R5: a `grill-spec.md` with rounds 1 to 3. At `grill-plan`, `grill round` prints `round 1 of grill-plan`. After three settled plan rounds, a fourth is refused without `--extra`.
   - `test_ids_carry_the_records_prefix` proves R6 and R8: a `Doc` from `grill.new` for `grill-spec` gives `S1`, `S2` and child `S1.1`, and one for `grill-plan` gives `P1` and `P1.1`.
   - `test_the_reader_takes_every_prefix` proves R9: `loads` of a text holding `### S1`, `### P2` and `### G3.1` (parent `G3`), each with a valid status and severity, returns those ids. `### X1` is not read as a branch.
-  - `test_a_new_record_says_what_it_grills` proves R10, parametrised over (3, `grill-spec`, `Grills spec.md.`), (3, `grill-plan`, `Grills plan.md.`) and (2, `grill-plan`, `Grills plan.md and spec.md together.`). After `grill round`, the record's first line is `# Grill: build-mode` and its third line is the expected text. `loads(dumps(doc)) == doc` keeps the line.
+  - `test_a_new_record_says_what_it_grills` proves R10, parametrised over (3, `grill-spec`, `Grills spec.md.`), (3, `grill-plan`, `Grills plan.md.`) and (2, `grill-plan`, `Grills plan.md and spec.md together.`). After `grill round`, the record's first line is `# Grill: build-mode` and its third line is the expected text. `grill.loads(grill.dumps(doc), prefix=doc.prefix) == doc` keeps the line.
   - `tests/test_accept.py::test_accepting_checks_the_stages_own_record` proves R11 and R12, parametrised over (3, `grill-spec`, `spec`, `grill-spec.md`), (3, `grill-plan`, `plan`, `grill-plan.md`) and (2, `grill-plan`, `plan`, `grill-plan.md`):
     - With an open major in the stage's record, accept is refused naming its id.
     - With an open major only in the *other* record, it is not refused.
@@ -98,6 +98,7 @@ From `.claude/sdlc.yaml`: `uv run ruff check`, then `uv run pytest -q`. Nothing 
 ## Decisions
 
 - **The `Grills …` line is kept on load** (`Doc.grills`), so a record written back is unchanged. The alternative was to rebuild it from the tier on every save, which means `dumps` would need the tier.
+- **A record's prefix comes from its file name and is never stored in the file.** `load` passes it to `loads`, and a round trip in a test passes it too: `loads(dumps(doc), prefix=doc.prefix)`. `Doc.prefix` stays an ordinary field, compared like the others. The alternative was to write the prefix into the file, which would be a second source of truth beside the name.
 - **`accept` commits the current stage's record only.** The alternative was to list all three record names, which `_commit` would skip when missing, but that could sweep a stray change into an acceptance commit. At tier 2, re-accepting the spec during `grill-plan` commits `grill-plan.md`, as it committed `grill.md` before.
 - **`FILE` is renamed to `LEGACY`,** so that a missed caller fails loudly instead of quietly using the old file. The alternative was to keep `FILE` as an alias.
 - **The numbering of a new top-level id takes the highest number of any prefix in the record.** It only matters for a hand-mixed record, which R9 allows the reader to load.
