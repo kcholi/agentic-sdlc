@@ -23,12 +23,11 @@ Issue #29. As of 2026-11-16. Builds [spec.md](spec.md).
     - New constant ``WRONG_TICKET = "the `Refs:` footer doesn't name this branch's ticket"``. `check` builds its problem as `f"{WRONG_TICKET}, {wanted}"`, so the text doesn't change.
     - New function `is_commit(root: Path, sha: str) -> bool`: true when `_git(root, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}")` is not empty.
   - `sdlc/cli.py`:
-    - New constant `FETCH_HINT`, written as two string literals inside parentheses so that no line passes ruff's 120-character limit. Python joins them into one string:
+    - New constant `FETCH_HINT`, one string inside parentheses, as `ruff format` leaves it. Inside the parentheses the line fits in ruff's 120-character limit. (Departure from the grilled plan: P1 split it into two literals, but `ruff format` joins them back, so the build keeps ruff's form.)
 
       ```python
       FETCH_HINT = (
-          "  Commits that name another ticket may come from a branch that isn't fetched. "
-          "Run `git fetch`, then push again."
+          "  Commits that name another ticket may come from a branch that isn't fetched. Run `git fetch`, then push again."
       )
       ```
 
