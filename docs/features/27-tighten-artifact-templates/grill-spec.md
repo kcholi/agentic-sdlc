@@ -516,13 +516,15 @@ Grills spec.md.
 - applied: yes
 
 ### S44 The escape rule added for S33 doesn't say what happens to a backtick run of length 2 or more after a backslash, or to an escaped backslash
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: spec.md R14 fourth rule ("A backtick preceded by a backslash, outside a span, is plain text and opens no span"), Testing R13 to R17 list
 - why: For `a \`` [NEEDS DECISION] ` b`, CommonMark escapes only the first backtick, and the second one opens a span that hides the marker. A builder who treats the whole run `` \`` `` as escaped finds no span, so the marker counts. A builder who escapes only the first backtick skips it. For `\\`, the backslash is itself escaped, and R14 still says no span opens. The two builds differ, and no listed test separates them.
 - recommendation: Say that only the one backtick right after the backslash is escaped, and the rest of the run is still a run. Say whether `\\` counts as an escape. Add one test case.
+- resolution: R14 says only the one backtick after a backslash is escaped, the rest of its run stays a run, and a double backslash escapes nothing; Testing adds both cases.
+- applied: yes
 
 ### S45 D6 says the reduced rules differ from CommonMark "in one way", but R14 and R15 differ in more
 - status: open

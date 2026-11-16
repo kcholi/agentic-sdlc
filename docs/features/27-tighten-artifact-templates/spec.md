@@ -162,7 +162,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
   - A run of one or more backticks opens a span.
   - The span closes at the next run of exactly the same length on the same line. Runs of another length inside it are text.
   - A run with no closing run on its line is plain text.
-  - A backtick preceded by a backslash, outside a span, is plain text and opens no span.
+  - A backtick preceded by a backslash, outside a span, is plain text and opens no span. Only that one backtick is escaped: the rest of its run is still a run, one shorter. A backslash preceded by another backslash is itself escaped, so `\\` followed by a backtick escapes nothing.
 
   Examples. Each line starts after its number and two spaces.
 
@@ -239,7 +239,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
   - two markers on one line, which give one entry;
   - one marker in a code span and one outside it on the same line, which give one entry;
   - a fence that never closes, and a backtick run that never closes;
-  - an escaped backtick before a marker (R14);
+  - an escaped backtick before a marker, an escaped backtick at the start of a longer run, and a double backslash before a backtick (R14);
   - a tilde fence that backticks don't close, and a closing run longer than the opening run;
   - a fence indented inside a list item, and a fence opened on a list-item line (`- ```sh`) with a marker after its closing line;
   - a lower-case marker and a marker with an extra space (R17);
