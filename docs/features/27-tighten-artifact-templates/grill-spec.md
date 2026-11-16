@@ -188,7 +188,7 @@ Grills spec.md.
 - applied: yes
 
 ### S17 The R13 to R17 test list ("one case per rule") misses the cases most likely to be built wrong
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
@@ -196,6 +196,8 @@ Grills spec.md.
 - why: Several cases have no test: one line with the marker both inside a code span and outside it (it must be returned), and two markers on one line (one entry or two?). D6 gets no tilde fence, no closing run longer than the opener, no backtick fence that tildes don't close, and no indented fence inside a list item. "Fence that never closes" and "a backtick run with no closing run" come from Failure handling, not from a rule, so "one case per rule" may skip them. Each of these is a branch in the scanner that can be wrong while every listed test passes.
 - recommendation: List these cases in Testing, and say whether a line with two markers gives one tuple or two.
 - stance: fix
+- resolution: R13 says a line gives one entry however many markers it holds, and a line with one marker in a span and one outside is returned; Testing lists the scanner cases to cover.
+- applied: yes
 
 ### S18 The contract doesn't say how advance() hands the marker lines to the command
 - status: open

@@ -135,7 +135,7 @@ At acceptance the Departures section holds the single line `None.`
 
 **The marker check**
 
-- **R13.** When `open_decisions()` reads a line that holds the marker outside any code span or fenced block, the system shall return that line's number, counted from 1, and its text with outer whitespace stripped.
+- **R13.** When `open_decisions()` reads a line that holds the marker outside any code span or fenced block, the system shall return that line's number, counted from 1, and its text with outer whitespace stripped. A line gives one entry, however many markers it holds. A line where one marker is in a code span and another is not is returned.
 - **R14.** When the marker is inside an inline code span, `open_decisions()` shall not return that line for it. The rules for a code span, on any line outside a fence, inside an HTML comment or not:
   - A run of one or more backticks opens a span.
   - The span closes at the next run of exactly the same length on the same line. Runs of another length inside it are text.
@@ -205,7 +205,15 @@ At acceptance the Departures section holds the single line `None.`
 
 - **R1 to R12** are tested in `tests/test_templates.py`, by headings and their order, and by key phrases in the comments. The existing test `test_the_intent_template_has_the_playbooks_five_sections` is replaced by one for the six headings.
 - **R28** is a test in `tests/test_templates.py` that runs `open_decisions()` on each of the four templates and expects an empty list.
-- **R13 to R17** are unit tests of `open_decisions()` in `tests/test_accept.py`, one case per rule, with the examples above.
+- **R13 to R17** are unit tests of `open_decisions()` in `tests/test_accept.py`. They cover at least these cases:
+  - each numbered example line of R14 and R15, and both examples of R16;
+  - two markers on one line, which give one entry;
+  - one marker in a code span and one outside it on the same line, which give one entry;
+  - a fence that never closes, and a backtick run that never closes;
+  - a tilde fence that backticks don't close, and a closing run longer than the opening run;
+  - a fence indented inside a list item;
+  - a lower-case marker and a marker with an extra space (R17);
+  - a text with no marker, which gives an empty list.
 - **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning.
 - **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds.
 - **R22 to R25** are tested in `tests/test_templates.py` by key phrases: the marker in backticks in the `brainstorm` skill, "Departures" in the `build` and `ship` skills. Whether an agent follows the rules is not tested automatically; the grill and the author check that.
