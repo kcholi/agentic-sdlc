@@ -22,6 +22,15 @@ The three document templates gain the sections the intent asks for, and the `bra
 - When a document is accepted, its *content hash* (the first 16 hex digits of the file's SHA-256) is stored under `accepted:` in the ticket's `status.yaml`. `status.mismatches()` compares each stored hash with the file's hash now, and returns the documents that differ. Three places use it: `sdlc next` prints a `first:` line, the gate hook warns on each edit, and `sdlc ship` refuses.
 - A grill is *settled* when `grill.blocking()` in `sdlc/grill.py` returns nothing: no open blocker or major finding, and no reviewer left unrun.
 
+**Tiers.** `/sdlc:triage` gives each ticket a tier from 0 to 3, which decides the documents it writes (see "Tiers" in `docs/design.md`):
+
+| Tier | Documents | Grill |
+| --- | --- | --- |
+| 0 | None | None |
+| 1 | A short plan, with no spec. Its Context section stands in for the spec | None |
+| 2 | Intent, spec, plan | One, after the plan, on the spec and the plan together |
+| 3 | Intent, spec with a Risks section, plan with a How to revert section | On the spec, then on the plan |
+
 **Templates.** Each template keeps its present sections and gains the new ones in place. The guidance for each section stays a one- or two-line HTML comment, which the `brainstorm` skill removes when it writes the document. Templates don't repeat the writing rules: the `brainstorm` skill states them once, per document.
 
 **The marker check.** A new function in `sdlc/accept.py` scans a document's text and returns the lines that hold the marker as plain text. A mention of the marker inside an inline code span or a fenced code block is not plain text, so a document can talk about the marker without being refused. `accept()` calls the function and refuses while any line is returned. `advance()` calls it too, but only to warn: the draft still moves to its grill, which can help settle the question. The check reads the file; it doesn't change how a document is hashed or committed.
@@ -112,7 +121,7 @@ At acceptance the Departures section holds the single line `None.`
 - **R7.** The spec template's comment on Requirements shall give the form "When <trigger>, the system shall <behaviour>." It shall ask for the error cases, and for an example where a requirement could be read two ways.
 - **R8.** The spec template's comment on Out of scope shall ask for two things: what is not built, and what must not change.
 - **R9.** The plan template shall hold the seven headings of the Contracts section, in that order.
-- **R10.** The plan template's Context section shall be marked tier 1 only. It shall give the parts for a bug (observed, expected, root cause and how it was confirmed) and for a small change (the change, why, one acceptance criterion).
+- **R10.** The plan template's Context section shall be marked tier 1 only, to be deleted at tiers 2 and 3. At tier 1 every other section stays, except How to revert, which stays tier 3 only. The Context comment shall give the parts for a bug (observed, expected, root cause and how it was confirmed) and for a small change (the change, why, one acceptance criterion).
 - **R11.** The plan template's Departures section shall hold `None.` and a comment that gives the one-line form of an entry. The comment shall say that an entry is added in the batch that makes the departure.
 - **R12.** The summary template's comment on "What changed from the plan" shall ask for every entry in the plan's Departures section.
 

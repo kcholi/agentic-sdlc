@@ -67,7 +67,7 @@ Grills spec.md.
 - applied: yes
 
 ### S6 Which tier needs which sections? The "tier" scheme is assumed.
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
@@ -75,6 +75,8 @@ Grills spec.md.
 - why: "Context section shall be marked tier 1 only", "This ticket is tier 3, which asks for an ADR" and "at every tier" rely on a tier scheme the spec doesn't describe. The text doesn't say what each tier means, or which documents each tier writes. It doesn't say how a tier 1 plan's Context differs from other tiers' plans, or whether the other six plan sections are optional at tier 1.
 - recommendation: Add a short table or pointer of tiers 0 to 3 with the documents and stages of each. Say what the template does at tiers 2 and 3 for Context.
 - stance: fix
+- resolution: Approach gains a Tiers table (documents and grill per tier, pointing at docs/design.md); R10 says Context is deleted at tiers 2 and 3, and at tier 1 every other section stays except How to revert.
+- applied: yes
 
 ### S7 What counts as the "STE rules" being applied to a "requirement", "instruction" or "description"?
 - status: open
