@@ -454,7 +454,7 @@ Grills spec.md.
 - applied: yes
 
 ### S39 Does the R27 message say `plan.md` when the document is a spec?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 3
@@ -462,6 +462,8 @@ Grills spec.md.
 - why: R27 applies to any later acceptance at the build stage. R24 also has the builder accept `spec.md` again. The only message shown is "sdlc: plan.md can't be accepted again…" with the file name written in. R27 says "the message of the Contracts section" and doesn't say whether the name changes per document.
 - recommendation: State that the message names the document being accepted, as the marker refusal does. Alternatively, say it is fixed text, and show the spec case.
 - stance: fix
+- resolution: Contracts say the R27 message names the document being accepted, with the plan as the example; Testing adds sdlc accept spec at the build stage with a working commit, expecting spec.md in the message.
+- applied: yes
 
 ### S40 Are "second acceptance" and "later acceptance" the same thing?
 - status: open

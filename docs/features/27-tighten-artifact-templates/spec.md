@@ -92,7 +92,7 @@ sdlc: plan.md holds open decisions. The grill can help settle them, and `sdlc ac
 - Deferred to the plan: which batch adds the hook.                                 <- a deferred question
 ```
 
-**`sdlc accept` refusal for R27,** on stderr, exit code 1:
+**`sdlc accept` refusal for R27,** on stderr, exit code 1. It names the document being accepted, as the marker refusal does. For the plan:
 
 ```text
 sdlc: plan.md can't be accepted again while the batch in progress has an unpushed working commit.
@@ -239,7 +239,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
   - a lower-case marker and a marker with an extra space (R17);
   - a text with no marker, which gives an empty list.
 - **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture in `tests/conftest.py`, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning. Three tests cover R29: `accept()` on a document that isn't valid UTF-8 and holds no marker (accepted); `accept()` on one that holds the marker (refused, with its line); `sdlc advance` on a draft that isn't valid UTF-8 and holds the marker (moves the stage, warns, exit code 0). One test runs a later acceptance at the build stage that both holds the marker and has a working commit, and expects the R27 message, which proves that check 3 runs before check 4. One test checks that `advance()` returns the status dict as before when the draft holds the marker.
-- **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds. A second test makes a working commit at the `review` stage and accepts a changed spec: R27 doesn't refuse it.
+- **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds. A test of `sdlc accept spec` at the build stage with a working commit expects the message to name `spec.md` and `sdlc accept spec`. A second test makes a working commit at the `review` stage and accepts a changed spec: R27 doesn't refuse it.
 - **R22 to R25** are tested in `tests/test_templates.py` by key phrases: the marker in backticks in the `brainstorm` skill, "Departures" in the `build` and `ship` skills. Whether an agent follows the rules is not tested automatically; the grill and the author check that.
 - **R26** is checked by reading. `docs/design.md` has no test.
 
