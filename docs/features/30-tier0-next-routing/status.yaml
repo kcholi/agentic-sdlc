@@ -1,0 +1,15 @@
+issue: "30"
+slug: tier0-next-routing
+tier: 2
+tier_reasons: ["blast 2: sdlc next, status and ship in sdlc/cli.py, plus the next and ship skills", "newness 2: tier-0 routing and folderless ship are new behaviour in the existing design, with a choice of where tier 0 keeps state", "reversibility 2: a state marker written by sdlc start needs cleanup on revert", "rule: protected path sdlc/** gives at least tier 2", "rule: skills/** gives at least tier 2"]
+stage: build
+accepted:
+  intent: {hash: e2d463d374a3f975, date: 2026-11-16}
+  spec: {hash: 3b6a218b436d1365, date: 2026-11-16}
+  plan: {hash: e30f411039bc08d5, date: 2026-11-16}
+grill:
+  plan: {round: 3, open: 0, deferred: 0, not_run: []}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
