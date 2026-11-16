@@ -241,10 +241,12 @@ Grills spec.md.
 - applied: yes
 
 ### S21 R25 adds missed departures to the summary only, so the plan's log stays incomplete, and "the commits show" can't be tested
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: spec.md R25, Testing bullet 4
 - why: At ship, a departure found from the commits can't go into plan.md, because that breaks the hash and `sdlc ship` refuses. So the summary and the plan's Departures log disagree, and nothing says which one is the record. "That the commits show" gives no test and no method.
 - recommendation: Say that the summary is the record for late-found departures and that the plan is not changed at ship. Name what the ship skill compares (for example, the files the commits changed against the files the plan lists).
+- resolution: R25 says what ship compares (files the commits changed vs files the batches list), that the summary records late departures, and that ship never changes plan.md.
+- applied: yes
