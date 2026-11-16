@@ -63,6 +63,8 @@ This plan is written in the shape the spec proposes, with a Departures section.
         "case": ("[needs decision] and [NEEDS DECISION ]", []),
         "none": ("No marker here.\n", []),
         "stripped": ("  [NEEDS DECISION] padded  ", [(1, "[NEEDS DECISION] padded")]),
+        "longer-fence": ("````\n```\n[NEEDS DECISION]\n````\n[NEEDS DECISION] after", [(5, "[NEEDS DECISION] after")]),
+        "tilde-in-backticks": ("```\n~~~\n[NEEDS DECISION]\n```\n[NEEDS DECISION] after", [(5, "[NEEDS DECISION] after")]),
         "crlf": ("a\r\n[NEEDS DECISION] b\r\n", [(2, "[NEEDS DECISION] b")]),
     }
     ```

@@ -90,13 +90,15 @@ Grills plan.md.
 - applied: yes
 
 ### P8 No test checks that a fence ignores a closing run shorter than its opening run
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: plan.md batch 1 CASES; spec.md R15 ("at least as long as the opening run")
 - why: Every fence case closes with a run that is equal to or longer than the opener (FENCES lines 1/4, tilde-fence). An implementation that closes on any run of three or more would pass every case. Yet a four-backtick fence around a three-backtick one is common in these documents; this plan does it at lines 418-447. Nor does any case test that a tilde run fails to close a backtick fence.
 - recommendation: Add a case such as "````\n```\n[NEEDS DECISION]\n````\n[NEEDS DECISION] after" that expects only line 5, and one where `~~~` sits inside a backtick fence.
+- resolution: Two fence cases added: a shorter run inside a four-backtick fence, and a tilde run inside a backtick fence.
+- applied: yes
 
 ### P9 No test proves that `sdlc advance` stays silent on a draft with no marker
 - status: open
