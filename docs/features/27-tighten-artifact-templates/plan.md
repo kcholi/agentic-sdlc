@@ -368,8 +368,8 @@ This plan is written in the shape the spec proposes, with a Departures section.
      - `templates/plan.md`: replace the comment under the `Issue #<number>` line (lines 5 and 6) with the comment in the first block below. Put the `## Context` section of that block after the new comment, before `## What was found`. Add the Departures section in the second block and the Departures section between `## Decisions` and `## How to revert`:
 
        ```markdown
-       <!-- At tier 1 there is no spec: drop "Builds [spec.md](spec.md)." from the line above, and fill
-       in Context. A plan can't defer a question: settle each one, or name a follow-up issue. A question
+       <!-- At tier 1 there is no spec: drop "Builds [spec.md](spec.md)." from the line above, fill in
+       Context, and keep one batch. A plan can't defer a question: settle each one, or name a follow-up issue. A question
        still open starts with `[NEEDS DECISION]`, and `sdlc accept` refuses the plan until none is left. -->
 
        ## Context

@@ -132,13 +132,15 @@ Grills plan.md.
 - recommendation: Trim the comments to two lines. Or state the width the limit assumes.
 
 ### P12 The new plan template drops the tier 1 "keep one batch" guidance
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: plan.md batch 3 step 2, the plan template's top comment (lines 369-371); templates/plan.md lines 5-6
 - why: The old comment says a tier 1 plan keeps one batch. The replacement only says to drop the spec link and fill in Context. The spec's tier table still says tier 1 is "A plan of one batch".
 - recommendation: Keep "and keep one batch" in the new top comment.
+- resolution: The plan template's tier 1 comment keeps 'keep one batch'.
+- applied: yes
 
 ### P13 `str.splitlines()` splits on more than line endings, so some line numbers won't match an editor's
 - status: open
