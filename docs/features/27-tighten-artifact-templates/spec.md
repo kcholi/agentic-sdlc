@@ -130,7 +130,7 @@ At acceptance the Departures section holds the single line `None.`
 - **R8.** The spec template's comment on Out of scope shall ask for two things: what is not built, and what must not change.
 - **R9.** The plan template shall hold the seven headings of the Contracts section, in that order.
 - **R10.** The plan template's Context section shall be marked tier 1 only, to be deleted at tiers 2 and 3. At tier 1 every other section stays, except How to revert, which stays tier 3 only. The Context comment shall give the parts for a bug (observed, expected, root cause and how it was confirmed) and for a small change (the change, why, one acceptance criterion).
-- **R11.** The plan template's Departures section shall hold `None.` and a comment that gives the one-line form of an entry. The comment shall say that an entry is added in the batch that makes the departure.
+- **R11.** The plan template's Departures section shall hold `None.` and a comment that gives the one-line form of an entry. The comment shall say that an entry is added in the batch that makes the departure, that the first entry replaces `None.`, and that `None.` comes back when the last entry is removed.
 - **R12.** The summary template's comment on "What changed from the plan" shall ask for every entry in the plan's Departures section.
 
 **The marker check**
@@ -187,7 +187,7 @@ At acceptance the Departures section holds the single line `None.`
 
 - **R22.** The `brainstorm` skill shall state the STE rules, the descriptive rules and the table of which apply, as the Contracts section gives them. It shall not claim STE compliance.
 - **R23.** The `brainstorm` skill shall say when to write the marker: for a question the document itself must answer before acceptance. It shall say how to defer a question: name the later document that answers it, without the marker. It shall give the three example lines of the Contracts section, and where each goes. Its self-check shall look for the marker before handing over.
-- **R24.** The `build` skill shall say, for a departure: add a line to the plan's Departures section in the batch that makes the departure, and stop for the author. After the batch's green commit, on the author's word, run `sdlc accept plan`. When the departure changes a requirement, change `spec.md` in the same batch, and accept the spec again the same way.
+- **R24.** The `build` skill shall say, for a departure: add a line to the plan's Departures section in the batch that makes the departure, and stop for the author. The first entry replaces `None.`. After the batch's green commit, on the author's word, run `sdlc accept plan`. When the departure changes a requirement, change `spec.md` in the same batch, and accept the spec again the same way.
 - **R25.** The `ship` skill shall list every entry of the plan's Departures section under "What changed from the plan". It shall add any departure that the commits show and the log misses.
 - **R26.** `docs/design.md` shall describe the intent's six sections, the spec's Decisions and Contracts, the plan's Context and Departures, and the marker. Its "Decisions taken" table shall gain a row for the marker and the writing rules.
 
@@ -197,7 +197,7 @@ At acceptance the Departures section holds the single line `None.`
 - When a document has a fence that never closes, the check shall skip every line after the fence. A marker after it doesn't count (R15).
 - When a backtick run has no closing run on its line, the check shall read the backticks as plain text. A marker after them counts (R14).
 - When `sdlc accept` refuses for the marker, the stage, the hashes and the grill records shall stay as they were. Running it again after the fix shall succeed with no other step.
-- When the build makes a departure and the author refuses it, the builder shall remove the Departures line and undo the departure before the batch's green commit.
+- When the build makes a departure and the author refuses it, the builder shall remove the Departures line and undo the departure before the batch's green commit. When that line was the only entry, the builder shall put `None.` back.
 
 ## Testing
 

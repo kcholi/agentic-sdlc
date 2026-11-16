@@ -115,7 +115,7 @@ Grills spec.md.
 - applied: yes
 
 ### S10 What does "the Departures section holds the single line `None.`" mean at tiers where the plan has no build?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
@@ -123,6 +123,8 @@ Grills spec.md.
 - why: "At acceptance the Departures section holds the single line `None.`" and the Approach text on the plan's hash say a new line changes the hash. The text doesn't say whether `None.` is removed or kept when the first entry is added, or how an entry is added to a document that must not change. "the builder shall remove the Departures line" doesn't say whether `None.` returns.
 - recommendation: State the exact edit: replace `None.` with the first entry, and restore `None.` when the last entry is removed.
 - stance: fix
+- resolution: R11's comment, R24 and Failure handling now say the first entry replaces None., and None. comes back when the last entry is removed.
+- applied: yes
 
 ### S11 What is `breaking_paths`, and who are brick-set-generator, `familycfo`, `splitproof`?
 - status: open
