@@ -91,7 +91,7 @@ Grills spec.md.
 - applied: yes
 
 ### S8 When is the marker a draft state versus a written mention, and what is "deferred"?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
@@ -99,6 +99,8 @@ Grills spec.md.
 - why: The refusal says "write it as deferred to a later document, without the marker", but no example shows the form of such an entry. R3 says "names that document", and the reader doesn't know whether a plain sentence is enough or the later document needs a name from a fixed list. R23's rule "for a question the document itself must answer before acceptance" is not tied to the Open questions section.
 - recommendation: Give one example of a deferred question and one of a marker line. Say where each goes in the document.
 - stance: fix
+- resolution: Contracts gain 'The marker and a deferred question': where the marker goes, how a settled decision reads, what a deferred question looks like and where it goes, with three example lines; R23 asks the brainstorm skill to give them.
+- applied: yes
 
 ### S9 How does an "inline code span" end when the span covers more than one backtick run, and what is the "line" unit across a fence?
 - status: open

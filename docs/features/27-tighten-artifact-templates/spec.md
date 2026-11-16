@@ -77,6 +77,14 @@ sdlc: plan.md holds open decisions. The grill can help settle them, and `sdlc ac
   line 22: [NEEDS DECISION] Which batch adds the hook?
 ```
 
+**The marker and a deferred question.** The marker goes at the start of the unsettled item, in the section where its answer belongs. When the decision is made, the item is rewritten and the marker goes. A question that a later document answers is *deferred*: it names that document and carries no marker. A deferred question goes in the intent's Open questions, or in the Decisions section of a spec or a plan.
+
+```text
+- **D3.** [NEEDS DECISION] Which file name: grill-spec.md or spec-grill.md?        <- an open decision
+- **D3.** The file is grill-spec.md. Rejected: spec-grill.md, because ...          <- the same, settled
+- Deferred to the plan: which batch adds the hook.                                 <- a deferred question
+```
+
 **The intent template's headings,** in order: `## Problem`, `## Proposed outcome`, `## Affected users and systems`, `## Constraints`, `## Non-goals`, `## Open questions`.
 
 **The spec template's headings,** in order: `## Summary`, `## Approach`, `## Decisions`, `## Contracts`, `## Requirements`, `## Failure handling`, `## Testing`, `## Out of scope`, `## Risks`. Decisions are written `- **D1.**`, requirements `- **R1.**`.
@@ -145,7 +153,7 @@ At acceptance the Departures section holds the single line `None.`
 **Skills and docs**
 
 - **R22.** The `brainstorm` skill shall state the STE rules, the descriptive rules and the table of which apply, as the Contracts section gives them. It shall not claim STE compliance.
-- **R23.** The `brainstorm` skill shall say when to write the marker: for a question the document itself must answer before acceptance. It shall say how to defer a question: name the later document that answers it, without the marker. Its self-check shall look for the marker before handing over.
+- **R23.** The `brainstorm` skill shall say when to write the marker: for a question the document itself must answer before acceptance. It shall say how to defer a question: name the later document that answers it, without the marker. It shall give the three example lines of the Contracts section, and where each goes. Its self-check shall look for the marker before handing over.
 - **R24.** The `build` skill shall say, for a departure: add a line to the plan's Departures section in the batch that makes the departure, and stop for the author. After the batch's green commit, on the author's word, run `sdlc accept plan`. When the departure changes a requirement, change `spec.md` in the same batch, and accept the spec again the same way.
 - **R25.** The `ship` skill shall list every entry of the plan's Departures section under "What changed from the plan". It shall add any departure that the commits show and the log misses.
 - **R26.** `docs/design.md` shall describe the intent's six sections, the spec's Decisions and Contracts, the plan's Context and Departures, and the marker. Its "Decisions taken" table shall gain a row for the marker and the writing rules.
