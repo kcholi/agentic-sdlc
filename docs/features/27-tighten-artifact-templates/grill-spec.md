@@ -272,13 +272,15 @@ Grills spec.md.
 - applied: yes
 
 ### S23 The non-UTF-8 behaviour is written down three times
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 2
 - targets: spec.md Approach "The marker check" (the last three sentences), R29, the first Failure handling bullet
 - why: The Approach paragraph, R29 and the Failure handling bullet each say that bytes which can't be decoded are replaced and the document is accepted as before. That is one edge case stated three times, plus a `document_text()` contract that is one `read_text(errors="replace")` call.
 - recommendation: Keep R29 and its test, and replace the other two with a pointer to R29. Optionally, leave `document_text()` as a private helper and drop it from the Contracts block.
+- resolution: R29 is the one statement of the non-UTF-8 rule; Approach and Failure handling point to it.
+- applied: yes
 
 ### S24 What does `sdlc advance` do, and which document is "the draft"?
 - status: resolved
