@@ -77,6 +77,12 @@ sdlc: spec.md holds open decisions, so it can't be accepted:
 Settle each one, or write it as deferred to a later document, without the marker.
 ```
 
+For `plan.md` the last line reads instead:
+
+```text
+Settle each one, or move it to a follow-up issue. A plan has no later document to defer to.
+```
+
 **`sdlc advance` warning,** on stderr, after the usual `stage:` line on stdout, exit code 0:
 
 ```text
@@ -84,7 +90,7 @@ sdlc: plan.md holds open decisions. The grill can help settle them, and `sdlc ac
   line 22: [NEEDS DECISION] Which batch adds the hook?
 ```
 
-**The marker and a deferred question.** The marker goes at the start of the unsettled item, in the section where its answer belongs. When the decision is made, the item is rewritten and the marker goes. A question that a later document answers is *deferred*: it names that document and carries no marker. A deferred question goes in the intent's Open questions, or in the Decisions section of a spec or a plan.
+**The marker and a deferred question.** The marker goes at the start of the unsettled item, in the section where its answer belongs. When the decision is made, the item is rewritten and the marker goes. A question that a later document answers is *deferred*: it names that document and carries no marker. A deferred question goes in the intent's Open questions, or in the spec's Decisions. A plan has no later document, so it can't defer. It settles every question, or names a follow-up issue for work outside this ticket: `Deferred to issue #41: a reviewer that checks the writing rules.`
 
 ```text
 - **D3.** [NEEDS DECISION] Which file name: grill-spec.md or spec-grill.md?        <- an open decision
@@ -211,7 +217,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
 **Skills and docs**
 
 - **R22.** The `brainstorm` skill shall state the STE rules, the descriptive rules and the table of which apply, as the Contracts section gives them. It shall not claim STE compliance.
-- **R23.** The `brainstorm` skill shall say when to write the marker: for a question the document itself must answer before acceptance. It shall say how to defer a question: name the later document that answers it, without the marker. It shall give the three example lines of the Contracts section, and where each goes. Its self-check shall look for the marker before handing over.
+- **R23.** The `brainstorm` skill shall say when to write the marker: for a question the document itself must answer before acceptance. It shall say how to defer a question: name the later document that answers it, without the marker. It shall say that a plan can't defer, and settles every question or names a follow-up issue. It shall give the three example lines of the Contracts section, and where each goes. Its self-check shall look for the marker before handing over.
 - **R24.** The `build` skill shall say, for a departure: add a line to the plan's Departures section in the batch that makes the departure, and stop for the author. The first entry replaces `None.`. When the plan has no Departures section, because it was written from the old template, add `## Departures` with the first entry, just before `## How to revert`, or at the end when there is none. The author agrees to the departure, or refuses it, at that stop, before the green commit. Ignore the mismatch warnings of `sdlc next` and the gate hook until the batch's green commit. After that commit, run `sdlc accept plan`: it records the consent already given. When the departure changes a requirement, change `spec.md` in the same batch, and accept the spec again the same way.
 - **R25.** The `ship` skill shall list every entry of the plan's Departures section under "What changed from the plan". A plan with no Departures section counts as `None.`. It shall also compare the files the ticket's commits changed with the files listed under each batch's **Files:** entry. The changed files are the output of `git diff --name-only <base>...HEAD`, from the merge-base with the base branch (`main`, or else `master`, as `commits.BASE_REFS` names them), less every path in the ticket's feature folder. It shall add each file that no batch lists as a departure the log missed. The summary is the record of these late departures. The `ship` skill shall not change `plan.md`.
 - **R26.** `docs/design.md` shall describe the intent's six sections, the spec's Decisions and Contracts, the plan's Context and Departures, and the marker. Its "Decisions taken" table shall gain a row for the marker and the writing rules.

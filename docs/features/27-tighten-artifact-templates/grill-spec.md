@@ -496,7 +496,7 @@ Grills spec.md.
 - applied: yes
 
 ### S43 A plan has no later document to defer to, yet the refusal message and the Contracts both offer deferral for a plan
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 3
@@ -504,6 +504,8 @@ Grills spec.md.
 - why: A deferred question "names that document", but nothing comes after the plan. When `sdlc accept plan` refuses, an agent following the message will write something like "Deferred to the build: which batch adds the hook" with no marker, and the plan is accepted. That is a tier 1 plan or a tier 2/3 plan leaving a design choice to the builder: problem 7 of the intent, which the check was built to stop. Two authors of the brainstorm skill (R23) would also give different advice for plans.
 - recommendation: Say what deferral means for a plan: either a plan can't defer and must settle the question, or a deferral can only name a follow-up issue. Make the refusal text for `plan.md` match that rule.
 - stance: fix
+- resolution: A plan can't defer: it settles every question or names a follow-up issue. Contracts give the plan's own last line of the refusal message and an example; R23 tells the brainstorm skill to say so.
+- applied: yes
 
 ### S44 The escape rule added for S33 doesn't say what happens to a backtick run of length 2 or more after a backslash, or to an escaped backslash
 - status: open
