@@ -538,13 +538,15 @@ Grills spec.md.
 - applied: yes
 
 ### S46 Undoing a refused departure in an old-shape plan doesn't bring back its accepted hash
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: spec.md Failure handling bullet 5 ("the builder shall put `None.` back"), R24 (adding `## Departures` to an old-shape plan)
 - why: An old-shape plan had no Departures section, so the builder added the heading along with the first entry. If the author refuses, Failure handling says to put `None.` back. That leaves a new `## Departures` / `None.` section in the plan, so `status.mismatches()` still lists the plan. The gate then warns on every edit, and `sdlc ship` refuses until the author accepts a plan change they turned down.
 - recommendation: Say that undoing a refused departure puts the plan back exactly as it was accepted, which means removing the whole section if the builder added it. Or say that an accept is expected afterwards.
+- resolution: Failure handling says a refused departure puts plan.md back exactly as accepted, removing an added Departures section from an old-shape plan, so the hash matches again.
+- applied: yes
 
 ### S47 A departure that changes a Contract or a Decision, rather than a requirement, leaves the accepted spec wrong
 - status: open

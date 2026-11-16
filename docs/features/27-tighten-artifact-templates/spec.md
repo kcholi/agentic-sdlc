@@ -228,7 +228,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
 - When a document has a fence that never closes, the check shall skip every line after the fence. A marker after it doesn't count (R15).
 - When a backtick run has no closing run on its line, the check shall read the backticks as plain text. A marker after them counts (R14).
 - When `sdlc accept` refuses for the marker, the stage, the hashes and the grill records shall stay as they were. Running it again after the fix shall succeed with no other step.
-- When the build makes a departure and the author refuses it, the builder shall remove the Departures line and undo the departure before the batch's green commit. When that line was the only entry, the builder shall put `None.` back.
+- When the build makes a departure and the author refuses it, the builder shall undo the departure before the batch's green commit, and put `plan.md` back exactly as it was accepted: `None.` back when the line was the only entry, or the whole `## Departures` section removed when the builder added it to an old-shape plan. The plan's hash then matches its acceptance again.
 
 ## Testing
 
