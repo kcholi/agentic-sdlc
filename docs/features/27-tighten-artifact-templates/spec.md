@@ -159,8 +159,9 @@ At acceptance the Departures section holds the single line `None.`
 
   On lines 1 and 2 the marker is inside a span and doesn't count. On line 2 the single backticks don't close the double run. On lines 3 and 4 no run has a closing run of its length, so the marker counts.
 - **R15.** When the marker is inside a fenced code block, `open_decisions()` shall not return that line. The rules for a fence:
-  - A line *opens* a fence when, after any leading whitespace, it starts with three or more backticks or three or more tildes. Text after the run is the info string. A backtick run whose info string holds a backtick opens no fence.
-  - A line *closes* the fence when, after any leading whitespace, it holds only a run of the fence's character at least as long as the opening run, and optional trailing whitespace.
+  - A line's *prefix* is its leading whitespace, together with any list markers among it. A list marker is `-`, `*` or `+`, or digits followed by `.` or `)`, and then a space. Nested markers, such as `- 1. `, all belong to the prefix.
+  - A line *opens* a fence when, after its prefix, it starts with three or more backticks or three or more tildes. Text after the run is the info string. A backtick run whose info string holds a backtick opens no fence.
+  - A line *closes* the fence when, after its prefix, it holds only a run of the fence's character at least as long as the opening run, and optional trailing whitespace.
   - The opening line, the closing line and every line between them are inside the fence.
   - A fence that never closes runs to the end of the text.
 
@@ -175,9 +176,13 @@ At acceptance the Departures section holds the single line `None.`
   6  ```
   7  ~~~
   8  ``` `x` [NEEDS DECISION]
+  9  - ```sh
+  10    sdlc accept plan
+  11    ```
+  12  [NEEDS DECISION] Which batch?
   ~~~~
 
-  Line 1 opens a fence, with the info string `python`. Lines 2 and 3 are inside it: a closing line can't carry text. So the marker on line 2 doesn't count. Line 4 closes the fence with a longer run of the same character. Line 5 opens a tilde fence, after leading whitespace. Line 6 is inside it, because backticks don't close a tilde fence. Line 7 closes it. Line 8 opens no fence, because its info string holds a backtick, so its marker counts.
+  Line 1 opens a fence, with the info string `python`. Lines 2 and 3 are inside it: a closing line can't carry text. So the marker on line 2 doesn't count. Line 4 closes the fence with a longer run of the same character. Line 5 opens a tilde fence, after leading whitespace. Line 6 is inside it, because backticks don't close a tilde fence. Line 7 closes it. Line 8 opens no fence, because its info string holds a backtick, so its marker counts. Line 9 opens a fence after the prefix `- `. Line 11 closes it, so the marker on line 12 counts.
 - **R16.** When the marker is inside an HTML comment and not in a code span, `open_decisions()` shall return that line. Examples: it returns `<!-- [NEEDS DECISION] the timeout -->`. It doesn't return ``<!-- a deferred question doesn't carry `[NEEDS DECISION]` -->``.
 - **R29.** When a document isn't valid UTF-8, `sdlc accept` and `sdlc advance` shall decode it with `document_text()` and run the marker check on the result. They shall not stop with an error for that reason. A document with no marker shall be accepted as it is today.
 - **R28.** Each of the templates `intent.md`, `spec.md`, `plan.md` and `summary.md` shall name the marker only inside code spans. `open_decisions()` shall return nothing for each template.
@@ -219,7 +224,7 @@ At acceptance the Departures section holds the single line `None.`
   - one marker in a code span and one outside it on the same line, which give one entry;
   - a fence that never closes, and a backtick run that never closes;
   - a tilde fence that backticks don't close, and a closing run longer than the opening run;
-  - a fence indented inside a list item;
+  - a fence indented inside a list item, and a fence opened on a list-item line (`- ```sh`) with a marker after its closing line;
   - a lower-case marker and a marker with an extra space (R17);
   - a text with no marker, which gives an empty list.
 - **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture in `tests/conftest.py`, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning. One test (R29) accepts a document that isn't valid UTF-8 and holds no marker. One test checks that `advance()` returns the status dict as before when the draft holds the marker.
@@ -250,7 +255,7 @@ At acceptance the Departures section holds the single line `None.`
 ## Risks
 
 - **Every project that runs the plugin picks this up on its next update.** A document that quotes the marker in plain text, outside backticks, is now refused. That is unlikely before this change, since the marker is new. The refusal names the line, so it is noticed at once and fixed by adding backticks.
-- **A marker hidden after an unclosed fence is skipped** (R15). The rendered document shows that text as code, so the author sees the fence is wrong. The grill reads the document too.
+- **A marker hidden after an unclosed fence is skipped** (R15). The rendered document shows that text as code, so the author sees the fence is wrong. A fence opened on a list-item line is found through its prefix, so its closing line doesn't open a new fence. The grill reads the document too.
 - **Departures add an acceptance step during the build.** A builder that forgets it is stopped by `sdlc ship`, which refuses while the plan's hash doesn't match.
 - **The writing rules are guidance only.** A document can break them and still be accepted. The grill and the author are the check; a later ticket can add a reviewer if that proves weak.
 - **The commits that change templates and skills are breaking.** `breaking_paths` in `.claude/sdlc.yaml` lists the paths whose commits must be marked breaking (`feat!:` or a `BREAKING CHANGE:` footer), and `templates/**` and `skills/**` are among them. A project that updates the plugin sees the mark in the commit history.

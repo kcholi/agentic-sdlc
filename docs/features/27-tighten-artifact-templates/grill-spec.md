@@ -11,7 +11,7 @@ Grills spec.md.
 | 1 | grill-spec | critic | ran | |
 | 2 | grill-spec | zoom-out | ran | |
 | 2 | grill-spec | naive-reader | ran | |
-| 2 | grill-spec | critic | pending | |
+| 2 | grill-spec | critic | ran | |
 
 ## Branches
 
@@ -342,3 +342,62 @@ Grills spec.md.
 - targets: spec.md "Requirements" ("R27", "R28", "R29" placed among R16 to R21)
 - why: R16 is followed by R29, R28 and R17, and R27 sits after R21. Text refers to "R27" before the list reaches it, so a reader hunting for a number has to scan.
 - recommendation: Order the requirements by number, or say that the numbers are stable IDs and not a sequence.
+
+### S30 A fence opened on a list-item line is missed, so its closing line opens a fence that hides the rest of the document
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: spec.md R15 (opening rule "after any leading whitespace, it starts with three or more backticks"), D6, Risks bullet 2, Testing (R13 to R17 cases)
+- why: Take the lines `- ```sh` / ` sdlc accept plan` / ` ```` / then `[NEEDS DECISION] Which batch?`. Line 1 starts with `-`, so R15 opens no fence there. CommonMark does open one, and a viewer shows it as code. Line 3 (` ````) then opens a fence that never closes, so every line after it is skipped, and the real open decision is accepted without a word. The Risks mitigation ("the rendered document shows that text as code, so the author sees the fence is wrong") is false here, because the rendered document looks correct. D6 says the rules match what a viewer shows, but for this input they don't, and none of the listed tests covers it. I rated this major rather than nit because the failure is silent and defeats the one check this ticket adds, even though `- ```` and `1. ```` are less common than a fence on its own line.
+- recommendation: In R15, also count a leading list marker (`-`, `*`, `+`, `N.`, `N)` followed by a space) as leading whitespace before the run. If the spec won't do that, it should say that a document with an unclosed fence gets a warning. Either way, add a test case: a fence opened on a list-item line, followed by a marker after its closing line.
+- stance: fix
+- resolution: R15 defines a line's prefix (leading whitespace plus list markers -, *, +, N., N) and a space, nested too); fences open and close after the prefix. Examples 9-12 show a list-item fence with a marker after it; Testing and Risks bullet 2 updated.
+- applied: yes
+
+### S31 R27 applies at every stage, but Out of scope limits it to "during a batch", and its message points to a command that refuses outside build
+- status: open
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: spec.md R27, R20 check 3, Out of scope "Must not change" ("except R27 during a batch"); sdlc/build.py has_working_commits(), green() _require_stage; sdlc/commits.py is_working()
+- why: `has_working_commits()` doesn't look at the stage. It counts any unpushed commit whose header starts with `fixup! `, `squash! ` or `wip`, or that has a `Working:` footer, and `commits.check` lets `fixup!`/`squash!` commits through at any stage. So at stage `review`, or at a grill stage, a later acceptance of the intent, spec or plan is refused. The message R27 requires ("finish the batch with `sdlc batch green`") sends the user to a command that refuses with "a green batch belongs to the build stage". The right way out there is `sdlc tidy`, which is what `cmd_ship` says for the same condition. Two testers would read R27 and "during a batch" differently.
+- recommendation: Either limit R27 to the build stage, as the Out of scope line says, or keep it at every stage and make the message name `sdlc tidy` (or `sdlc batch green` only when the stage is `build`). Give the exact refusal text in Contracts, as R18's text is given, and add a test outside the build stage.
+- stance: fix
+
+### S32 A ticket in flight whose plan has the old shape has no Departures section for the builder to write to or the ship skill to read
+- status: open
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: spec.md R24, R25, R11, Approach "Departures"; intent.md Constraints ("Old documents stay as they are … A ticket in flight writes its next document from the new template")
+- why: The intent names four projects that pick up the update with tickets in flight. A ticket already at `build` has an accepted plan from the old template, with no `## Departures` and no `None.`. R24 tells the builder to "add a line to the plan's Departures section", and R25 tells ship to "list every entry of the plan's Departures section". Neither says what to do when the section doesn't exist. So one builder adds a heading (and where?), another falls back to the old skill's "note it for the summary", and ship lists nothing. The first departure on such a ticket will hit this.
+- recommendation: State the rule for a plan with no Departures section. For example, the builder adds `## Departures` before `## How to revert` (or at the end) with the first entry, in the same batch, and the plan is accepted again as usual. Also say that ship treats a missing section as `None.`.
+- stance: fix
+
+### S33 An escaped backtick opens a code span under R14, which can hide a real marker
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 2
+- targets: spec.md R14, D6
+- why: In ``Use \` then [NEEDS DECISION] then ` here``, CommonMark reads `` \` `` as a literal backtick, and a viewer shows the marker as plain text. R14 has no escape rule, so the first backtick opens a span that closes at the last one, and the marker is skipped. The open decision is accepted.
+- recommendation: Add one rule: a backtick preceded by a backslash, outside a span, opens no span. Or name this as a known difference in D6 next to the indentation one.
+
+### S34 The tests don't cover R29 on `sdlc advance`, a non-UTF-8 document that holds the marker, or R27's place in the check order
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 2
+- targets: spec.md Testing (R18 to R21 bullet, R27 bullet), R29, R20
+- why: The only R29 test accepts a non-UTF-8 document with no marker. The Approach claim that "the marker … is still found" has no test, and neither does R29's rule that `sdlc advance` shall not stop with an error. `cmd_advance` reads the draft separately, so a plain `read_text(encoding="utf-8")` there would raise `UnicodeDecodeError`, and no test would fail. Also, no test runs a later acceptance that both holds the marker and has a working commit, so R20's order (check 3 before check 4) can't be told from the reverse.
+- recommendation: Add three tests: `sdlc advance` on a non-UTF-8 draft that holds the marker (warns, exit 0); `accept()` on a non-UTF-8 document that holds the marker (refused, with the line); and a later acceptance with both a marker and a working commit (expects the R27 message).
+
+### S35 No path for an author who refuses the departure after the batch's green commit
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 2
+- targets: spec.md R24, Approach "Departures", Failure handling bullet 5; skills/build/SKILL.md step 4 (push right after green)
+- why: R24 asks for the author twice: "stop for the author", then "after that commit, on the author's word, run `sdlc accept plan`". Failure handling covers a refusal only before the green commit. If the author refuses at the accept step, the departure is already committed and, per the build skill, pushed. The plan then has to be put back byte-for-byte to its accepted hash in a new commit, or `sdlc ship` refuses for ever. Nothing says how.
+- recommendation: Say that the author's consent is given at the stop, before green, and that `sdlc accept plan` after green only records that consent. Or add a Failure handling line for a refusal after green: revert the departure and the Departures line in a new batch, after which the plan's hash matches again.
