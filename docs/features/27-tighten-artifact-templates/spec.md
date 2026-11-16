@@ -36,7 +36,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 
 **The marker check.** A new function in `sdlc/accept.py` scans a document's text and returns the lines that hold the marker as plain text. A mention of the marker inside an inline code span or a fenced code block is not plain text, so a document can talk about the marker without being refused. `accept()` calls the function and refuses while any line is returned. The `sdlc advance` command calls it too, but only to warn: the draft still moves to its grill, which can help settle the question. A document that isn't valid UTF-8 is checked as R29 says. The check doesn't change how a document is hashed or committed.
 
-**Departures.** During the build the plan is already accepted, so a new line in its Departures section changes its hash. This is wanted: `status.mismatches()` and its four users (see Terms) make the author see each departure, and `sdlc accept plan` records their consent. The build skill puts the line in the batch that makes the departure, and runs `sdlc accept plan` after the batch's green commit, on the author's word. Until then the builder ignores the mismatch warnings. An acceptance made earlier would put a commit on top of the batch's working commit, and `sdlc batch green` refuses to fold past it. So `sdlc accept` refuses a later acceptance while the branch holds an unpushed working commit (R27). A departure that changes a requirement changes `spec.md` in the same batch, and the spec is accepted again the same way. The ship skill copies the Departures log into the summary.
+**Departures.** During the build the plan is already accepted, so a new line in its Departures section changes its hash. This is wanted: `status.mismatches()` and its four users (see Terms) make the author see each departure, and `sdlc accept plan` records their consent. The build skill puts the line in the batch that makes the departure, and runs `sdlc accept plan` after the batch's green commit, on the author's word. An earlier acceptance is refused at the build stage (R27, D8). A departure that changes a requirement changes `spec.md` in the same batch, and the spec is accepted again the same way. The ship skill copies the Departures log into the summary.
 
 **The record of the decision.** This ticket is tier 3, which asks for an ADR. The repo has no ADR folder yet (issue #15), so the decision is recorded as a row in the "Decisions taken" table of `docs/design.md`, the repo's present record of decisions. Issue #15 moves it into an ADR with the others.
 
@@ -212,7 +212,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
   4. The marker check (R18, new).
   5. On a first acceptance at a stage that has a grill, the grill is settled (`grill.blocking()` returns nothing).
 - **R21.** When `sdlc advance` runs and `open_decisions()` returns lines for the draft, the system shall move the stage and commit the draft as it does today. It shall also print the warning of the Contracts section on stderr, and exit with code 0.
-- **R27.** When `sdlc accept` runs as a later acceptance, the stage is `build`, and `build.has_working_commits()` is true, the system shall refuse with exit code 1 and the message of the Contracts section. At any other stage this check doesn't run. The system shall change no file and make no commit. This check runs as part of check 3 of R20.
+- **R27.** When `sdlc accept` runs as a later acceptance, the stage is `build`, and `build.has_working_commits()` is true, the system shall refuse with exit code 1 and the message of the Contracts section. At any other stage this check doesn't run. The system shall change no file and make no commit.
 
 **Skills and docs**
 
@@ -272,7 +272,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
 ## Risks
 
 - **Every project that runs the plugin picks this up on its next update.** A document that quotes the marker in plain text, outside backticks, is now refused. That is unlikely before this change, since the marker is new. The refusal names the line, so it is noticed at once and fixed by adding backticks.
-- **A marker hidden after an unclosed fence is skipped** (R15). The rendered document shows that text as code, so the author sees the fence is wrong. A fence opened on a list-item line is found through its prefix, so its closing line doesn't open a new fence. The grill reads the document too.
+- **A marker hidden after an unclosed fence is skipped** (R15). The rendered document shows that text as code, so the author sees the fence is wrong. The grill reads the document too.
 - **Departures add an acceptance step during the build.** A builder that forgets it is stopped by `sdlc ship`, which refuses while the plan's hash doesn't match.
 - **The writing rules are guidance only.** A document can break them and still be accepted. The grill and the author are the check; a later ticket can add a reviewer if that proves weak.
 - **The commits that change templates and skills are breaking.** `breaking_paths` in `.claude/sdlc.yaml` lists the paths whose commits must be marked breaking (`feat!:` or a `BREAKING CHANGE:` footer), and `templates/**` and `skills/**` are among them. A project that updates the plugin sees the mark in the commit history.

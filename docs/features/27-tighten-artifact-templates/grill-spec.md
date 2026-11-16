@@ -424,13 +424,15 @@ Grills spec.md.
 - applied: yes
 
 ### S36 R27 is stated in five places, and the Risks section repeats R15
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 3
 - targets: spec.md Approach "Departures" (the sentences from "Until then the builder ignores..." to "...(R27)."), R27's last sentence "This check runs as part of check 3 of R20", Risks bullet 2's added sentence "A fence opened on a list-item line is found through its prefix..."
 - why: The R27 guard appears in the Approach, D8, R20 item 3, R27 itself and the Contracts message. The Approach copy and R27's closing sentence give the same rationale and ordering that D8 and R20 already give. The new sentence in Risks restates R15's prefix rule. It names no risk, and R15's line 9-12 example already covers the case.
 - recommendation: In the Approach, keep one clause that points to R27 and D8, and drop the mechanism explanation. Drop R27's "This check runs as part of check 3 of R20", because R20 item 3 already says it. Drop the added Risks sentence.
+- resolution: The Approach keeps one pointer to R27 and D8; R27 drops its repeated last sentence; Risks drops the restated R15 rule.
+- applied: yes
 
 ### S37 The test that advance() "returns the status dict as before" with a marker proves nothing new
 - status: open
