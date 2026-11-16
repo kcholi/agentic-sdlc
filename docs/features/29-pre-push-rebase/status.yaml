@@ -6,7 +6,7 @@ stage: done
 accepted:
   intent: {hash: 067f36102839d91b, date: 2026-11-16}
   spec: {hash: a95ad07e2ba868a7, date: 2026-11-16}
-  plan: {hash: bc137f61d57eb57e, date: 2026-11-16}
+  plan: {hash: 70fdf036888a5564, date: 2026-11-16}
 grill:
   plan: {round: 3, open: 0, deferred: 0, not_run: []}
 build: {batch: 1, phase: green, failed: []}
