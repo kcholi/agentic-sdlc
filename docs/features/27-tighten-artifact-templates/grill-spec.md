@@ -12,6 +12,9 @@ Grills spec.md.
 | 2 | grill-spec | zoom-out | ran | |
 | 2 | grill-spec | naive-reader | ran | |
 | 2 | grill-spec | critic | ran | |
+| 3 | grill-spec | zoom-out | ran | |
+| 3 | grill-spec | naive-reader | ran | |
+| 3 | grill-spec | critic | pending | |
 
 ## Branches
 
@@ -419,3 +422,61 @@ Grills spec.md.
 - recommendation: Say that the author's consent is given at the stop, before green, and that `sdlc accept plan` after green only records that consent. Or add a Failure handling line for a refusal after green: revert the departure and the Departures line in a new batch, after which the plan's hash matches again.
 - resolution: R24 says the author agrees or refuses at the stop before green, and sdlc accept plan after green only records that consent.
 - applied: yes
+
+### S36 R27 is stated in five places, and the Risks section repeats R15
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 3
+- targets: spec.md Approach "Departures" (the sentences from "Until then the builder ignores..." to "...(R27)."), R27's last sentence "This check runs as part of check 3 of R20", Risks bullet 2's added sentence "A fence opened on a list-item line is found through its prefix..."
+- why: The R27 guard appears in the Approach, D8, R20 item 3, R27 itself and the Contracts message. The Approach copy and R27's closing sentence give the same rationale and ordering that D8 and R20 already give. The new sentence in Risks restates R15's prefix rule. It names no risk, and R15's line 9-12 example already covers the case.
+- recommendation: In the Approach, keep one clause that points to R27 and D8, and drop the mechanism explanation. Drop R27's "This check runs as part of check 3 of R20", because R20 item 3 already says it. Drop the added Risks sentence.
+
+### S37 The test that advance() "returns the status dict as before" with a marker proves nothing new
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 3
+- targets: spec.md Testing, R18 to R21 bullet, last sentence ("One test checks that `advance()` returns the status dict as before when the draft holds the marker.")
+- why: The Contracts section now says `advance()` keeps its signature, prints nothing and never calls `open_decisions()`. Only `cmd_advance` in `sdlc/cli.py` runs the check. So the marker can't change `advance()`'s behaviour, and the existing advance tests in `tests/test_accept.py`, which "pass unchanged" under "What must not change", already pin its return value.
+- recommendation: Cut this test. Keep the `sdlc advance` command test for the R21 warning and exit code 0, which is where the new behaviour lives.
+
+### S38 Is "unpushed working commit" the same thing as `build.has_working_commits()`?
+- status: resolved
+- severity: major
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md "Departures" (paragraph), D8, R27, "Contracts" (R27 refusal message)
+- why: The prose and the message say "an unpushed working commit". R27 tests `build.has_working_commits()`. Nothing says the function looks at whether a commit was pushed, or what "unpushed" is measured against. A working commit is defined only as one made by `sdlc batch red`. The R27 test paragraph also never says how a "pushed" case is built.
+- recommendation: Use one term. Say what `has_working_commits()` checks, such as commits since the last green commit or since the upstream. Say whether pushing clears the condition.
+- stance: fix
+- resolution: Terms define a working commit as commits.is_working() does, and an unpushed working commit as one no remote branch and no main/master holds; build.has_working_commits() is tied to that term, and the text says only sdlc batch green clears it in practice.
+- applied: yes
+
+### S39 Does the R27 message say `plan.md` when the document is a spec?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md "Contracts" (`sdlc accept` refusal for R27), R27, R24
+- why: R27 applies to any later acceptance at the build stage. R24 also has the builder accept `spec.md` again. The only message shown is "sdlc: plan.md can't be accepted again…" with the file name written in. R27 says "the message of the Contracts section" and doesn't say whether the name changes per document.
+- recommendation: State that the message names the document being accepted, as the marker refusal does. Alternatively, say it is fixed text, and show the spec case.
+- stance: fix
+
+### S40 Are "second acceptance" and "later acceptance" the same thing?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md R19 ("on a second one after a change"), Testing ("a second acceptance"), Terms ("later acceptance")
+- why: Terms defines a *later acceptance*, meaning one made while an `accepted:` entry exists. R19 and the Testing section call it a "second" acceptance. A reader can't tell whether a third acceptance is covered.
+- recommendation: Use "later acceptance" throughout.
+
+### S41 Is the summary template one of the "three document templates" or a fourth?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 3
+- targets: spec.md "Summary" ("The three document templates gain…", "Everything else stays guidance"), R12, R28
+- why: The Summary mentions three templates. R12 changes `templates/summary.md` and R28 covers "the four templates", but "Terms" defines a *document* as only an intent, spec or plan. The summary template is never placed in that scheme, and the skills it names don't list `summary.md` as touched.
+- recommendation: Say once in Approach that the summary template also changes, in one comment. Say it is not a *document* in the sense of Terms.
