@@ -33,7 +33,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 
 **Templates.** Each template keeps its present sections and gains the new ones in place. The guidance for each section stays a one- or two-line HTML comment, which the `brainstorm` skill removes when it writes the document. Templates don't repeat the writing rules: the `brainstorm` skill states them once, per document.
 
-**The marker check.** A new function in `sdlc/accept.py` scans a document's text and returns the lines that hold the marker as plain text. A mention of the marker inside an inline code span or a fenced code block is not plain text, so a document can talk about the marker without being refused. `accept()` calls the function and refuses while any line is returned. `advance()` calls it too, but only to warn: the draft still moves to its grill, which can help settle the question. The check reads the file; it doesn't change how a document is hashed or committed.
+**The marker check.** A new function in `sdlc/accept.py` scans a document's text and returns the lines that hold the marker as plain text. A mention of the marker inside an inline code span or a fenced code block is not plain text, so a document can talk about the marker without being refused. `accept()` calls the function and refuses while any line is returned. The `sdlc advance` command calls it too, but only to warn: the draft still moves to its grill, which can help settle the question. The check reads the file as UTF-8 and replaces any byte it can't decode. The marker is ASCII, so it is still found, and a document that isn't valid UTF-8 is accepted as it is today. The check doesn't change how a document is hashed or committed.
 
 **Departures.** During the build the plan is already accepted, so a new line in its Departures section changes its hash. This is wanted: the existing mismatch check (`sdlc next` prints `first:`, the gate hook warns, `sdlc ship` refuses) makes the author see each departure, and `sdlc accept plan` records their consent. The build skill puts the line in the batch that makes the departure, and runs `sdlc accept plan` after the batch's green commit, on the author's word. Until then the builder ignores the mismatch warnings. An acceptance made earlier would put a commit on top of the batch's working commit, and `sdlc batch green` refuses to fold past it. So `sdlc accept` refuses a later acceptance while the branch holds an unpushed working commit (R27). A departure that changes a requirement changes `spec.md` in the same batch, and the spec is accepted again the same way. The ship skill copies the Departures log into the summary.
 
@@ -59,7 +59,12 @@ MARKER = "[NEEDS DECISION]"
 def open_decisions(text: str) -> list[tuple[int, str]]:
     """Each line that holds MARKER outside a code span or a fenced block,
     as (line number from 1, the line with outer whitespace stripped)."""
+
+def document_text(path: Path) -> str:
+    """The file's text, decoded as UTF-8 with errors="replace"."""
 ```
+
+`advance(root, folder) -> dict` keeps its signature and its return value, and prints nothing. `cmd_advance` in `sdlc/cli.py` calls `advance()`, prints the `stage:` line, then calls `open_decisions(document_text(path))` for the draft and prints the warning below. `accept()` calls `open_decisions(document_text(path))` for its check 4 (R20).
 
 **`sdlc accept <artifact>` refusal,** on stderr, exit code 1:
 
@@ -195,7 +200,7 @@ At acceptance the Departures section holds the single line `None.`
 
 ## Failure handling
 
-- When the document can't be read as UTF-8, `sdlc accept` and `sdlc advance` shall stop with an error that names the file. They shall change no file.
+- When the document isn't valid UTF-8, `document_text()` shall replace each byte it can't decode, and the check shall go on. `sdlc accept` and `sdlc advance` shall behave as for any other document.
 - When a document has a fence that never closes, the check shall skip every line after the fence. A marker after it doesn't count (R15).
 - When a backtick run has no closing run on its line, the check shall read the backticks as plain text. A marker after them counts (R14).
 - When `sdlc accept` refuses for the marker, the stage, the hashes and the grill records shall stay as they were. Running it again after the fix shall succeed with no other step.
@@ -214,7 +219,7 @@ At acceptance the Departures section holds the single line `None.`
   - a fence indented inside a list item;
   - a lower-case marker and a marker with an extra space (R17);
   - a text with no marker, which gives an empty list.
-- **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning.
+- **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning. One test accepts a document that isn't valid UTF-8 and holds no marker. One test checks that `advance()` returns the status dict as before when the draft holds the marker.
 - **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds.
 - **R22 to R25** are tested in `tests/test_templates.py` by key phrases: the marker in backticks in the `brainstorm` skill, "Departures" in the `build` and `ship` skills. Whether an agent follows the rules is not tested automatically; the grill and the author check that.
 - **R26** is checked by reading. `docs/design.md` has no test.

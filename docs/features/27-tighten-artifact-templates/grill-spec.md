@@ -200,7 +200,7 @@ Grills spec.md.
 - applied: yes
 
 ### S18 The contract doesn't say how advance() hands the marker lines to the command
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
@@ -208,6 +208,8 @@ Grills spec.md.
 - why: Today advance() returns the status dict and prints nothing, while cmd_advance prints `stage:`. The spec says advance() "calls it too, but only to warn", but gives no changed signature. A builder may print from inside the library, add a key to the status dict (which could then be saved into status.yaml), or return a tuple, and that last option breaks the existing callers in tests/test_accept.py that "pass unchanged". The R21 test "runs accept.advance()" can't check the warning without knowing which one it is.
 - recommendation: Add the changed advance() signature, or the exact place the lines are returned, to the Contracts section. Say that the CLI prints the warning after `stage:`.
 - stance: fix
+- resolution: Contracts add document_text(path) and say advance() keeps its signature and prints nothing; cmd_advance prints the warning after the stage line; accept() uses document_text() for check 4; Testing covers advance()'s unchanged return value.
+- applied: yes
 
 ### S19 The non-UTF-8 failure has no requirement number or test, would show as a traceback, and changes behaviour the spec freezes
 - status: open
