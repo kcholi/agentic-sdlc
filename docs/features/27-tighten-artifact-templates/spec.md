@@ -89,13 +89,13 @@ sdlc: plan.md holds open decisions. The grill can help settle them, and `sdlc ac
 
 At acceptance the Departures section holds the single line `None.`
 
-**The STE rules,** as the `brainstorm` skill states them:
+**The STE rules,** as the `brainstorm` skill states them. An *instruction* is a sentence that tells the reader to do something, such as a plan's step: "Add `MARKER` to `sdlc/accept.py`." A *description* is a sentence that says what is or what happens, such as a requirement, a contract, or the plan's What was found: "`sdlc accept` refuses a document that holds the marker."
 
 1. One instruction, or one behaviour, per sentence.
 2. An instruction has 20 words at most. A description has 25 words at most.
 3. Active voice: name who or what acts.
 4. Instructions are in the imperative.
-5. One name for each thing, taken from the code or the glossary. No synonyms.
+5. One name for each thing, taken from the code, the accepted documents, or the project's glossary where it has one. No synonyms.
 6. Required behaviour uses "shall". No "should", "may", "appropriate", "as needed", "etc." or "and/or" in a requirement.
 
 **The descriptive rules:** one topic per paragraph, active voice where something acts, one name for each thing. No limit on sentence length.

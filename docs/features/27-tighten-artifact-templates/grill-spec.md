@@ -79,7 +79,7 @@ Grills spec.md.
 - applied: yes
 
 ### S7 What counts as the "STE rules" being applied to a "requirement", "instruction" or "description"?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
@@ -87,6 +87,8 @@ Grills spec.md.
 - why: Rule 2 sets 20 words for "an instruction" and 25 for "a description", and rule 6 refers to "a requirement". The spec doesn't say which sentences in a plan or a Contracts section are instructions and which are descriptions. The table says the plan has "All of it" with STE rules, but a plan holds both. Rule 5 also names "the glossary", and the repo has none.
 - recommendation: Say how to tell an instruction from a description, or give one example of each. Replace "the glossary" with the real source of names.
 - stance: fix
+- resolution: Contracts define an instruction and a description, with one example of each; rule 5 takes names from the code, the accepted documents, or the glossary where a project has one.
+- applied: yes
 
 ### S8 When is the marker a draft state versus a written mention, and what is "deferred"?
 - status: open
