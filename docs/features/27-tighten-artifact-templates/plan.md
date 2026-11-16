@@ -66,6 +66,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
         "longer-fence": ("````\n```\n[NEEDS DECISION]\n````\n[NEEDS DECISION] after", [(5, "[NEEDS DECISION] after")]),
         "tilde-in-backticks": ("```\n~~~\n[NEEDS DECISION]\n```\n[NEEDS DECISION] after", [(5, "[NEEDS DECISION] after")]),
         "crlf": ("a\r\n[NEEDS DECISION] b\r\n", [(2, "[NEEDS DECISION] b")]),
+        "form-feed": ("a\x0cb\n[NEEDS DECISION]", [(2, "[NEEDS DECISION]")]),
     }
     ```
 - **Steps:**
@@ -84,7 +85,8 @@ This plan is written in the shape the spec proposes, with a Departures section.
          as (line number from 1, the line with outer whitespace stripped)."""
          found = []
          fence = None  # (character, length) of the open fence
-         for number, line in enumerate(text.splitlines(), start=1):
+         for number, line in enumerate(text.split("\n"), start=1):
+             line = line.removesuffix("\r")
              rest = line[_PREFIX.match(line).end() :]
              if fence:
                  char, length = fence
@@ -517,7 +519,7 @@ This work adds no gate.
 - **PD3. Five batches.** The templates and the skills are separate commits, because each is a breaking change with its own scope. The design document is its own `docs` commit. Rejected: one batch for templates and skills, which mixes two scopes in one breaking commit.
 - **PD4. A test that passes before the code exists is written after the code, in the same batch.** Three tests in batch 2 and one in batch 3 pin behaviour that must not change. `sdlc batch red` refuses a test that passes, so these tests can't be red. Rejected: separate `after` batches for them, which split one behaviour across two commits.
 - **PD6. Batch 4 also changes the grill skill.** The spec's R22 to R25 name the brainstorm, build and ship skills only. But R18 adds a refusal that can come after a grill settles, and the grill skill's present text then sends the agent back to `sdlc grill next`, which has nothing open. Rejected: leaving the grill skill unchanged, which lets that loop happen.
-- **PD5. `open_decisions()` splits the text with `str.splitlines()`.** So `\r\n` line endings give the same line numbers as `\n`.
+- **PD5. `open_decisions()` splits the text on `\n` and removes a trailing `\r` from each line.** So `\r\n` line endings give the same line numbers as `\n`, and the numbers match an editor's. Rejected: `str.splitlines()`, which also splits on a form feed, `\x85`, U+2028 and other separators, so its line numbers can differ from an editor's.
 
 ## Departures
 

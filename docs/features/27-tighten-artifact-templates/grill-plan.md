@@ -143,10 +143,12 @@ Grills plan.md.
 - applied: yes
 
 ### P13 `str.splitlines()` splits on more than line endings, so some line numbers won't match an editor's
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: plan.md PD5; batch 1 `open_decisions()`
 - why: `splitlines()` also splits on \x0b, \x0c, \x1c-\x1e, \x85, U+2028 and U+2029. A document with a form feed or a U+2028 gets line numbers in the refusal that don't match the editor. The decision gives no reason for preferring this to `split("\n")` with each line's trailing "\r" removed, which also handles CRLF.
 - recommendation: Use `text.split("\n")` and strip a trailing "\r" from each line. Or say in PD5 why the extra separators are acceptable.
+- resolution: open_decisions() splits on newline and removes a trailing carriage return; PD5 says why, and a form-feed case is added.
+- applied: yes
