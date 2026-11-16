@@ -126,14 +126,16 @@ def check_commit(
     return [f"{lead}: {problem}" for problem in problems]
 
 
+BASE_REFS = ("refs/heads/main", "refs/heads/master")
+
+
 def base_refs(root: Path, *pushed: str) -> list[str]:
     """Local base branches whose commits a push of another branch doesn't answer for.
 
     `pushed` holds the refs a push touches, local and remote: a base branch among them is left out.
     """
     out = []
-    for name in ("main", "master"):
-        ref = f"refs/heads/{name}"
+    for ref in BASE_REFS:
         if ref not in pushed and _git(root, "rev-parse", "--verify", "--quiet", ref):
             out.append(ref)
     return out

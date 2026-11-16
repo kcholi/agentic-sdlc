@@ -233,6 +233,9 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
                 )
                 continue
             ticket = ticket or remote_ticket
+        if remote_ref in commits.BASE_REFS:
+            # A push to a base branch is judged as a push of that branch: its commits are for many tickets.
+            ticket = None
         known = ["--remotes", *commits.base_refs(root, local_ref, remote_ref)]
         if remote_sha != commits.ZERO:
             known += ["--ignore-missing", remote_sha]

@@ -5,9 +5,9 @@ Issue #29. As of 2026-11-16.
 ## What was built
 
 - **Batch 1** (`fix(pre-push): leave out commits already on main or a remote branch`):
-  - `cmd_pre_push` now picks a pushed branch's own commits with one rule for every push. It leaves out anything reachable from a remote-tracking ref, from local `main` or `master` (unless that is the ref being pushed), or from the old remote tip when the local repository has that commit. A rebase onto `main`, or a merge of `main`, no longer gets `main`'s commits refused. An unknown old remote tip no longer makes the hook check nothing.
-  - When a refusal includes a commit whose footer names another ticket, the report ends with a hint to run `git fetch` and push again.
-  - New: `commits.WRONG_TICKET` (the problem text, now shared) and `commits.is_commit`.
+  - `cmd_pre_push` now picks a pushed branch's own commits with one rule for every push. It leaves out anything reachable from a remote-tracking ref, from local `main` or `master` (unless that is the ref being pushed, or the remote branch being pushed to), or from the old remote tip when the local repository has that commit. A rebase onto `main`, or a merge of `main`, no longer gets `main`'s commits refused. An unknown old remote tip no longer makes the hook check nothing.
+  - When a refusal includes a commit whose footer names another ticket, the report ends with a hint: run `git fetch` and push again if the commit isn't yours, or fix its footer if it is.
+  - New: `commits.WRONG_TICKET` (the problem text, now shared).
   - Ten new tests in `tests/test_commits.py`: eight recorded red before the code (R1 to R6), and two guards (R7, and a push of `main` itself).
 
 ## What changed from the plan
@@ -24,7 +24,15 @@ Issue #29. As of 2026-11-16.
 - **`commits.is_commit` is gone** (comment 7). The old remote tip is passed to `git rev-list` after `--ignore-missing`, which drops it when the local repository doesn't have it. R5's behaviour is the same, with one git call fewer per pushed ref.
 - Two new tests: a push of `34-x` to `main`, and the hint's form.
 
-Declined: comments 1, 3, 5 and 9, each of which the spec or plan had already decided. Deferred: comment 8, a shared helper for the "unpushed commits" rule in `sdlc/build.py` and the hook.
+A second `/code-review`, of that commit, gave nine findings. Four were fixed in `fix(pre-push): judge a push to main as a push of main`:
+
+- **A push to `main` or `master` is judged with no ticket** (findings 1 to 3), whatever the local branch is called, as `git push origin main` already is. Without this, `34-x:main` refused local `main`'s commits for other tickets, and on a remote with no tracking ref it judged all of `main`'s history against #34. A wrong `Refs:` footer on the branch's own commit passes on this push form.
+- The hint's form is now checked in the existing hint test, not a second one (finding 7), and two tests cover a push to `main` (finding 8).
+- This summary no longer lists `is_commit` as new (finding 9).
+
+Deferred: `git push origin HEAD:main` skips the commit checks, because the local ref isn't under `refs/heads/` (finding 4, older than this ticket, now its own issue), and `base_refs`'s two `rev-parse` calls (finding 6, with #34). Declined: finding 5, a malformed old tip, since git writes that field.
+
+Of the first review's comments, declined: 1, 3, 5 and 9, each of which the spec or plan had already decided. Deferred: comment 8, a shared helper for the "unpushed commits" rule in `sdlc/build.py` and the hook.
 
 ## Flags
 
@@ -45,5 +53,5 @@ $ uv run ruff format --check
 
 $ uv run pytest -q
 ........................................................................ [100%]
-578 passed in 17.43s
+579 passed in 17.82s
 ```
