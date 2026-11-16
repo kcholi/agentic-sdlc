@@ -145,13 +145,6 @@ def test_start_sets_the_first_stage_the_tier_has(repo: Path, tier, stage):
     assert status.load(repo / "docs" / "features" / "34-x")["stage"] == stage
 
 
-def test_start_at_tier_zero_makes_a_branch_and_no_folder(repo: Path):
-    result = sdlc("start", "--ticket", "34", "--slug", "typo", "--tier", "0", cwd=repo)
-    assert result.returncode == 0, result.stderr
-    assert git(repo, "rev-parse", "--abbrev-ref", "HEAD") == "34-typo"
-    assert not (repo / "docs" / "features").exists()
-
-
 def test_start_in_a_worktree_when_the_policy_says_so(repo: Path):
     (repo / ".claude").mkdir()
     (repo / ".claude" / "sdlc.yaml").write_text("worktrees:\n  mode: always\n")

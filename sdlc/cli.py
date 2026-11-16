@@ -140,9 +140,6 @@ def cmd_start(args: argparse.Namespace) -> int:
         print(f"worktree: {where} ({choice.reason}). The work happens there: open a session there.")
     else:
         print(f"checkout: {where} ({choice.reason})")
-    if args.tier == 0:
-        print("folder: none (tier 0 needs an issue and a PR, no documents)")
-        return 0
     folder = where / cfg["features_dir"] / branch
     folder.mkdir(parents=True)
     status.set_stage(data, tiers.next_stage(args.tier, "triage"))
@@ -512,7 +509,8 @@ def cmd_ship(args: argparse.Namespace) -> int:
     if data["stage"] != "review":
         now = data["stage"]
         raise UsageError(f"shipping closes the review stage, and the ticket is at `{now}`")
-    if not (folder / "summary.md").is_file():
+    tier_zero = data["tier"] == 0
+    if not tier_zero and not (folder / "summary.md").is_file():
         raise UsageError(f"summary.md isn't in {folder.name}/ yet. Write it first.")
     changed = status.mismatches(data, folder)
     if changed:
@@ -525,7 +523,8 @@ def cmd_ship(args: argparse.Namespace) -> int:
 
     status.set_stage(data, "done")
     status.save(folder, data)
-    accept._commit(root, folder, ["summary.md", status.FILE], "docs: summary of the work\n", data["issue"])
+    message = "docs: ship the tier-0 work\n" if tier_zero else "docs: summary of the work\n"
+    accept._commit(root, folder, ["summary.md", status.FILE], message, data["issue"])
     branch = lookup.current_branch(root)
     if not args.no_push:
         pushed = build._git(root, "push", "-q", "-u", "origin", branch)
@@ -542,7 +541,10 @@ def cmd_ship(args: argparse.Namespace) -> int:
     except tracker.TrackerError as error:
         print(f"sdlc: GitHub wasn't updated ({error}). Mark the PR ready by hand.",
               file=sys.stderr)  # fmt: skip
-    print("shipped: the gates pass, the summary is committed, and the PR is ready for the author")
+    if tier_zero:
+        print("shipped: the gates pass, and the PR is ready for the author")
+    else:
+        print("shipped: the gates pass, the summary is committed, and the PR is ready for the author")
     print(f"stage: {data['stage']}")
     return 0
 

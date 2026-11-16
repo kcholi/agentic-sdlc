@@ -1,0 +1,178 @@
+"""A tier-0 ticket: a folder that holds only `status.yaml`, routed to build and ship from it."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from sdlc import gate, status
+from tests.conftest import git
+
+ROOT = Path(__file__).resolve().parent.parent
+SDLC = ROOT / "bin" / "sdlc"
+
+
+def sdlc(*args: str, cwd: Path):
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
+
+
+def ok(*args: str, cwd: Path) -> str:
+    result = sdlc(*args, cwd=cwd)
+    assert result.returncode == 0, result.stderr + result.stdout
+    return result.stdout
+
+
+def count(repo: Path) -> int:
+    return int(git(repo, "rev-list", "--count", "HEAD"))
+
+
+def working(repo: Path, name: str) -> None:
+    (repo / name).write_text(name)
+    git(repo, "add", name)
+    git(repo, "commit", "-q", "-m", f"test: wip {name}\n\nWorking: wip\nRefs: #34")
+
+
+def tier_zero(repo: Path, gates: list[str] | None = None) -> Path:
+    """The repo on branch 34-typo, started at tier 0, with its status file committed."""
+    (repo / ".claude").mkdir(exist_ok=True)
+    lines = "".join(f"  - {gate}\n" for gate in gates or ["true"])
+    (repo / ".claude" / "sdlc.yaml").write_text(f"gates:\n{lines}")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "chore: settings")
+    ok("start", "--ticket", "34", "--slug", "typo", "--tier", "0", "--reason", "a typo", cwd=repo)
+    folder = repo / "docs" / "features" / "34-typo"
+    git(repo, "add", str(folder / status.FILE))
+    git(repo, "commit", "-q", "-m", "docs: triage as tier 0\n\nRefs: #34")
+    return folder
+
+
+def to_review(folder: Path) -> None:
+    repo = folder.parents[2]
+    data = status.load(folder)
+    status.set_stage(data, "review")
+    status.save(folder, data)
+    git(repo, "add", str(folder / status.FILE))
+    git(repo, "commit", "-q", "-m", "docs: built\n\nRefs: #34")
+
+
+def test_start_at_tier_zero_makes_a_folder_with_only_status(repo: Path):
+    result = sdlc("start", "--ticket", "34", "--slug", "typo", "--tier", "0", "--reason", "a typo", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    folder = repo / "docs" / "features" / "34-typo"
+    assert sorted(path.name for path in folder.iterdir()) == [status.FILE]
+    data = status.load(folder)
+    assert data["tier"] == 0
+    assert data["stage"] == "build"
+    assert data["tier_reasons"] == ["a typo"]
+    assert str(folder) in result.stdout
+    assert "stage: build" in result.stdout
+
+
+def test_next_on_a_tier_zero_branch_names_build(repo: Path, gh):
+    tier_zero(repo)
+    out = ok("next", cwd=repo)
+    assert "tier: 0" in out
+    assert "stage: build" in out
+    assert "skill: sdlc:build" in out
+
+
+def test_next_on_a_tier_zero_branch_at_review_names_ship(repo: Path, gh):
+    to_review(tier_zero(repo))
+    out = ok("next", cwd=repo)
+    assert "stage: review" in out
+    assert "skill: sdlc:ship" in out
+
+
+def test_status_on_a_tier_zero_branch_gives_tier_and_stage(repo: Path):
+    tier_zero(repo)
+    out = ok("status", cwd=repo)
+    assert "issue #34" in out
+    assert "tier 0" in out
+    assert "stage build" in out
+    assert "no ticket folder" not in out
+
+
+def test_the_last_batch_at_tier_zero_moves_it_to_review_without_a_plan(repo: Path, gh):
+    folder = tier_zero(repo)
+    before = count(repo)
+    (repo / "fixed.txt").write_text("fixed\n")
+    ok("batch", "green", "--batch", "1", "--message", "docs: fix a typo", "--last", cwd=repo)
+    assert status.load(folder)["stage"] == "review"
+    assert count(repo) == before + 1
+    assert not (folder / "plan.md").exists()
+
+
+def test_ship_at_tier_zero_needs_no_summary(repo: Path, gh):
+    folder = tier_zero(repo)
+    to_review(folder)
+    (repo / "pr-body.md").write_text("Closes #34\n\n## Testing\nran it\n")
+    out = ok("ship", "--pr-body", "pr-body.md", "--no-push", cwd=repo)
+    assert status.load(folder)["stage"] == "done"
+    assert git(repo, "log", "-1", "--format=%B").splitlines()[0] == "docs: ship the tier-0 work"
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert files == ["docs/features/34-typo/status.yaml"]
+    assert ["pr", "ready", "34-typo"] in gh()
+    assert "shipped: the gates pass, and the PR is ready for the author" in out
+    assert "summary" not in out
+
+
+def test_ship_at_tier_zero_commits_a_summary_that_is_there(repo: Path, gh):
+    folder = tier_zero(repo)
+    to_review(folder)
+    (folder / "summary.md").write_text("# Summary\n")
+    ok("ship", "--no-push", cwd=repo)
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert sorted(files) == ["docs/features/34-typo/status.yaml", "docs/features/34-typo/summary.md"]
+    assert git(repo, "status", "--porcelain") == ""
+
+
+def test_ship_at_tier_zero_refuses_before_review(repo: Path, gh):
+    tier_zero(repo)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "review" in result.stderr
+
+
+def test_ship_at_tier_zero_refuses_working_commits(repo: Path, gh):
+    to_review(tier_zero(repo))
+    working(repo, "a.txt")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "working commit" in result.stderr
+
+
+def test_ship_at_tier_zero_refuses_a_failing_gate(repo: Path, gh):
+    folder = tier_zero(repo, gates=["echo broke >&2; exit 2"])
+    to_review(folder)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "broke" in result.stderr
+    assert status.load(folder)["stage"] == "review"
+    assert gh() == []
+
+
+def test_retier_raises_a_tier_zero_ticket_to_plan(repo: Path):
+    folder = tier_zero(repo)
+    out = ok("retier", "--tier", "1", "--reason", "it grew", cwd=repo)
+    assert "stage: plan" in out
+    assert "owed: plan" in out
+    data = status.load(folder)
+    assert data["tier"] == 1
+    assert data["stage"] == "plan"
+
+
+def test_next_on_a_numbered_branch_with_no_folder_points_at_triage(repo: Path):
+    git(repo, "switch", "-q", "-c", "34-typo")
+    out = ok("next", cwd=repo)
+    assert "stage: none" in out
+    assert "skill: sdlc:triage" in out
+
+
+@pytest.mark.parametrize("stage", ["triage", "build"])
+def test_the_gate_leaves_tier_zero_open(repo: Path, stage):
+    folder = tier_zero(repo)
+    data = status.load(folder)
+    status.set_stage(data, stage)
+    status.save(folder, data)
+    assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked

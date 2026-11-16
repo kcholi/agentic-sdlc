@@ -342,8 +342,8 @@ def test_next_names_a_changed_accepted_artifact_first(feature: Path, gh):
     assert "plan.md changed since it was accepted" in out
 
 
-def at_review(feature: Path, gates: list[str] | None = None) -> Path:
-    repo = building(feature, gates=gates or ["true"])
+def at_review(feature: Path, gates: list[str] | None = None, tier: int = 1) -> Path:
+    repo = building(feature, gates=gates or ["true"], tier=tier)
     data = status.load(feature)
     status.set_stage(data, "review")
     status.save(feature, data)
@@ -380,8 +380,9 @@ def test_ship_refuses_a_failing_gate(feature: Path, gh):
     assert gh() == []
 
 
-def test_ship_needs_the_summary(feature: Path, gh):
-    repo = at_review(feature)
+@pytest.mark.parametrize("tier", [1, 2, 3])
+def test_ship_needs_the_summary(feature: Path, gh, tier):
+    repo = at_review(feature, tier=tier)
     result = sdlc("ship", "--no-push", cwd=repo)
     assert result.returncode == 1
     assert "summary.md" in result.stderr
