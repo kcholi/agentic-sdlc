@@ -251,6 +251,6 @@ At acceptance the Departures section holds the single line `None.`
 - **A marker hidden after an unclosed fence is skipped** (R15). The rendered document shows that text as code, so the author sees the fence is wrong. The grill reads the document too.
 - **Departures add an acceptance step during the build.** A builder that forgets it is stopped by `sdlc ship`, which refuses while the plan's hash doesn't match.
 - **The writing rules are guidance only.** A document can break them and still be accepted. The grill and the author are the check; a later ticket can add a reviewer if that proves weak.
-- **The commits that change templates and skills are breaking** (`breaking_paths`). Projects see the change in the release notes.
+- **The commits that change templates and skills are breaking.** `breaking_paths` in `.claude/sdlc.yaml` lists the paths whose commits must be marked breaking (`feat!:` or a `BREAKING CHANGE:` footer), and `templates/**` and `skills/**` are among them. A project that updates the plugin sees the mark in the commit history.
 - **Undoing it:** revert the ticket's commits. Documents written in the new shape stay readable: extra sections do no harm, and the marker becomes plain text again.
 - **The decision record:** a row in the "Decisions taken" table of `docs/design.md` (D5), moved into an ADR by issue #15.

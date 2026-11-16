@@ -127,13 +127,15 @@ Grills spec.md.
 - applied: yes
 
 ### S11 What is `breaking_paths`, and who are brick-set-generator, `familycfo`, `splitproof`?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md "Risks" (breaking commits); intent "Affected users and systems"
 - why: "The commits that change templates and skills are breaking (`breaking_paths`)" assumes the reader knows this setting in `.claude/sdlc.yaml`. "Projects see the change in the release notes" assumes a release-notes process that isn't described.
 - recommendation: Say in a clause that `breaking_paths` is a setting in `.claude/sdlc.yaml` that marks commits touching those paths as breaking.
+- resolution: Risks now say what breaking_paths is (a setting in .claude/sdlc.yaml), what the mark is, and drop the undescribed release notes.
+- applied: yes
 
 ### S12 What is "the playbook", and what are the "reference templates"?
 - status: open
