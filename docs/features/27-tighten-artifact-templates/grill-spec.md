@@ -356,7 +356,7 @@ Grills spec.md.
 - applied: yes
 
 ### S31 R27 applies at every stage, but Out of scope limits it to "during a batch", and its message points to a command that refuses outside build
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 2
@@ -364,6 +364,8 @@ Grills spec.md.
 - why: `has_working_commits()` doesn't look at the stage. It counts any unpushed commit whose header starts with `fixup! `, `squash! ` or `wip`, or that has a `Working:` footer, and `commits.check` lets `fixup!`/`squash!` commits through at any stage. So at stage `review`, or at a grill stage, a later acceptance of the intent, spec or plan is refused. The message R27 requires ("finish the batch with `sdlc batch green`") sends the user to a command that refuses with "a green batch belongs to the build stage". The right way out there is `sdlc tidy`, which is what `cmd_ship` says for the same condition. Two testers would read R27 and "during a batch" differently.
 - recommendation: Either limit R27 to the build stage, as the Out of scope line says, or keep it at every stage and make the message name `sdlc tidy` (or `sdlc batch green` only when the stage is `build`). Give the exact refusal text in Contracts, as R18's text is given, and add a test outside the build stage.
 - stance: fix
+- resolution: R27, D8, R20 check 3 and Out of scope now limit the guard to the build stage; Contracts give the exact refusal text; Testing adds a case at the review stage that R27 doesn't refuse.
+- applied: yes
 
 ### S32 A ticket in flight whose plan has the old shape has no Departures section for the builder to write to or the ship skill to read
 - status: open

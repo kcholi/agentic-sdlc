@@ -49,7 +49,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 - **D5. The decision is recorded in `docs/design.md`, not in a new ADR folder.** Rejected: starting `docs/adr/` here, which pre-empts issue #15's choice of folder and form.
 - **D6. Code is found by a reduced form of CommonMark's rules, given exactly in R14 and R15.** They match what a Markdown viewer shows for the documents this plugin writes. They differ in one way: a fence's indentation isn't checked, so a fence inside a list item counts at any indentation. Rejected: CommonMark's full indentation rules, which need a list parser for no gain here. An indented code block with no fence is plain text to the check, so a marker in one counts. The fix is backticks or a fence.
 - **D7. The writing rules live in the `brainstorm` skill only.** The skill writes every document, so one statement reaches every author. Rejected: a rules comment in each template section, which repeats the rules in three files and lengthens the templates against the intent's constraint.
-- **D8. A later acceptance refuses while the branch holds an unpushed working commit (R27).** This is a second new refusal in `sdlc accept`, beyond the marker check. It was added after the intent was first accepted, and the intent's acceptance constraint was changed to allow it. Rejected: relying on `sdlc batch green`, which already refuses once an acceptance commit sits on top of a working commit. That refusal comes only at the end of the batch, after the builder has done the work, and the way out is to rewrite commits by hand. The guard stops the acceptance before its commit is made.
+- **D8. At the build stage, a later acceptance refuses while the branch holds an unpushed working commit (R27).** This is a second new refusal in `sdlc accept`, beyond the marker check. It was added after the intent was first accepted, and the intent's acceptance constraint was changed to allow it. Rejected: relying on `sdlc batch green`, which already refuses once an acceptance commit sits on top of a working commit. That refusal comes only at the end of the batch, after the builder has done the work, and the way out is to rewrite commits by hand. The guard stops the acceptance before its commit is made.
 
 ## Contracts
 
@@ -90,6 +90,13 @@ sdlc: plan.md holds open decisions. The grill can help settle them, and `sdlc ac
 - **D3.** [NEEDS DECISION] Which file name: grill-spec.md or spec-grill.md?        <- an open decision
 - **D3.** The file is grill-spec.md. Rejected: spec-grill.md, because ...          <- the same, settled
 - Deferred to the plan: which batch adds the hook.                                 <- a deferred question
+```
+
+**`sdlc accept` refusal for R27,** on stderr, exit code 1:
+
+```text
+sdlc: plan.md can't be accepted again while the batch in progress has an unpushed working commit.
+Finish the batch with `sdlc batch green`, then run `sdlc accept plan` again.
 ```
 
 **The intent template's headings,** in order: `## Problem`, `## Proposed outcome`, `## Affected users and systems`, `## Constraints`, `## Non-goals`, `## Open questions`.
@@ -192,11 +199,11 @@ At acceptance the Departures section holds the single line `None.`
 - **R20.** `sdlc accept` shall run its checks in this order, and stop at the first that fails. The checks marked new are this ticket's.
   1. The ticket's tier has this document.
   2. The document's file exists.
-  3. On a first acceptance, the stage is the one where this document is accepted. On a later acceptance, `status.mismatches()` lists the document, and then no unpushed working commit exists (R27, new).
+  3. On a first acceptance, the stage is the one where this document is accepted. On a later acceptance, `status.mismatches()` lists the document, and then, at the build stage, no unpushed working commit exists (R27, new).
   4. The marker check (R18, new).
   5. On a first acceptance at a stage that has a grill, the grill is settled (`grill.blocking()` returns nothing).
 - **R21.** When `sdlc advance` runs and `open_decisions()` returns lines for the draft, the system shall move the stage and commit the draft as it does today. It shall also print the warning of the Contracts section on stderr, and exit with code 0.
-- **R27.** When `sdlc accept` runs as a later acceptance, and `build.has_working_commits()` is true, the system shall refuse with exit code 1. The message shall say to finish the batch with `sdlc batch green` first. The system shall change no file and make no commit. This check runs as part of check 3 of R20.
+- **R27.** When `sdlc accept` runs as a later acceptance, the stage is `build`, and `build.has_working_commits()` is true, the system shall refuse with exit code 1 and the message of the Contracts section. At any other stage this check doesn't run. The system shall change no file and make no commit. This check runs as part of check 3 of R20.
 
 **Skills and docs**
 
@@ -228,7 +235,7 @@ At acceptance the Departures section holds the single line `None.`
   - a lower-case marker and a marker with an extra space (R17);
   - a text with no marker, which gives an empty list.
 - **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture in `tests/conftest.py`, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning. One test (R29) accepts a document that isn't valid UTF-8 and holds no marker. One test checks that `advance()` returns the status dict as before when the draft holds the marker.
-- **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds.
+- **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds. A second test makes a working commit at the `review` stage and accepts a changed spec: R27 doesn't refuse it.
 - **R22 to R25** are tested in `tests/test_templates.py` by key phrases: the marker in backticks in the `brainstorm` skill, "Departures" in the `build` and `ship` skills. Whether an agent follows the rules is not tested automatically; the grill and the author check that.
 - **R26** is checked by reading. `docs/design.md` has no test.
 
@@ -250,7 +257,7 @@ At acceptance the Departures section holds the single line `None.`
 - `status.mismatches()`, and the four places that use it (see Terms).
 - Tier 0, which writes no documents.
 - The PR template and the issue template.
-- The behaviour of `sdlc accept` and `sdlc advance` for a document without the marker, except R27 during a batch. The present tests of `tests/test_accept.py` pass unchanged.
+- The behaviour of `sdlc accept` and `sdlc advance` for a document without the marker, except R27 at the build stage. The present tests of `tests/test_accept.py` pass unchanged.
 
 ## Risks
 
