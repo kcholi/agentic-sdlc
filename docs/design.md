@@ -17,7 +17,7 @@ This document covers the whole workplan in outline and milestone 1 in detail. Mi
 | Who drafts intent, spec and plan | A fork of the `brainstorming` skill, carried in the plugin |
 | How spec and plan are tested | A grill stage: up to four fresh-context reviewers in rounds, then a walk through their findings, all recorded in the grill record |
 | Where the work happens | A per-project worktree policy: never, when the checkout is busy, or always. Worktrees go in `../<repo>-worktrees/` |
-| Order of tests and code | Red tests first, batch by batch, as the plan lays out. Mandatory for T1 bug fixes, the default elsewhere |
+| Order of tests and code | Red tests first, batch by batch, as the plan lays out. Mandatory for T1 bug fixes, the default from T1 up; T0 has no plan and no tests by default |
 | Commits | Tidied before each push into the fewest commits that each pass the gates. Conventional commit messages, with the ticket in a `Refs:` footer |
 | Code review | The built-in `/code-review` for correctness. The plugin adds what it can't know: conformance, test review and a PR brief |
 
@@ -45,7 +45,7 @@ Brick-set-generator is the pilot. The open items finish the current way. The nex
 | T2 | A feature inside one area, such as the axle rule | yes | yes | yes | once, after the plan | no |
 | T3 | A schema change, a new surface, work across packages | yes | yes, with a risk section | yes | on the spec, then on the plan | yes |
 
-T0 needs an issue and a PR, with no folder. T1 for a bug commits a failing test before the fix (see Red tests first).
+T0 needs an issue and a PR, and a folder that holds only `status.yaml`: no documents. T1 for a bug commits a failing test before the fix (see Red tests first).
 
 **The rubric.** The skill scores four things: blast radius (how many packages and surfaces), whether behaviour is new or only corrected, how hard the change is to reverse, and size. It proposes a tier and gives its reasons.
 
@@ -64,14 +64,14 @@ A branch is named `<issue>-<slug>`. Skills and hooks find the folder by the tick
 
 ```text
 docs/features/34-build-mode/
-  status.yaml   always (T1 and up)
+  status.yaml   always
   intent.md     T2, T3
   spec.md       T2, T3
   grill-spec.md T3
   grill-plan.md T2, T3
   plan.md       T1 and up
   review.md     written at review (milestone 3)
-  summary.md    written at ship
+  summary.md    written at ship (T1 and up)
 ```
 
 ```yaml
@@ -223,7 +223,7 @@ Each batch in `plan.md` carries one of three marks:
 - **`after`:** the tests can't exist before the code. This project's golden files are the example: they are generated from output.
 - **`none`:** nothing to test, such as a docs batch or catalog data that a lint already covers.
 
-`after` and `none` each need a reason in the plan.
+`after` and `none` each need a reason in the plan. T0 has no plan: its one batch is `none` unless the author asks for tests, and the tier is the reason, since T0 work leaves the product's behaviour unchanged.
 
 `build` works a `red-first` batch in this order:
 

@@ -21,6 +21,8 @@ Read `plan.md` in the ticket's folder, and `spec.md` if there is one. Then read 
 | `{batch: N, phase: red}` | Batch N, step 3: the tests are committed, the code isn't written |
 | `{batch: N, phase: green}` | Batch N+1 |
 
+**At tier 0** there is no plan or spec. The issue says what to build: read it with `sdlc issue view <number>`. Wherever a later step says "the plan", read "the issue". The work is one batch, marked `none` unless the author asks for tests, so step 2 is skipped. The rules in step 3 about the files a batch lists and departures from the plan don't apply. But if the work turns out to change the product's behaviour, or goes beyond what the issue says, stop and tell the author to re-triage with `/sdlc:triage`. Finish with step 4, using `--batch 1 --last`.
+
 Tell the author which batch you are starting, in one line.
 
 ## 2. Red: write the batch's tests and see them fail

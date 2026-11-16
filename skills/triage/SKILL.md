@@ -93,13 +93,13 @@ Propose a slug: two to four lower-case words joined by `-`. Then run:
 sdlc start --ticket <number> --slug <slug> --tier <T> --reason "<reason>" --reason "<reason>"
 ```
 
-Give each score's reason and each hard rule as its own `--reason`. The command makes the branch, in the main checkout or in a worktree as the project's policy says, and for tier 1 and above the folder and `status.yaml`. Read what it prints.
+Give each score's reason and each hard rule as its own `--reason`. The command makes the branch, in the main checkout or in a worktree as the project's policy says, and the folder and `status.yaml`. Read what it prints.
 
 Then, **in the folder it printed** (the worktree, if it made one):
 
-1. Tier 1 and above: commit the new `status.yaml` with the message `docs: triage as tier <T>`. The git hook adds the ticket footer. Push the branch with `git push -u origin <branch>`.
-2. Tier 1 and above: `sdlc pr --title "<the issue's title>" --issue <number>` opens the draft PR.
-3. `sdlc labels sync` puts the tier and stage labels on the issue. For tier 0, which has no folder, run `sdlc labels set --issue <number> --tier 0 --stage build`.
+1. Commit the new `status.yaml` with the message `docs: triage as tier <T>`. The git hook adds the ticket footer. Push the branch with `git push -u origin <branch>`.
+2. `sdlc pr --title "<the issue's title>" --issue <number>` opens the draft PR.
+3. `sdlc labels sync` puts the tier and stage labels on the issue.
 
 If a step that talks to GitHub fails, say so and carry on: `status.yaml` is the truth, and `/sdlc:next` syncs the labels later.
 
