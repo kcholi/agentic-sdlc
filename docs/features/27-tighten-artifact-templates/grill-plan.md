@@ -101,13 +101,15 @@ Grills plan.md.
 - applied: yes
 
 ### P9 No test proves that `sdlc advance` stays silent on a draft with no marker
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: plan.md batch 2 Tests (R21); tests/test_accept.py::test_the_advance_command_moves_a_draft_to_its_grill
 - why: The existing advance test doesn't check stderr. An implementation that prints the warning header with an empty list would pass every listed test, and that breaks spec Out of scope "behaviour ... for a document without the marker" must not change.
 - recommendation: In batch 2, assert that "holds open decisions" is not on stderr when `sdlc advance` runs on a clean draft.
+- resolution: New after-the-code test: sdlc advance on a clean draft prints no open-decision warning.
+- applied: yes
 
 ### P10 Two refusal tests don't give the document text they assert on
 - status: open
