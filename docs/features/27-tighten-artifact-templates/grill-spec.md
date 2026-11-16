@@ -1,0 +1,217 @@
+# Grill: tighten-artifact-templates
+
+Grills spec.md.
+
+## Rounds
+
+| Round | Stage | Reviewer | Status | Note |
+| --- | --- | --- | --- | --- |
+| 1 | grill-spec | zoom-out | ran | |
+| 1 | grill-spec | naive-reader | ran | |
+| 1 | grill-spec | critic | ran | |
+
+## Branches
+
+### S1 The marker check copies more of CommonMark than it needs
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 1
+- targets: spec.md D6, R14, R15, Failure handling bullets 2 and 3, Risks bullet 2
+- why: A marker check only has to skip two things: a mention wrapped in backticks, and this spec's own examples inside ``` fences. The spec also copies CommonMark's tilde fences, its rule that a fence closes on a run "at least as long", and its matching of backtick runs by length. Each of these brings its own example, failure case, risk line and unit test, and no document in the repo needs any of them. Today no code in `sdlc/` parses Markdown, so all of this would be new.
+- recommendation: Use one rule. A line that starts with ``` (after leading whitespace) opens or closes a fence, and lines inside the fence are skipped. On the other lines, delete each `...` span with a single regex before looking for the marker. Then D6 shrinks to one sentence, and the tilde, run-length and unclosed-fence cases go.
+
+### S2 The `sdlc advance` warning duplicates checks that already see the marker
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 1
+- targets: spec.md D3, R21, Contracts "`sdlc advance` warning", Testing for R21
+- why: `sdlc advance` is run by the author or brainstorm session that just wrote the draft. R23 already makes brainstorm's self-check look for the marker before hand-off. The grill reviewers then read the document, and the marker appears in its text. So the draft never reaches the grill "unannounced", which is D3's reason for rejecting "no check at all". The warning still adds a second message contract, a requirement and its tests.
+- recommendation: Drop R21 and the advance message. Have only `sdlc accept` call `open_decisions()`, and in D3 record the choice as: advance doesn't check, and the self-check and the grill surface the marker.
+
+### S3 Which "grill" does the marker check wait for, and what is "the grill is settled"?
+- status: resolved
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md "Approach" (The marker check), R20, "Out of scope" (Must not change)
+- why: The text says "the check that the grill is settled", "the grill records" and "the grill's end" as if they were known. It never says what the grill is, what "settled" means, or that tiers 1 and 2 have no grill. R20 puts the marker check "before the check that the grill is settled", and a newcomer can't build or test that order. R19 says "at every tier", but the text doesn't say which tiers have a grill.
+- recommendation: Define "grill" and "settled" in one or two lines in Terms. Say which tiers have a grill. Name the existing check that R20 orders against.
+- stance: fix
+- resolution: Terms now define the grill, which tiers have one, the grill record, and 'settled' as grill.blocking() returning nothing; R20 names grill.blocking().
+- applied: yes
+
+### S4 What are the "existing checks" and the "existing mismatch check" that the design depends on?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md "Approach" (Departures), R20, "Out of scope" (Must not change)
+- why: "the existing mismatch check (`sdlc next` prints `first:`, the gate hook warns, `sdlc ship` refuses)" and "its existing checks on the tier, the file, the stage and an unchanged document" are named but not described. The text never says what is compared with what, or what "unchanged document" means. Without that, the Departures design and the check order in R20 can't be followed or tested.
+- recommendation: State in a sentence what `status.mismatches()` compares (the plan's hash at acceptance against its hash now). List the accept checks in order, so R20 has a position to refer to.
+- stance: fix
+
+### S5 What does "accepted" mean, and how does `sdlc accept plan` re-accept a plan?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md "Approach" (Departures), R24, "Failure handling" (last bullet)
+- why: "`sdlc accept plan` records their consent" and "accept the spec again the same way" assume the reader knows that acceptance stores a content hash and makes a commit with an `Accepted:` footer. The text mentions these only in "Must not change". Nothing says that a re-acceptance during the build is allowed at that stage, or that "the batch's green commit" is a project step. "Green commit" and "batch" are not defined.
+- recommendation: Add Terms entries for accept/accepted, batch and green commit. Say that `accept` can run again on an accepted document.
+- stance: fix
+
+### S6 Which tier needs which sections? The "tier" scheme is assumed.
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md R10, R19, "Summary", "Approach" (The record of the decision)
+- why: "Context section shall be marked tier 1 only", "This ticket is tier 3, which asks for an ADR" and "at every tier" rely on a tier scheme the spec doesn't describe. The text doesn't say what each tier means, or which documents each tier writes. It doesn't say how a tier 1 plan's Context differs from other tiers' plans, or whether the other six plan sections are optional at tier 1.
+- recommendation: Add a short table or pointer of tiers 0 to 3 with the documents and stages of each. Say what the template does at tiers 2 and 3 for Context.
+- stance: fix
+
+### S7 What counts as the "STE rules" being applied to a "requirement", "instruction" or "description"?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md Contracts "The STE rules", "Which rules apply"
+- why: Rule 2 sets 20 words for "an instruction" and 25 for "a description", and rule 6 refers to "a requirement". The spec doesn't say which sentences in a plan or a Contracts section are instructions and which are descriptions. The table says the plan has "All of it" with STE rules, but a plan holds both. Rule 5 also names "the glossary", and the repo has none.
+- recommendation: Say how to tell an instruction from a description, or give one example of each. Replace "the glossary" with the real source of names.
+- stance: fix
+
+### S8 When is the marker a draft state versus a written mention, and what is "deferred"?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md Contracts (refusal message), R3, R23; intent "Proposed outcome"
+- why: The refusal says "write it as deferred to a later document, without the marker", but no example shows the form of such an entry. R3 says "names that document", and the reader doesn't know whether a plain sentence is enough or the later document needs a name from a fixed list. R23's rule "for a question the document itself must answer before acceptance" is not tied to the Open questions section.
+- recommendation: Give one example of a deferred question and one of a marker line. Say where each goes in the document.
+- stance: fix
+
+### S9 How does an "inline code span" end when the span covers more than one backtick run, and what is the "line" unit across a fence?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md R14, D6, "Failure handling" (fence bullets)
+- why: R14 gives the rule "closes with the next run of the same length on the same line", and the example in running text is hard to read because the example itself uses backticks. D6 says "Leading whitespace before a fence is ignored at any depth" without saying what "depth" is. The fence-closing rule doesn't say whether the closing line may hold other text, and the opening line's info string isn't mentioned. A tester can't tell which fence lines count as inside.
+- recommendation: Show the examples for R14 and D6 in a fenced block. State whether the opening and closing lines are inside the fence, and what depth means.
+- stance: fix
+
+### S10 What does "the Departures section holds the single line `None.`" mean at tiers where the plan has no build?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md Contracts (plan headings), R11, "Failure handling" (last bullet)
+- why: "At acceptance the Departures section holds the single line `None.`" and the Approach text on the plan's hash say a new line changes the hash. The text doesn't say whether `None.` is removed or kept when the first entry is added, or how an entry is added to a document that must not change. "the builder shall remove the Departures line" doesn't say whether `None.` returns.
+- recommendation: State the exact edit: replace `None.` with the first entry, and restore `None.` when the last entry is removed.
+- stance: fix
+
+### S11 What is `breaking_paths`, and who are brick-set-generator, `familycfo`, `splitproof`?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md "Risks" (breaking commits); intent "Affected users and systems"
+- why: "The commits that change templates and skills are breaking (`breaking_paths`)" assumes the reader knows this setting in `.claude/sdlc.yaml`. "Projects see the change in the release notes" assumes a release-notes process that isn't described.
+- recommendation: Say in a clause that `breaking_paths` is a setting in `.claude/sdlc.yaml` that marks commits touching those paths as breaking.
+
+### S12 What is "the playbook", and what are the "reference templates"?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md "Out of scope" (Not built); intent "Problem" and "Affected users and systems"
+- why: "The reference templates' metadata tables, gate sections, Part A / Part B split, iDesign sections ..." names things the spec never introduces. A newcomer can't tell what they are or where they are. "The gate" is also a plan heading and a hook name in CLAUDE.md, so it has two senses.
+- recommendation: Add one line saying what the reference templates are and where they are. Keep "The gate" for one sense, or say that the heading and the hook differ.
+
+### S13 Where is the "`feature` fixture", and what is the "summary template"?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md "Testing", R12, R25
+- why: "the existing `feature` fixture" and "The summary template's comment on 'What changed from the plan'" are named without saying where they live. The summary template isn't listed with the other three templates, and "summary" is also used for the Summary section of the spec.
+- recommendation: Name the fixture's file and the summary template's path. Use a different word for the end-of-ticket summary and for the spec's section.
+
+### S14 What does "settle" a decision mean for the line that holds the marker and a decision number?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 1
+- targets: spec.md Contracts (refusal message), D1 to D7
+- why: The sample refusal shows "- **D2.** [NEEDS DECISION] Which file name?" and the spec says decisions "name the alternative it rejected". A marked decision has no rejected alternative yet, so the form is unclear. The spec doesn't say if the marker replaces the text or sits before it.
+- recommendation: Give one example of a decision with the marker, and one of the same decision when settled.
+
+### S15 If the plan is accepted again before the batch's green commit, `sdlc batch green` is blocked, and the messages the spec leaves unchanged tell the builder to do exactly that
+- status: open
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: spec.md Approach "Departures", R24, Out of scope "Must not change" (status.mismatches() and every place that uses it); sdlc/build.py working_run() and green(); sdlc/gate.py decide(); sdlc/cli.py cmd_next
+- why: After the red working commit, a new Departures line breaks the plan's hash. From then on, every edit gets the gate warning "Accept it again with /sdlc:next before the work goes on", and `sdlc next` prints `first: ... run sdlc accept plan`. If the author says yes mid-batch and the builder runs `sdlc accept plan`, the result is a non-working commit on top of the red working commit. working_run() then reports it as a block, and `sdlc batch green` refuses with "sits among the working commits". R24 gives the safe order, but the spec freezes the messages that push the builder the other way, and it never says what to do if the plan was already accepted early.
+- recommendation: Either let the gate and `next` wording change during the build stage, or have R24 and the build skill say plainly to ignore the mismatch warning until after green. Also add a failure-handling line for an acceptance made before green, and a test of that sequence.
+- stance: fix
+
+### S16 D2/R16 and R14 conflict for a code span inside an HTML comment, and the new template comments will hold exactly that
+- status: open
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: spec.md D2, R14, R16, R3, R11, R23; Testing bullets 1 and 2
+- why: D2 and R16 say a marker inside an HTML comment counts. R14 says a marker inside backticks doesn't. For a line like "<!-- a deferred question doesn't carry `[NEEDS DECISION]` -->", which is what R3's comment will likely say, two builders will return different results. If the comment counts, any document that keeps a template comment is refused for guidance text, and the refusal message points at a line that holds no decision.
+- recommendation: Say which rule wins when a code span sits inside an HTML comment, and give that line as an R16 example. Require the templates to name the marker only in backticks, and add a test that open_decisions() returns [] for each template.
+- stance: fix
+
+### S17 The R13 to R17 test list ("one case per rule") misses the cases most likely to be built wrong
+- status: open
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: spec.md Testing bullet 2; R13, R15, D6
+- why: Several cases have no test: one line with the marker both inside a code span and outside it (it must be returned), and two markers on one line (one entry or two?). D6 gets no tilde fence, no closing run longer than the opener, no backtick fence that tildes don't close, and no indented fence inside a list item. "Fence that never closes" and "a backtick run with no closing run" come from Failure handling, not from a rule, so "one case per rule" may skip them. Each of these is a branch in the scanner that can be wrong while every listed test passes.
+- recommendation: List these cases in Testing, and say whether a line with two markers gives one tuple or two.
+- stance: fix
+
+### S18 The contract doesn't say how advance() hands the marker lines to the command
+- status: open
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: spec.md Contracts, Approach "The marker check", R21, Testing bullet 3
+- why: Today advance() returns the status dict and prints nothing, while cmd_advance prints `stage:`. The spec says advance() "calls it too, but only to warn", but gives no changed signature. A builder may print from inside the library, add a key to the status dict (which could then be saved into status.yaml), or return a tuple, and that last option breaks the existing callers in tests/test_accept.py that "pass unchanged". The R21 test "runs accept.advance()" can't check the warning without knowing which one it is.
+- recommendation: Add the changed advance() signature, or the exact place the lines are returned, to the Contracts section. Say that the CLI prints the warning after `stage:`.
+- stance: fix
+
+### S19 The non-UTF-8 failure has no requirement number or test, would show as a traceback, and changes behaviour the spec freezes
+- status: open
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: spec.md Failure handling bullet 1; Out of scope "Must not change" (behaviour for a document without the marker); sdlc/cli.py ERRORS; sdlc/status.py content_hash()
+- why: content_hash() reads bytes, so today `sdlc accept` takes a document that isn't valid UTF-8. The marker check needs text: a UnicodeDecodeError isn't in cli.ERRORS, so it ends in a traceback, not "an error that names the file". It also refuses a document with no marker, which "Must not change" rules out. In advance(), the read must come before set_stage()/save(), or "change no file" breaks, and nothing pins that order.
+- recommendation: Make this a numbered requirement that names the error type (AcceptError naming the file) and says where the read happens in advance(). Add tests for both commands. Either accept the change to old documents openly in Risks, or decode with a fallback.
+- stance: fix
+
+### S20 Indented code blocks without a fence aren't covered, so a marker in one counts
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: spec.md D6, R15
+- why: D6 ignores leading whitespace for fences, but a 4-space-indented code block with no fence is shown as code and not treated as one. A document that shows a sample line this way is refused. That is the safe direction, but the text doesn't say it is intended.
+- recommendation: Add one line to D6 saying that indented code blocks are plain text to the check, and that the fix is backticks or a fence.
+
+### S21 R25 adds missed departures to the summary only, so the plan's log stays incomplete, and "the commits show" can't be tested
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: spec.md R25, Testing bullet 4
+- why: At ship, a departure found from the commits can't go into plan.md, because that breaks the hash and `sdlc ship` refuses. So the summary and the plan's Departures log disagree, and nothing says which one is the record. "That the commits show" gives no test and no method.
+- recommendation: Say that the summary is the record for late-found departures and that the plan is not changed at ship. Name what the ship skill compares (for example, the files the commits changed against the files the plan lists).

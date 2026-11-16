@@ -10,7 +10,14 @@ The three document templates gain the sections the intent asks for, and the `bra
 
 ## Approach
 
-**Terms.** A *document* is an intent, a spec or a plan in a ticket's feature folder. The *marker* is the exact text `[NEEDS DECISION]`. A *departure* is any way the build differs from the accepted plan: a changed step, a changed test, a file the plan didn't list, or work the plan didn't describe. The *STE rules* are the writing rules this spec takes from the ASD-STE100 standard (see the Contracts section); the STE dictionary is not adopted.
+**Terms.**
+
+- A *document* is an intent, a spec or a plan in a ticket's feature folder.
+- The *marker* is the exact text `[NEEDS DECISION]`.
+- A *departure* is any way the build differs from the accepted plan: a changed step, a changed test, a file the plan didn't list, or work the plan didn't describe.
+- The *STE rules* are the writing rules this spec takes from the ASD-STE100 standard (see the Contracts section). The STE dictionary is not adopted.
+- The *grill* is the stage where reviewer agents with fresh context test a document before it is accepted. At tier 3 the spec is grilled, then the plan. At tier 2 one grill runs after the plan, on the spec and the plan together. Tiers 0 and 1 have no grill. A grill's findings are kept in its *grill record*, `grill-spec.md` or `grill-plan.md` in the feature folder.
+- A grill is *settled* when `grill.blocking()` in `sdlc/grill.py` returns nothing: no open blocker or major finding, and no reviewer left unrun.
 
 **Templates.** Each template keeps its present sections and gains the new ones in place. The guidance for each section stays a one- or two-line HTML comment, which the `brainstorm` skill removes when it writes the document. Templates don't repeat the writing rules: the `brainstorm` skill states them once, per document.
 
@@ -115,7 +122,7 @@ At acceptance the Departures section holds the single line `None.`
 - **R17.** `open_decisions()` shall match the marker exactly, with its case. Example: `[needs decision]` and `[NEEDS DECISION ]` don't count.
 - **R18.** When `sdlc accept <artifact>` runs and `open_decisions()` returns lines for that document, the system shall refuse with the message of the Contracts section and exit code 1. The system shall change no file and make no commit.
 - **R19.** R18 shall apply to the intent, the spec and the plan, at every tier, on a first acceptance and on a second one after a change.
-- **R20.** `sdlc accept` shall run the marker check after its existing checks on the tier, the file, the stage and an unchanged document, and before the check that the grill is settled.
+- **R20.** `sdlc accept` shall run the marker check after its existing checks on the tier, the file, the stage and an unchanged document, and before the check that the grill is settled (`grill.blocking()`).
 - **R21.** When `sdlc advance` runs and `open_decisions()` returns lines for the draft, the system shall move the stage and commit the draft as it does today. It shall also print the warning of the Contracts section on stderr, and exit with code 0.
 
 **Skills and docs**
