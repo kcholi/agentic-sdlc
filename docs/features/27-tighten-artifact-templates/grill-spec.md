@@ -388,13 +388,15 @@ Grills spec.md.
 - applied: yes
 
 ### S33 An escaped backtick opens a code span under R14, which can hide a real marker
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 2
 - targets: spec.md R14, D6
 - why: In ``Use \` then [NEEDS DECISION] then ` here``, CommonMark reads `` \` `` as a literal backtick, and a viewer shows the marker as plain text. R14 has no escape rule, so the first backtick opens a span that closes at the last one, and the marker is skipped. The open decision is accepted.
 - recommendation: Add one rule: a backtick preceded by a backslash, outside a span, opens no span. Or name this as a known difference in D6 next to the indentation one.
+- resolution: R14 adds: a backslash-escaped backtick outside a span is plain text and opens no span, with an example; Testing adds the case.
+- applied: yes
 
 ### S34 The tests don't cover R29 on `sdlc advance`, a non-UTF-8 document that holds the marker, or R27's place in the check order
 - status: open

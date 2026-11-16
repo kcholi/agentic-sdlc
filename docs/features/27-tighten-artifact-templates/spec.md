@@ -156,6 +156,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
   - A run of one or more backticks opens a span.
   - The span closes at the next run of exactly the same length on the same line. Runs of another length inside it are text.
   - A run with no closing run on its line is plain text.
+  - A backtick preceded by a backslash, outside a span, is plain text and opens no span.
 
   Examples. Each line starts after its number and two spaces.
 
@@ -166,7 +167,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
   4  a ``[NEEDS DECISION]` b
   ~~~~
 
-  On lines 1 and 2 the marker is inside a span and doesn't count. On line 2 the single backticks don't close the double run. On lines 3 and 4 no run has a closing run of its length, so the marker counts.
+  On lines 1 and 2 the marker is inside a span and doesn't count. On line 2 the single backticks don't close the double run. On lines 3 and 4 no run has a closing run of its length, so the marker counts. In ``Use \` then [NEEDS DECISION] then ` here``, the first backtick is escaped, so the last one has no closing run, and the marker counts.
 - **R15.** When the marker is inside a fenced code block, `open_decisions()` shall not return that line. The rules for a fence:
   - A line's *prefix* is its leading whitespace, together with any list markers among it. A list marker is `-`, `*` or `+`, or digits followed by `.` or `)`, and then a space. Nested markers, such as `- 1. `, all belong to the prefix.
   - A line *opens* a fence when, after its prefix, it starts with three or more backticks or three or more tildes. Text after the run is the info string. A backtick run whose info string holds a backtick opens no fence.
@@ -232,6 +233,7 @@ The numbers are stable ids, not a sequence. A requirement added during the grill
   - two markers on one line, which give one entry;
   - one marker in a code span and one outside it on the same line, which give one entry;
   - a fence that never closes, and a backtick run that never closes;
+  - an escaped backtick before a marker (R14);
   - a tilde fence that backticks don't close, and a closing run longer than the opening run;
   - a fence indented inside a list item, and a fence opened on a list-item line (`- ```sh`) with a marker after its closing line;
   - a lower-case marker and a marker with an extra space (R17);
