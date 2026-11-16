@@ -127,7 +127,14 @@ def cmd_start(args: argparse.Namespace) -> int:
                 raise UsageError(f"issue {args.ticket} is {issue.state.lower()}, not open")
 
     branch = f"{args.ticket}-{args.slug}"
-    base = args.base or worktree.default_base(root)
+    if worktree.branch_exists(root, branch):
+        raise worktree.WorktreeError(f"the branch `{branch}` already exists")
+    if args.base:
+        base = args.base
+    else:
+        base, warning = worktree.start_point(root)
+        if warning:
+            print(warning, file=sys.stderr)
     choice = worktree.decide(root, cfg)
     if choice.use_worktree:
         where = worktree.create(root, cfg, branch, base)
