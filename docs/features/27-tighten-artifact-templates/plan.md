@@ -247,7 +247,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
   - `templates/plan.md`: the changes in step 2.
   - `templates/summary.md`: the "What changed from the plan" comment in step 2.
   - `tests/test_templates.py`: import `accept` from `sdlc`; replace `test_the_intent_template_has_the_playbooks_five_sections`; add the tests below and the helpers `headings()` and `section()`.
-- **Tests,** red first. `headings(name)` returns the lines of `templates/<name>` that start with `"## "`. `section(name, heading)` returns the text from that heading to the next `"## "` line.
+- **Tests,** red first. `headings(name)` returns the lines of `templates/<name>` that start with `"## "`. `section(name, heading)` returns the text from that heading to the next `"## "` line, with each run of whitespace collapsed to one space: `" ".join(text.split())`. So a phrase is found however a comment wraps.
   - `test_the_intent_template_has_its_six_sections_in_order` proves R1: `headings("intent.md")` equals the six headings of the spec's Contracts, in order.
   - `test_the_intent_template_asks_for_numbers_and_a_split` proves R2: the Constraints section holds `"numbers"`; the template holds `"one screen"` and `"split"`.
   - `test_the_intent_template_defers_without_the_marker` proves R3: the Open questions section holds `"later document"` and ``"`[NEEDS DECISION]`"``.
@@ -258,7 +258,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
   - `test_the_spec_template_asks_what_must_not_change` proves R8: the Out of scope section holds `"Not built"` and `"Must not change"`.
   - `test_the_plan_template_has_its_seven_sections_in_order` proves R9.
   - `test_the_plan_template_has_a_tier_1_context` proves R10: the Context section holds `"Tier 1 only; delete this section at tiers 2 and 3."`, `"Observed"`, `"Expected"`, `"Root cause"`, `"confirmed"`, `"Change"`, `"Why"` and `"Acceptance criterion"`.
-  - `test_the_plan_template_has_a_departures_log` proves R11: the Departures section has a line that is exactly `"None."`, and holds `"in the batch that makes it"`, ``"replaces `None.`"`` and `"comes back"`.
+  - `test_the_plan_template_has_a_departures_log` proves R11: among the raw lines of `templates/plan.md` between `## Departures` and `## How to revert`, one is exactly `"None."`. The Departures section also holds `"in the batch that makes it"`, ``"replaces `None.`"`` and `"comes back"`.
   - `test_the_summary_template_asks_for_the_departures` proves R12: the "What changed from the plan" section holds `"Departures section"`.
 - **Tests,** after the templates (step 3):
   - `test_a_template_names_the_marker_only_in_code` proves R28. Parametrize it over `intent.md`, `spec.md`, `plan.md` and `summary.md`. It expects `accept.open_decisions(text) == []`.
