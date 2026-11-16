@@ -319,13 +319,15 @@ Grills spec.md.
 - applied: yes
 
 ### S27 How does `sdlc accept` tell a first acceptance from a later one?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md "Approach" Terms ("later acceptance") and R20 check 3
 - why: A later acceptance is defined as running again "once an accepted document has changed". R20 branches on "first" against "later" without saying what the code looks at. Presumably it checks for an `accepted:` entry.
 - recommendation: Say in one phrase what separates the two cases, such as whether the document has an `accepted:` entry in `status.yaml`.
+- resolution: Terms say a later acceptance is one where the document already has an entry under accepted: in status.yaml.
+- applied: yes
 
 ### S28 Which "playbook" is meant, and what is "base branch"?
 - status: open
