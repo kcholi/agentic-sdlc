@@ -410,10 +410,12 @@ Grills spec.md.
 - applied: yes
 
 ### S35 No path for an author who refuses the departure after the batch's green commit
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 2
 - targets: spec.md R24, Approach "Departures", Failure handling bullet 5; skills/build/SKILL.md step 4 (push right after green)
 - why: R24 asks for the author twice: "stop for the author", then "after that commit, on the author's word, run `sdlc accept plan`". Failure handling covers a refusal only before the green commit. If the author refuses at the accept step, the departure is already committed and, per the build skill, pushed. The plan then has to be put back byte-for-byte to its accepted hash in a new commit, or `sdlc ship` refuses for ever. Nothing says how.
 - recommendation: Say that the author's consent is given at the stop, before green, and that `sdlc accept plan` after green only records that consent. Or add a Failure handling line for a refusal after green: revert the departure and the Departures line in a new batch, after which the plan's hash matches again.
+- resolution: R24 says the author agrees or refuses at the stop before green, and sdlc accept plan after green only records that consent.
+- applied: yes
