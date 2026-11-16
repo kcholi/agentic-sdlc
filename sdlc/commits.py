@@ -113,11 +113,6 @@ def commits_in(root: Path, *rev_list_args: str) -> list[str]:
     return [line for line in out.splitlines() if line]
 
 
-def is_commit(root: Path, sha: str) -> bool:
-    """Whether `sha` is a commit in the local repository."""
-    return bool(_git(root, "rev-parse", "--verify", "--quiet", f"{sha}^{{commit}}"))
-
-
 def check_commit(
     root: Path, sha: str, ticket: str | None, cfg: dict[str, Any], allow_working: bool = False
 ) -> list[str]:
@@ -131,11 +126,14 @@ def check_commit(
     return [f"{lead}: {problem}" for problem in problems]
 
 
-def base_refs(root: Path, pushed: str) -> list[str]:
-    """Local base branches whose commits a first push of another branch doesn't answer for."""
+def base_refs(root: Path, *pushed: str) -> list[str]:
+    """Local base branches whose commits a push of another branch doesn't answer for.
+
+    `pushed` holds the refs a push touches, local and remote: a base branch among them is left out.
+    """
     out = []
     for name in ("main", "master"):
         ref = f"refs/heads/{name}"
-        if ref != pushed and _git(root, "rev-parse", "--verify", "--quiet", ref):
+        if ref not in pushed and _git(root, "rev-parse", "--verify", "--quiet", ref):
             out.append(ref)
     return out

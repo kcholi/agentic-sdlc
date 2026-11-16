@@ -194,7 +194,7 @@ def cmd_commit_check(args: argparse.Namespace) -> int:
 
 
 FETCH_HINT = (
-    "  Commits that name another ticket may come from a branch that isn't fetched. Run `git fetch`, then push again."
+    "If a commit that names another ticket isn't yours, run `git fetch` and push again. If it is yours, fix its footer."
 )
 
 
@@ -233,9 +233,9 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
                 )
                 continue
             ticket = ticket or remote_ticket
-        known = ["--remotes", *commits.base_refs(root, local_ref)]
-        if remote_sha != commits.ZERO and commits.is_commit(root, remote_sha):
-            known.append(remote_sha)
+        known = ["--remotes", *commits.base_refs(root, local_ref, remote_ref)]
+        if remote_sha != commits.ZERO:
+            known += ["--ignore-missing", remote_sha]
         shas = commits.commits_in(root, local_sha, "--not", *known)
         for sha in shas:
             problems += commits.check_commit(root, sha, ticket, cfg)

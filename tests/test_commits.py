@@ -522,6 +522,15 @@ def test_pre_push_suggests_a_fetch_for_another_tickets_commit(repo: Path):
     assert "git fetch" in result.stderr.strip().splitlines()[-1]
 
 
+def test_pre_push_fetch_hint_stands_apart_and_covers_an_own_commit(repo: Path):
+    old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    commit(repo, "feat: misfiled\n\nRefs: #12")
+    hint = push_34(repo, old).stderr.rstrip().splitlines()[-1]
+    assert "git fetch" in hint
+    assert not hint.startswith(" ")
+    assert "fix its footer" in hint
+
+
 def test_pre_push_gives_no_fetch_hint_for_other_problems(repo: Path):
     old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
     commit(repo, "not conventional\n\nRefs: #34")
@@ -535,6 +544,16 @@ def test_pre_push_of_main_still_judges_its_new_commits(repo: Path):
     remote(repo, "main", old)
     head = commit(repo, "not conventional")
     result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/main", head, "refs/heads/main", old))
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+
+
+def test_pre_push_of_a_branch_to_main_judges_local_mains_unpushed_commits(repo: Path):
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, "main", old)
+    commit(repo, "not conventional", "m.txt")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/main", old))
     assert result.returncode == 1
     assert "not conventional" in result.stderr
 

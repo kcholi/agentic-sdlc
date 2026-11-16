@@ -15,6 +15,17 @@ Issue #29. As of 2026-11-16.
 - **`FETCH_HINT` is one string, not two.** After grill finding P1, the plan wrote it as two joined literals to keep each line under 120 characters. `ruff format` joins them back, because the joined line fits inside the parentheses. Ruff also formats Python code blocks in Markdown, so the plan's own example failed the format check. The author chose to keep ruff's form. The plan's text was updated and accepted again (`docs(plan): accept the changed plan`), and the formatting is its own commit, `style(pre-push): keep FETCH_HINT as ruff formats it`, because `sdlc tidy` only folds working commits.
 - **Two test helpers the plan doesn't name.** `caught_up` (the rebase or merge setup) and `push_34` (the push line for branch `34-x`) share setup across the tests. The tests themselves are as the plan specifies.
 
+## What changed after the code review
+
+`/code-review` left nine comments on PR #31. Four were fixed in one commit, `fix(pre-push): judge local main's commits on a push to main`. These depart from the accepted spec and plan, whose text is unchanged:
+
+- **A base branch that is the remote target is not a known ref** (comment 2). `commits.base_refs` now takes every ref the push touches, and the hook passes the remote ref as well as the local one. `git push origin 34-x:main` now judges commits that only local `main` has. The spec's known ref 2 says only "except the ref being pushed".
+- **The fetch hint is reworded and not indented** (comments 4 and 6). It now reads: "If a commit that names another ticket isn't yours, run `git fetch` and push again. If it is yours, fix its footer."
+- **`commits.is_commit` is gone** (comment 7). The old remote tip is passed to `git rev-list` after `--ignore-missing`, which drops it when the local repository doesn't have it. R5's behaviour is the same, with one git call fewer per pushed ref.
+- Two new tests: a push of `34-x` to `main`, and the hint's form.
+
+Declined: comments 1, 3, 5 and 9, each of which the spec or plan had already decided. Deferred: comment 8, a shared helper for the "unpushed commits" rule in `sdlc/build.py` and the hook.
+
 ## Flags
 
 - **Behaviour change by design:** a push whose old remote tip isn't in the local repository was passed with nothing checked. It now has its own commits judged, so a badly formed one is refused (intent's constraint, spec R5).
@@ -23,16 +34,16 @@ Issue #29. As of 2026-11-16.
 
 ## Evidence
 
-Run on `7e6b929`:
+Run after the code-review fixes:
 
 ```
 $ uv run ruff check
 All checks passed!
 
 $ uv run ruff format --check
-79 files already formatted
+80 files already formatted
 
 $ uv run pytest -q
 ........................................................................ [100%]
-576 passed in 17.07s
+578 passed in 17.43s
 ```
