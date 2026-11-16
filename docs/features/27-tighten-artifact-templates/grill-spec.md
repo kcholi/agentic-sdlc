@@ -55,7 +55,7 @@ Grills spec.md.
 - applied: yes
 
 ### S5 What does "accepted" mean, and how does `sdlc accept plan` re-accept a plan?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
@@ -63,6 +63,8 @@ Grills spec.md.
 - why: "`sdlc accept plan` records their consent" and "accept the spec again the same way" assume the reader knows that acceptance stores a content hash and makes a commit with an `Accepted:` footer. The text mentions these only in "Must not change". Nothing says that a re-acceptance during the build is allowed at that stage, or that "the batch's green commit" is a project step. "Green commit" and "batch" are not defined.
 - recommendation: Add Terms entries for accept/accepted, batch and green commit. Say that `accept` can run again on an accepted document.
 - stance: fix
+- resolution: Terms now define accept and later acceptance (allowed at any stage once the document changed), batch, working commit and green commit.
+- applied: yes
 
 ### S6 Which tier needs which sections? The "tier" scheme is assumed.
 - status: open
