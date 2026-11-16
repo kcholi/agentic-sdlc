@@ -164,7 +164,7 @@ Grills spec.md.
 - resolution: duplicate of S8
 
 ### S15 If the plan is accepted again before the batch's green commit, `sdlc batch green` is blocked, and the messages the spec leaves unchanged tell the builder to do exactly that
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
@@ -172,6 +172,8 @@ Grills spec.md.
 - why: After the red working commit, a new Departures line breaks the plan's hash. From then on, every edit gets the gate warning "Accept it again with /sdlc:next before the work goes on", and `sdlc next` prints `first: ... run sdlc accept plan`. If the author says yes mid-batch and the builder runs `sdlc accept plan`, the result is a non-working commit on top of the red working commit. working_run() then reports it as a block, and `sdlc batch green` refuses with "sits among the working commits". R24 gives the safe order, but the spec freezes the messages that push the builder the other way, and it never says what to do if the plan was already accepted early.
 - recommendation: Either let the gate and `next` wording change during the build stage, or have R24 and the build skill say plainly to ignore the mismatch warning until after green. Also add a failure-handling line for an acceptance made before green, and a test of that sequence.
 - stance: fix
+- resolution: New R27: a later acceptance refuses while build.has_working_commits() is true, telling the builder to finish the batch with sdlc batch green; R20 check 3 includes it; Approach explains the trap; R24 tells the builder to ignore the mismatch warnings until green; Testing and Must not change updated.
+- applied: yes
 
 ### S16 D2/R16 and R14 conflict for a code span inside an HTML comment, and the new template comments will hold exactly that
 - status: open
