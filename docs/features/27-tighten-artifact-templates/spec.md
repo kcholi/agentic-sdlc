@@ -1,0 +1,173 @@
+# Spec: Tighten the intent, spec and plan templates, and refuse acceptance with an open decision
+
+Issue #27. As of 2026-11-16. Answers [intent.md](intent.md).
+
+This spec is written in the shape it proposes: a Decisions section, a Contracts section, and requirements in "When X, the system shall Y" form.
+
+## Summary
+
+The three document templates gain the sections the intent asks for, and the `brainstorm`, `build` and `ship` skills say how to write and read them. One piece of code changes: `sdlc accept` refuses an intent, spec or plan that still holds the open-decision marker, and `sdlc advance` warns about one. Everything else stays guidance, held by the author and the grill.
+
+## Approach
+
+**Terms.** A *document* is an intent, a spec or a plan in a ticket's feature folder. The *marker* is the exact text `[NEEDS DECISION]`. A *departure* is any way the build differs from the accepted plan: a changed step, a changed test, a file the plan didn't list, or work the plan didn't describe. The *STE rules* are the writing rules this spec takes from the ASD-STE100 standard (see the Contracts section); the STE dictionary is not adopted.
+
+**Templates.** Each template keeps its present sections and gains the new ones in place. The guidance for each section stays a one- or two-line HTML comment, which the `brainstorm` skill removes when it writes the document. Templates don't repeat the writing rules: the `brainstorm` skill states them once, per document.
+
+**The marker check.** A new function in `sdlc/accept.py` scans a document's text and returns the lines that hold the marker as plain text. A mention of the marker inside an inline code span or a fenced code block is not plain text, so a document can talk about the marker without being refused. `accept()` calls the function and refuses while any line is returned. `advance()` calls it too, but only to warn: the draft still moves to its grill, which can help settle the question. The check reads the file; it doesn't change how a document is hashed or committed.
+
+**Departures.** During the build the plan is already accepted, so a new line in its Departures section changes its hash. This is wanted: the existing mismatch check (`sdlc next` prints `first:`, the gate hook warns, `sdlc ship` refuses) makes the author see each departure, and `sdlc accept plan` records their consent. The build skill puts the line in the batch that makes the departure, and runs `sdlc accept plan` after the batch's green commit, on the author's word. A departure that changes a requirement changes `spec.md` in the same batch, and the spec is accepted again the same way. The ship skill copies the Departures log into the summary.
+
+**The record of the decision.** This ticket is tier 3, which asks for an ADR. The repo has no ADR folder yet (issue #15), so the decision is recorded as a row in the "Decisions taken" table of `docs/design.md`, the repo's present record of decisions. Issue #15 moves it into an ADR with the others.
+
+## Decisions
+
+- **D1. Only the marker is enforced in code.** The sections and the writing rules are guidance. Rejected: a document linter in `sdlc accept` that checks for the tier's sections. It would refuse old-shape documents of tickets in flight, against the intent's constraint that old documents stay valid. Rejected: a separate `sdlc check` command; it adds a command surface that `sdlc accept` and `sdlc advance` already cover.
+- **D2. A marker inside an inline code span or a fenced code block doesn't count; one inside an HTML comment does.** A mention is written in backticks, as Markdown already marks literal text. Rejected: counting the marker only at the start of a line, which lets a marker in mid-sentence through. Rejected: counting it everywhere, which forces documents that discuss the marker to misspell it.
+- **D3. `sdlc advance` warns and does not refuse.** The grill can help settle an open decision, and `sdlc accept` still refuses at the grill's end. Rejected: refusing, which keeps the grill from helping. Rejected: no check at all, which sends an open decision to the reviewers unannounced.
+- **D4. A departure is signed off by accepting the plan again.** Rejected: leaving the Departures section out of the plan's content hash. It changes how every plan is hashed, and a departure would no longer need the author's consent.
+- **D5. The decision is recorded in `docs/design.md`, not in a new ADR folder.** Rejected: starting `docs/adr/` here, which pre-empts issue #15's choice of folder and form.
+- **D6. Fences follow CommonMark's reading in two ways and simplify a third.** A fence opens with three or more backticks or tildes, and closes with a run of the same character at least as long. A fence that is never closed runs to the end of the document, as a Markdown viewer shows it. Leading whitespace before a fence is ignored at any depth, so a fence inside a list item counts. Rejected: CommonMark's full indentation rules, which need list parsing for no gain here.
+- **D7. The writing rules live in the `brainstorm` skill only.** The skill writes every document, so one statement reaches every author. Rejected: a rules comment in each template section, which repeats the rules in three files and lengthens the templates against the intent's constraint.
+
+## Contracts
+
+**The marker check, in `sdlc/accept.py`:**
+
+```python
+MARKER = "[NEEDS DECISION]"
+
+def open_decisions(text: str) -> list[tuple[int, str]]:
+    """Each line that holds MARKER outside a code span or a fenced block,
+    as (line number from 1, the line with outer whitespace stripped)."""
+```
+
+**`sdlc accept <artifact>` refusal,** on stderr, exit code 1:
+
+```text
+sdlc: spec.md holds open decisions, so it can't be accepted:
+  line 14: - **D2.** [NEEDS DECISION] Which file name?
+  line 40: [NEEDS DECISION] What happens on a timeout?
+Settle each one, or write it as deferred to a later document, without the marker.
+```
+
+**`sdlc advance` warning,** on stderr, after the usual `stage:` line on stdout, exit code 0:
+
+```text
+sdlc: plan.md holds open decisions. The grill can help settle them, and `sdlc accept` refuses until they are:
+  line 22: [NEEDS DECISION] Which batch adds the hook?
+```
+
+**The intent template's headings,** in order: `## Problem`, `## Proposed outcome`, `## Affected users and systems`, `## Constraints`, `## Non-goals`, `## Open questions`.
+
+**The spec template's headings,** in order: `## Summary`, `## Approach`, `## Decisions`, `## Contracts`, `## Requirements`, `## Failure handling`, `## Testing`, `## Out of scope`, `## Risks`. Decisions are written `- **D1.**`, requirements `- **R1.**`.
+
+**The plan template's headings,** in order: `## Context`, `## What was found`, `## Batches`, `## The gate`, `## Decisions`, `## Departures`, `## How to revert`. A Departures entry is one line:
+
+```text
+- Batch 2: the test for R4 now uses a temporary repo. Why: the fixture shared state between tests. Affects: R4, step 3.
+```
+
+At acceptance the Departures section holds the single line `None.`
+
+**The STE rules,** as the `brainstorm` skill states them:
+
+1. One instruction, or one behaviour, per sentence.
+2. An instruction has 20 words at most. A description has 25 words at most.
+3. Active voice: name who or what acts.
+4. Instructions are in the imperative.
+5. One name for each thing, taken from the code or the glossary. No synonyms.
+6. Required behaviour uses "shall". No "should", "may", "appropriate", "as needed", "etc." or "and/or" in a requirement.
+
+**The descriptive rules:** one topic per paragraph, active voice where something acts, one name for each thing. No limit on sentence length.
+
+**Which rules apply:**
+
+| Document | STE rules | Descriptive rules | Exempt |
+| --- | --- | --- | --- |
+| Intent | | | All of it |
+| Spec | Requirements, Contracts, Failure handling | Summary, Approach, Decisions, Testing, Out of scope, Risks | |
+| Plan | All of it | | |
+
+## Requirements
+
+**Templates**
+
+- **R1.** The intent template shall hold the six headings of the Contracts section, in that order.
+- **R2.** The intent template's comments shall ask for numbers in constraints. They shall say that an intent longer than one screen means the issue should be split.
+- **R3.** The intent template's comment on Open questions shall say that a question left for a later document names that document and doesn't carry the marker.
+- **R4.** The spec template shall hold the nine headings of the Contracts section, in that order.
+- **R5.** The spec template's Decisions section shall show the form `- **D1.**`. Its comment shall ask each decision to name the alternative it rejected, and shall say that decision numbers are never reused.
+- **R6.** The spec template's comment on Contracts shall say that the section is optional, and that it gives the exact signatures, file formats and command output of each changed interface.
+- **R7.** The spec template's comment on Requirements shall give the form "When <trigger>, the system shall <behaviour>." It shall ask for the error cases, and for an example where a requirement could be read two ways.
+- **R8.** The spec template's comment on Out of scope shall ask for two things: what is not built, and what must not change.
+- **R9.** The plan template shall hold the seven headings of the Contracts section, in that order.
+- **R10.** The plan template's Context section shall be marked tier 1 only. It shall give the parts for a bug (observed, expected, root cause and how it was confirmed) and for a small change (the change, why, one acceptance criterion).
+- **R11.** The plan template's Departures section shall hold `None.` and a comment that gives the one-line form of an entry. The comment shall say that an entry is added in the batch that makes the departure.
+- **R12.** The summary template's comment on "What changed from the plan" shall ask for every entry in the plan's Departures section.
+
+**The marker check**
+
+- **R13.** When `open_decisions()` reads a line that holds the marker outside any code span or fenced block, the system shall return that line's number, counted from 1, and its text with outer whitespace stripped.
+- **R14.** When the marker is inside an inline code span, `open_decisions()` shall not return that line for it. A code span opens with a run of backticks and closes with the next run of the same length on the same line. Example: in ``a `[NEEDS DECISION]` b`` the marker doesn't count. In ``a `[NEEDS DECISION] b`` (no closing run) it counts.
+- **R15.** When the marker is inside a fenced code block, `open_decisions()` shall not return that line. The fence follows D6, and an unclosed fence runs to the end of the text.
+- **R16.** When the marker is inside an HTML comment, `open_decisions()` shall return that line.
+- **R17.** `open_decisions()` shall match the marker exactly, with its case. Example: `[needs decision]` and `[NEEDS DECISION ]` don't count.
+- **R18.** When `sdlc accept <artifact>` runs and `open_decisions()` returns lines for that document, the system shall refuse with the message of the Contracts section and exit code 1. The system shall change no file and make no commit.
+- **R19.** R18 shall apply to the intent, the spec and the plan, at every tier, on a first acceptance and on a second one after a change.
+- **R20.** `sdlc accept` shall run the marker check after its existing checks on the tier, the file, the stage and an unchanged document, and before the check that the grill is settled.
+- **R21.** When `sdlc advance` runs and `open_decisions()` returns lines for the draft, the system shall move the stage and commit the draft as it does today. It shall also print the warning of the Contracts section on stderr, and exit with code 0.
+
+**Skills and docs**
+
+- **R22.** The `brainstorm` skill shall state the STE rules, the descriptive rules and the table of which apply, as the Contracts section gives them. It shall not claim STE compliance.
+- **R23.** The `brainstorm` skill shall say when to write the marker: for a question the document itself must answer before acceptance. It shall say how to defer a question: name the later document that answers it, without the marker. Its self-check shall look for the marker before handing over.
+- **R24.** The `build` skill shall say, for a departure: add a line to the plan's Departures section in the batch that makes the departure, and stop for the author. After the batch's green commit, on the author's word, run `sdlc accept plan`. When the departure changes a requirement, change `spec.md` in the same batch, and accept the spec again the same way.
+- **R25.** The `ship` skill shall list every entry of the plan's Departures section under "What changed from the plan". It shall add any departure that the commits show and the log misses.
+- **R26.** `docs/design.md` shall describe the intent's six sections, the spec's Decisions and Contracts, the plan's Context and Departures, and the marker. Its "Decisions taken" table shall gain a row for the marker and the writing rules.
+
+## Failure handling
+
+- When the document can't be read as UTF-8, `sdlc accept` and `sdlc advance` shall stop with an error that names the file. They shall change no file.
+- When a document has a fence that never closes, the check shall skip every line after the fence. A marker after it doesn't count (D6).
+- When a backtick run has no closing run on its line, the check shall read the backticks as plain text. A marker after them counts (R14).
+- When `sdlc accept` refuses for the marker, the stage, the hashes and the grill records shall stay as they were. Running it again after the fix shall succeed with no other step.
+- When the build makes a departure and the author refuses it, the builder shall remove the Departures line and undo the departure before the batch's green commit.
+
+## Testing
+
+- **R1 to R12** are tested in `tests/test_templates.py`, by headings and their order, and by key phrases in the comments. The existing test `test_the_intent_template_has_the_playbooks_five_sections` is replaced by one for the six headings.
+- **R13 to R17** are unit tests of `open_decisions()` in `tests/test_accept.py`, one case per rule, with the examples above.
+- **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning.
+- **R22 to R25** are tested in `tests/test_templates.py` by key phrases: the marker in backticks in the `brainstorm` skill, "Departures" in the `build` and `ship` skills. Whether an agent follows the rules is not tested automatically; the grill and the author check that.
+- **R26** is checked by reading. `docs/design.md` has no test.
+
+## Out of scope
+
+**Not built:**
+
+- A check of a document's sections or headings in code (D1).
+- A `sdlc check` command (D1).
+- A grill reviewer that checks the writing rules.
+- The reference templates' metadata tables, gate sections, Part A / Part B split, iDesign sections, verification map table, escalation checklist and parallel groups.
+- An ADR folder (issue #15).
+- Migrating old documents, in this repo or another project.
+
+**Must not change:**
+
+- How a document is hashed, and the `Accepted:` footer of an acceptance commit.
+- The grill-settled check before acceptance, and the grill records.
+- `status.mismatches()`, and every place that uses it: `sdlc next`, the gate hook, the session-start line and `sdlc ship`.
+- Tier 0, which writes no documents.
+- The PR template and the issue template.
+- The behaviour of `sdlc accept` and `sdlc advance` for a document without the marker. The present tests of `tests/test_accept.py` pass unchanged.
+
+## Risks
+
+- **Every project that runs the plugin picks this up on its next update.** A document that quotes the marker in plain text, outside backticks, is now refused. That is unlikely before this change, since the marker is new. The refusal names the line, so it is noticed at once and fixed by adding backticks.
+- **A marker hidden after an unclosed fence is skipped** (D6). The rendered document shows that text as code, so the author sees the fence is wrong. The grill reads the document too.
+- **Departures add an acceptance step during the build.** A builder that forgets it is stopped by `sdlc ship`, which refuses while the plan's hash doesn't match.
+- **The writing rules are guidance only.** A document can break them and still be accepted. The grill and the author are the check; a later ticket can add a reviewer if that proves weak.
+- **The commits that change templates and skills are breaking** (`breaking_paths`). Projects see the change in the release notes.
+- **Undoing it:** revert the ticket's commits. Documents written in the new shape stay readable: extra sections do no harm, and the marker becomes plain text again.
+- **The decision record:** a row in the "Decisions taken" table of `docs/design.md` (D5), moved into an ADR by issue #15.
