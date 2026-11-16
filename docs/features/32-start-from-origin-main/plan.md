@@ -45,7 +45,9 @@ From `.claude/sdlc.yaml`, in order: `uv run ruff check`, then `uv run pytest -q`
 
 ## Decisions
 
-- **Fetch only `origin`, and only the one branch** (`git fetch origin main`). The alternative, fetching every remote, is slower and touches branches the work doesn't need.
+- **Fetch only `origin`, and only the one branch** (`git fetch origin +refs/heads/main:refs/remotes/origin/main`, with an explicit refspec, so `origin/main` is updated even in a single-branch clone or one with a custom fetch refspec). The alternative, fetching every remote, is slower and touches branches the work doesn't need.
+- **The fetch can't prompt or hang**: `GIT_TERMINAL_PROMPT=0` and a 30-second timeout, and a timeout counts as a failed fetch. The warning carries all of git's error text.
+- **The "branch already exists" check runs before the fetch**, so a start that must fail doesn't wait on the network.
 - **A failed fetch warns and goes on**, as the issue says. The alternative, refusing to start, would block work offline.
 - **`--no-track` is on for an explicit `--base` too**, so every branch `sdlc start` makes has no upstream until its first push.
 - **No change to the triage skill**, for the reason under "What was found".
