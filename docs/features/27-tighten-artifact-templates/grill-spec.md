@@ -138,13 +138,15 @@ Grills spec.md.
 - applied: yes
 
 ### S12 What is "the playbook", and what are the "reference templates"?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md "Out of scope" (Not built); intent "Problem" and "Affected users and systems"
 - why: "The reference templates' metadata tables, gate sections, Part A / Part B split, iDesign sections ..." names things the spec never introduces. A newcomer can't tell what they are or where they are. "The gate" is also a plan heading and a hook name in CLAUDE.md, so it has two senses.
 - recommendation: Add one line saying what the reference templates are and where they are. Keep "The gate" for one sense, or say that the heading and the hook differ.
+- resolution: Out of scope says what the reference templates are and where; the plan headings contract says The gate section lists the gate commands and is not the gate hook.
+- applied: yes
 
 ### S13 Where is the "`feature` fixture", and what is the "summary template"?
 - status: open

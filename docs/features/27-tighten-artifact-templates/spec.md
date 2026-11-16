@@ -94,7 +94,7 @@ sdlc: plan.md holds open decisions. The grill can help settle them, and `sdlc ac
 
 **The spec template's headings,** in order: `## Summary`, `## Approach`, `## Decisions`, `## Contracts`, `## Requirements`, `## Failure handling`, `## Testing`, `## Out of scope`, `## Risks`. Decisions are written `- **D1.**`, requirements `- **R1.**`.
 
-**The plan template's headings,** in order: `## Context`, `## What was found`, `## Batches`, `## The gate`, `## Decisions`, `## Departures`, `## How to revert`. A Departures entry is one line:
+**The plan template's headings,** in order: `## Context`, `## What was found`, `## Batches`, `## The gate`, `## Decisions`, `## Departures`, `## How to revert`. `## The gate` lists the gate commands each batch must pass; it is not the gate hook, which blocks source edits before the plan is accepted. A Departures entry is one line:
 
 ```text
 - Batch 2: the test for R4 now uses a temporary repo. Why: the fixture shared state between tests. Affects: R4, step 3.
@@ -232,7 +232,7 @@ At acceptance the Departures section holds the single line `None.`
 - A check of a document's sections or headings in code (D1).
 - A `sdlc check` command (D1).
 - A grill reviewer that checks the writing rules.
-- The reference templates' metadata tables, gate sections, Part A / Part B split, iDesign sections, verification map table, escalation checklist and parallel groups.
+- Parts of the *reference templates*: a set of document templates for the AI-native SDLC playbook, kept outside this repo, that issue #27 compared with these. Not taken: their metadata tables, gate sections, Part A / Part B split, iDesign sections, verification map table, escalation checklist and parallel groups.
 - An ADR folder (issue #15).
 - Migrating old documents, in this repo or another project.
 
