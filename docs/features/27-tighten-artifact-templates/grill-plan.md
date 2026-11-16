@@ -56,13 +56,15 @@ Grills plan.md.
 - applied: yes
 
 ### P5 The R4 and R9 heading tests don't say what they assert
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 3 Tests, `test_the_spec_template_has_its_nine_sections_in_order` and `test_the_plan_template_has_its_seven_sections_in_order`
 - why: Both are listed only as "proves R4" and "proves R9". The R1 test spells out its assertion, and only by analogy do these two compare `headings()` with the spec's Contracts lists.
 - recommendation: State it: `headings("spec.md")` equals the nine Contracts headings in order, and `headings("plan.md")` equals the seven.
+- resolution: The R4 and R9 tests say they compare headings() with the nine and seven Contracts headings, in order.
+- applied: yes
 
 ### P6 "The comment under the first line" of the plan template is under line 3, not line 1
 - status: open

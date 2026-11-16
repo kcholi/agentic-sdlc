@@ -250,12 +250,12 @@ This plan is written in the shape the spec proposes, with a Departures section.
   - `test_the_intent_template_has_its_six_sections_in_order` proves R1: `headings("intent.md")` equals the six headings of the spec's Contracts, in order.
   - `test_the_intent_template_asks_for_numbers_and_a_split` proves R2: the Constraints section holds `"numbers"`; the template holds `"one screen"` and `"split"`.
   - `test_the_intent_template_defers_without_the_marker` proves R3: the Open questions section holds `"later document"` and ``"`[NEEDS DECISION]`"``.
-  - `test_the_spec_template_has_its_nine_sections_in_order` proves R4.
+  - `test_the_spec_template_has_its_nine_sections_in_order` proves R4: `headings("spec.md")` equals the nine headings of the spec's Contracts, in order.
   - `test_the_spec_template_numbers_its_decisions` proves R5: the Decisions section holds `"- **D1.**"`, `"rejected"` and `"Never reuse"`.
   - `test_the_spec_template_has_an_optional_contracts_section` proves R6: the Contracts section holds `"Optional"`, `"signatures"`, `"file formats"` and `"command output"`.
   - `test_the_spec_template_gives_the_requirement_form` proves R7: the Requirements section holds `"When <trigger>, the system shall <behaviour>."`, `"error cases"` and `"read two ways"`.
   - `test_the_spec_template_asks_what_must_not_change` proves R8: the Out of scope section holds `"Not built"` and `"Must not change"`.
-  - `test_the_plan_template_has_its_seven_sections_in_order` proves R9.
+  - `test_the_plan_template_has_its_seven_sections_in_order` proves R9: `headings("plan.md")` equals the seven headings of the spec's Contracts, in order.
   - `test_the_plan_template_has_a_tier_1_context` proves R10: the Context section holds `"Tier 1 only; delete this section at tiers 2 and 3."`, `"Observed"`, `"Expected"`, `"Root cause"`, `"confirmed"`, `"Change"`, `"Why"` and `"Acceptance criterion"`.
   - `test_the_plan_template_has_a_departures_log` proves R11: among the raw lines of `templates/plan.md` between `## Departures` and `## How to revert`, one is exactly `"None."`. The Departures section also holds `"in the batch that makes it"`, ``"replaces `None.`"`` and `"comes back"`.
   - `test_the_summary_template_asks_for_the_departures` proves R12: the "What changed from the plan" section holds `"Departures section"`.
