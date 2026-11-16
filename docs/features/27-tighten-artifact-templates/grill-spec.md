@@ -43,7 +43,7 @@ Grills spec.md.
 - applied: yes
 
 ### S4 What are the "existing checks" and the "existing mismatch check" that the design depends on?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
@@ -51,6 +51,8 @@ Grills spec.md.
 - why: "the existing mismatch check (`sdlc next` prints `first:`, the gate hook warns, `sdlc ship` refuses)" and "its existing checks on the tier, the file, the stage and an unchanged document" are named but not described. The text never says what is compared with what, or what "unchanged document" means. Without that, the Departures design and the check order in R20 can't be followed or tested.
 - recommendation: State in a sentence what `status.mismatches()` compares (the plan's hash at acceptance against its hash now). List the accept checks in order, so R20 has a position to refer to.
 - stance: fix
+- resolution: Terms now say what the content hash is and what status.mismatches() compares, and name its three users; R20 lists accept's five checks in order, with the marker check as the new fourth.
+- applied: yes
 
 ### S5 What does "accepted" mean, and how does `sdlc accept plan` re-accept a plan?
 - status: open

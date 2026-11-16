@@ -17,6 +17,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 - A *departure* is any way the build differs from the accepted plan: a changed step, a changed test, a file the plan didn't list, or work the plan didn't describe.
 - The *STE rules* are the writing rules this spec takes from the ASD-STE100 standard (see the Contracts section). The STE dictionary is not adopted.
 - The *grill* is the stage where reviewer agents with fresh context test a document before it is accepted. At tier 3 the spec is grilled, then the plan. At tier 2 one grill runs after the plan, on the spec and the plan together. Tiers 0 and 1 have no grill. A grill's findings are kept in its *grill record*, `grill-spec.md` or `grill-plan.md` in the feature folder.
+- When a document is accepted, its *content hash* (the first 16 hex digits of the file's SHA-256) is stored under `accepted:` in the ticket's `status.yaml`. `status.mismatches()` compares each stored hash with the file's hash now, and returns the documents that differ. Three places use it: `sdlc next` prints a `first:` line, the gate hook warns on each edit, and `sdlc ship` refuses.
 - A grill is *settled* when `grill.blocking()` in `sdlc/grill.py` returns nothing: no open blocker or major finding, and no reviewer left unrun.
 
 **Templates.** Each template keeps its present sections and gains the new ones in place. The guidance for each section stays a one- or two-line HTML comment, which the `brainstorm` skill removes when it writes the document. Templates don't repeat the writing rules: the `brainstorm` skill states them once, per document.
@@ -122,7 +123,12 @@ At acceptance the Departures section holds the single line `None.`
 - **R17.** `open_decisions()` shall match the marker exactly, with its case. Example: `[needs decision]` and `[NEEDS DECISION ]` don't count.
 - **R18.** When `sdlc accept <artifact>` runs and `open_decisions()` returns lines for that document, the system shall refuse with the message of the Contracts section and exit code 1. The system shall change no file and make no commit.
 - **R19.** R18 shall apply to the intent, the spec and the plan, at every tier, on a first acceptance and on a second one after a change.
-- **R20.** `sdlc accept` shall run the marker check after its existing checks on the tier, the file, the stage and an unchanged document, and before the check that the grill is settled (`grill.blocking()`).
+- **R20.** `sdlc accept` shall run its checks in this order, and stop at the first that fails. Only check 4 is new.
+  1. The ticket's tier has this document.
+  2. The document's file exists.
+  3. On a first acceptance, the stage is the one where this document is accepted. On a later acceptance, `status.mismatches()` lists the document.
+  4. The marker check (R18).
+  5. On a first acceptance at a stage that has a grill, the grill is settled (`grill.blocking()` returns nothing).
 - **R21.** When `sdlc advance` runs and `open_decisions()` returns lines for the draft, the system shall move the stage and commit the draft as it does today. It shall also print the warning of the Contracts section on stderr, and exit with code 0.
 
 **Skills and docs**
