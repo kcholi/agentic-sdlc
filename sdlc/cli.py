@@ -193,6 +193,11 @@ def cmd_commit_check(args: argparse.Namespace) -> int:
     return _report(problems)
 
 
+FETCH_HINT = (
+    "If a commit that names another ticket isn't yours, run `git fetch` and push again. If it is yours, fix its footer."
+)
+
+
 def cmd_pre_push(args: argparse.Namespace) -> int:
     root = _root()
     cfg = config.load(root)
@@ -228,14 +233,19 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
                 )
                 continue
             ticket = ticket or remote_ticket
+        if remote_ref in commits.BASE_REFS:
+            # A push to a base branch is judged as a push of that branch: its commits are for many tickets.
+            ticket = None
+        known = ["--remotes", *commits.base_refs(root, local_ref, remote_ref)]
         if remote_sha != commits.ZERO:
-            shas = commits.commits_in(root, f"{remote_sha}..{local_sha}")
-        else:
-            known = ["--remotes", *commits.base_refs(root, local_ref)]
-            shas = commits.commits_in(root, local_sha, "--not", *known)
+            known += ["--ignore-missing", remote_sha]
+        shas = commits.commits_in(root, local_sha, "--not", *known)
         for sha in shas:
             problems += commits.check_commit(root, sha, ticket, cfg)
-    return _report(problems)
+    code = _report(problems)
+    if code != 0 and any(commits.WRONG_TICKET in problem for problem in problems):
+        print(FETCH_HINT, file=sys.stderr)
+    return code
 
 
 def cmd_hooks(args: argparse.Namespace) -> int:

@@ -436,6 +436,157 @@ def test_pre_push_stops_on_a_bad_require_ticket(repo: Path):
     assert "require_ticket" in result.stderr
 
 
+def remote(repo: Path, name: str, sha: str) -> None:
+    """A remote-tracking ref, as a fetch would leave it."""
+    git(repo, "update-ref", f"refs/remotes/origin/{name}", sha)
+
+
+def caught_up(repo: Path, how: str, fetched: bool = True) -> tuple[str, str]:
+    """Branch 34-x pushed at its first commit, then main gains a commit for #12 and 34-x
+    takes it in by `rebase` or `merge`. Returns the old remote tip and main's commit."""
+    old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    git(repo, "switch", "-q", "main")
+    m = commit(repo, "feat: other\n\nRefs: #12", "m.txt")
+    if fetched:
+        remote(repo, "main", m)
+    git(repo, "switch", "-q", "34-x")
+    if how == "rebase":
+        git(repo, "rebase", "-q", "main")
+    else:
+        git(repo, "merge", "-q", "--no-edit", "main")
+    return old, m
+
+
+def push_34(repo: Path, old: str):
+    head = git(repo, "rev-parse", "HEAD")
+    return sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/34-x", old))
+
+
+def test_pre_push_after_a_rebase_onto_main_passes(repo: Path):
+    old, _ = caught_up(repo, "rebase")
+    assert push_34(repo, old).returncode == 0
+
+
+def test_pre_push_after_merging_main_passes(repo: Path):
+    old, _ = caught_up(repo, "merge")
+    assert push_34(repo, old).returncode == 0
+
+
+def test_pre_push_after_a_rebase_onto_an_unfetched_local_main_passes(repo: Path):
+    old, _ = caught_up(repo, "rebase", fetched=False)
+    assert push_34(repo, old).returncode == 0
+
+
+def test_pre_push_leaves_out_a_commit_only_a_remote_branch_has(repo: Path):
+    old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    git(repo, "switch", "-q", "-c", "12-y", "main")
+    o = commit(repo, "feat: other\n\nRefs: #12", "o.txt")
+    remote(repo, "12-y", o)
+    git(repo, "switch", "-q", "34-x")
+    git(repo, "merge", "-q", "--no-edit", "12-y")
+    git(repo, "branch", "-q", "-D", "12-y")
+    assert push_34(repo, old).returncode == 0
+
+
+def test_pre_push_after_a_rebase_still_refuses_an_own_bad_commit(repo: Path):
+    old, m = caught_up(repo, "rebase")
+    commit(repo, "not conventional\n\nRefs: #34")
+    result = push_34(repo, old)
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+    assert m[:7] not in result.stderr
+
+
+def test_pre_push_after_a_merge_still_refuses_an_own_wrong_ticket_commit(repo: Path):
+    old, m = caught_up(repo, "merge")
+    w = commit(repo, "feat: misfiled\n\nRefs: #12")
+    result = push_34(repo, old)
+    assert result.returncode == 1
+    assert w[:7] in result.stderr
+    assert m[:7] not in result.stderr
+    assert "git fetch" in result.stderr.strip().splitlines()[-1]
+
+
+def test_pre_push_judges_own_commits_when_the_old_tip_is_unknown(repo: Path):
+    branch_with_commit(repo, "34-x", "not conventional\n\nRefs: #34")
+    result = push_34(repo, "1234567890" * 4)
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+
+
+def test_pre_push_suggests_a_fetch_for_another_tickets_commit(repo: Path):
+    old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    commit(repo, "feat: other\n\nRefs: #12")
+    result = push_34(repo, old)
+    assert result.returncode == 1
+    hint = result.stderr.rstrip().splitlines()[-1]
+    assert "git fetch" in hint
+    assert not hint.startswith(" ")
+    assert "fix its footer" in hint
+
+
+def test_pre_push_gives_no_fetch_hint_for_other_problems(repo: Path):
+    old = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    commit(repo, "not conventional\n\nRefs: #34")
+    result = push_34(repo, old)
+    assert result.returncode == 1
+    assert "git fetch" not in result.stderr
+
+
+def test_pre_push_of_main_still_judges_its_new_commits(repo: Path):
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, "main", old)
+    head = commit(repo, "not conventional")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/main", head, "refs/heads/main", old))
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+
+
+def test_pre_push_of_a_branch_to_main_judges_local_mains_unpushed_commits(repo: Path):
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, "main", old)
+    commit(repo, "not conventional", "m.txt")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/main", old))
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+
+
+def test_pre_push_of_a_branch_to_main_passes_commits_for_any_ticket(repo: Path):
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, "main", old)
+    commit(repo, "feat: other\n\nRefs: #12", "m.txt")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/main", old))
+    assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_of_a_branch_to_a_new_main_asks_for_no_ticket(repo: Path):
+    commit(repo, "feat: other\n\nRefs: #12", "m.txt")
+    commit(repo, "feat: bare", "m.txt")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/main"))
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("base", ["main", "master"])
+def test_pre_push_of_a_branch_to_a_base_judges_form_but_no_ticket(repo: Path, base: str):
+    """Accepted: a push straight to a base branch is judged as that branch, with no ticket."""
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, base, old)
+
+    def push(sha: str):
+        line = push_line("refs/heads/34-x", sha, f"refs/heads/{base}", old)
+        return sdlc("pre-push", cwd=repo, stdin=line)
+
+    misfiled = push(branch_with_commit(repo, "34-x", "feat: misfiled\n\nRefs: #12"))
+    assert misfiled.returncode == 0, misfiled.stderr
+    bad = push(commit(repo, "not conventional"))
+    assert bad.returncode == 1
+    assert "not conventional" in bad.stderr
+    assert "misfiled" not in bad.stderr
+
+
 def test_hooks_install_then_git_runs_them(feature: Path):
     repo = feature.parents[2]
     git(repo, "config", "--unset", "core.hooksPath")

@@ -53,6 +53,9 @@ def is_breaking(message: str) -> bool:
     return marked or re.search(r"^BREAKING CHANGE: \S", _body(message), re.MULTILINE) is not None
 
 
+WRONG_TICKET = "the `Refs:` footer doesn't name this branch's ticket"
+
+
 def check(message: str, ticket: str | None, changed: list[str], cfg: dict[str, Any]) -> list[str]:
     """What is wrong with a message, as sentences. An empty list means nothing."""
     header = _header(message)
@@ -67,7 +70,7 @@ def check(message: str, ticket: str | None, changed: list[str], cfg: dict[str, A
         if not named:
             problems.append(f"no ticket: add the footer `Refs: {wanted}`")
         elif wanted not in named:
-            problems.append(f"the `Refs:` footer doesn't name this branch's ticket, {wanted}")
+            problems.append(f"{WRONG_TICKET}, {wanted}")
     hit = next((path for path in changed if globs.matches_any(path, cfg["breaking_paths"])), None)
     if hit and not is_breaking(message):
         problems.append(
@@ -123,11 +126,16 @@ def check_commit(
     return [f"{lead}: {problem}" for problem in problems]
 
 
-def base_refs(root: Path, pushed: str) -> list[str]:
-    """Local base branches whose commits a first push of another branch doesn't answer for."""
+BASE_REFS = ("refs/heads/main", "refs/heads/master")
+
+
+def base_refs(root: Path, *pushed: str) -> list[str]:
+    """Local base branches whose commits a push of another branch doesn't answer for.
+
+    `pushed` holds the refs a push touches, local and remote: a base branch among them is left out.
+    """
     out = []
-    for name in ("main", "master"):
-        ref = f"refs/heads/{name}"
-        if ref != pushed and _git(root, "rev-parse", "--verify", "--quiet", ref):
+    for ref in BASE_REFS:
+        if ref not in pushed and _git(root, "rev-parse", "--verify", "--quiet", ref):
             out.append(ref)
     return out
