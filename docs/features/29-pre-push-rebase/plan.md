@@ -62,6 +62,30 @@ Issue #29. As of 2026-11-16. Builds [spec.md](spec.md).
   5. Run the gate.
   6. Commit message: `fix(pre-push): leave out commits already on main or a remote branch`.
 
+## Changes after the code review
+
+Three rounds of `/code-review` on PR #31 changed what batch 1 built. Batch 1 above is left as it was built. These changes are built too, in three commits, each with its tests seen to fail first where it changed the hook.
+
+- **`fix(pre-push): judge local main's commits on a push to main`:**
+  - `sdlc/commits.py`: `base_refs(root, *pushed)` takes every ref the push touches and leaves out a base branch among them. `is_commit` is removed.
+  - `sdlc/cli.py`, `cmd_pre_push`: `known = ["--remotes", *commits.base_refs(root, local_ref, remote_ref)]`, then `if remote_sha != commits.ZERO: known += ["--ignore-missing", remote_sha]`. `--ignore-missing` makes `git rev-list` drop an old tip the local repository doesn't have, which is what `is_commit` was for.
+  - `sdlc/cli.py`, `FETCH_HINT`: not indented, and reworded to cover an own commit:
+
+    ```python
+    FETCH_HINT = (
+        "If a commit that names another ticket isn't yours, run `git fetch` and push again. If it is yours, fix its footer."
+    )
+    ```
+
+  - Test `test_pre_push_of_a_branch_to_main_judges_local_mains_unpushed_commits` proves R9: `old = git rev-parse HEAD` on `main`, `remote(repo, "main", old)`, `commit(repo, "not conventional", "m.txt")`, then `head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")`. The push of `refs/heads/34-x` to `refs/heads/main` from `old` returns 1, and its stderr contains `not conventional`.
+- **`fix(pre-push): judge a push to main as a push of main`:**
+  - `sdlc/commits.py`: new constant `BASE_REFS = ("refs/heads/main", "refs/heads/master")`, which `base_refs` loops over.
+  - `sdlc/cli.py`, `cmd_pre_push`: after the ticket is worked out, `if remote_ref in commits.BASE_REFS: ticket = None`.
+  - Tests that prove R10: `test_pre_push_of_a_branch_to_main_passes_commits_for_any_ticket` (the R9 setup with `feat: other\n\nRefs: #12` on local `main`; returns 0) and `test_pre_push_of_a_branch_to_a_new_main_asks_for_no_ticket` (no `origin/main` and a zero old tip, with a `Refs: #12` commit and a commit with no footer on local `main`; returns 0, and stderr doesn't contain `ticket`).
+  - `test_pre_push_suggests_a_fetch_for_another_tickets_commit` also asserts that the hint doesn't start with a space and contains `fix its footer` (R6).
+- **`test(pre-push): pin how a push to a base branch is judged`:**
+  - `test_pre_push_of_a_branch_to_a_base_passes_an_own_misfiled_commit`, run for `main` and `master`, proves R10's accepted trade-off: `34-x` with one commit `feat: misfiled\n\nRefs: #12`, pushed to `refs/heads/<base>` with a zero old tip, returns 0.
+
 ## The gate
 
 From `.claude/sdlc.yaml`, in order: `uv run ruff check`, then `uv run pytest -q`. CI also runs `uv run ruff format --check`: run it before the commit too.
@@ -70,4 +94,6 @@ From `.claude/sdlc.yaml`, in order: `uv run ruff check`, then `uv run pytest -q`
 
 - **Recognising the wrong-ticket problem:** **a constant `WRONG_TICKET` in `commits`, shared by `check` and `cmd_pre_push`.** The alternative is to have `check_commit` return structured problems (a kind and a text), which changes every caller for one hint.
 - **Where the hint is printed:** **in `cmd_pre_push`, after `_report`.** The alternative, a `hint` argument on `_report`, is a wider change for one caller.
+- **The unknown old tip:** **`git rev-list --ignore-missing`, not a separate `is_commit` check.** Batch 1 built `is_commit`. The review showed the option does the same in one git call.
+- **A push to a base branch:** **judged with no ticket, by the remote ref's name (`main` or `master`).** The alternative, keeping the local branch's ticket, refuses local `main`'s commits for other tickets on `34-x:main`. A general rule that takes the ticket from the destination for any shared branch is left to #35.
 - **One batch:** **the known-refs rule and the hint go in one commit.** They are small, touch the same function, and share the tests' setup. Splitting them would give two commits that each change `cmd_pre_push`.
