@@ -368,7 +368,7 @@ Grills spec.md.
 - applied: yes
 
 ### S32 A ticket in flight whose plan has the old shape has no Departures section for the builder to write to or the ship skill to read
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 2
@@ -376,6 +376,8 @@ Grills spec.md.
 - why: The intent names four projects that pick up the update with tickets in flight. A ticket already at `build` has an accepted plan from the old template, with no `## Departures` and no `None.`. R24 tells the builder to "add a line to the plan's Departures section", and R25 tells ship to "list every entry of the plan's Departures section". Neither says what to do when the section doesn't exist. So one builder adds a heading (and where?), another falls back to the old skill's "note it for the summary", and ship lists nothing. The first departure on such a ticket will hit this.
 - recommendation: State the rule for a plan with no Departures section. For example, the builder adds `## Departures` before `## How to revert` (or at the end) with the first entry, in the same batch, and the plan is accepted again as usual. Also say that ship treats a missing section as `None.`.
 - stance: fix
+- resolution: R24 says where the builder adds a Departures section to an old-shape plan (before How to revert, or at the end); R25 says ship counts a missing section as None.
+- applied: yes
 
 ### S33 An escaped backtick opens a code span under R14, which can hide a real marker
 - status: open
