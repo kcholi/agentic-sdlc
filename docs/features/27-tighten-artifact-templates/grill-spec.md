@@ -470,13 +470,15 @@ Grills spec.md.
 - applied: yes
 
 ### S40 Are "second acceptance" and "later acceptance" the same thing?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 3
 - targets: spec.md R19 ("on a second one after a change"), Testing ("a second acceptance"), Terms ("later acceptance")
 - why: Terms defines a *later acceptance*, meaning one made while an `accepted:` entry exists. R19 and the Testing section call it a "second" acceptance. A reader can't tell whether a third acceptance is covered.
 - recommendation: Use "later acceptance" throughout.
+- resolution: R19 and Testing say later acceptance, as Terms define it.
+- applied: yes
 
 ### S41 Is the summary template one of the "three document templates" or a fourth?
 - status: open
