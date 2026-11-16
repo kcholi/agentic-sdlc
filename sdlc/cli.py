@@ -275,14 +275,6 @@ def cmd_labels(args: argparse.Namespace) -> int:
         remote.ensure_labels()
         print("labels: tier:0 to tier:3 and one per stage are in place")
         return 0
-    if args.action == "set":
-        if args.issue is None or args.tier is None or args.stage is None:
-            raise UsageError("`labels set` needs --issue, --tier and --stage")
-        if args.stage not in status.STAGES:
-            raise UsageError(f"`{args.stage}` is not a stage: {status.STAGES}")
-        remote.set_labels(args.issue, args.tier, args.stage)
-        print(f"labels: issue {args.issue} carries tier:{args.tier} and stage:{args.stage}")
-        return 0
     found = lookup.locate(root)
     if found.folder is None:
         raise UsageError("this branch has no feature folder to sync labels from")
@@ -509,8 +501,8 @@ def cmd_ship(args: argparse.Namespace) -> int:
     if data["stage"] != "review":
         now = data["stage"]
         raise UsageError(f"shipping closes the review stage, and the ticket is at `{now}`")
-    tier_zero = data["tier"] == 0
-    if not tier_zero and not (folder / "summary.md").is_file():
+    has_summary = (folder / "summary.md").is_file()
+    if data["tier"] != 0 and not has_summary:
         raise UsageError(f"summary.md isn't in {folder.name}/ yet. Write it first.")
     changed = status.mismatches(data, folder)
     if changed:
@@ -523,7 +515,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
 
     status.set_stage(data, "done")
     status.save(folder, data)
-    message = "docs: ship the tier-0 work\n" if tier_zero else "docs: summary of the work\n"
+    message = "docs: summary of the work\n" if has_summary else "docs: ship the tier-0 work\n"
     accept._commit(root, folder, ["summary.md", status.FILE], message, data["issue"])
     branch = lookup.current_branch(root)
     if not args.no_push:
@@ -541,10 +533,10 @@ def cmd_ship(args: argparse.Namespace) -> int:
     except tracker.TrackerError as error:
         print(f"sdlc: GitHub wasn't updated ({error}). Mark the PR ready by hand.",
               file=sys.stderr)  # fmt: skip
-    if tier_zero:
-        print("shipped: the gates pass, and the PR is ready for the author")
-    else:
+    if has_summary:
         print("shipped: the gates pass, the summary is committed, and the PR is ready for the author")
+    else:
+        print("shipped: the gates pass, and the PR is ready for the author")
     print(f"stage: {data['stage']}")
     return 0
 
@@ -624,10 +616,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--body")
 
     sub = add("labels", cmd_labels, "create the tier and stage labels, or sync a ticket's")
-    sub.add_argument("action", choices=["ensure", "sync", "set"])
-    sub.add_argument("--issue")
-    sub.add_argument("--tier", type=int)
-    sub.add_argument("--stage")
+    sub.add_argument("action", choices=["ensure", "sync"])
 
     sub = add("accept", cmd_accept, "accept an artifact: one commit with its hash and a footer")
     sub.add_argument("artifact", choices=list(status.ARTIFACTS))

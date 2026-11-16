@@ -103,11 +103,12 @@ def test_the_last_batch_at_tier_zero_moves_it_to_review_without_a_plan(repo: Pat
     assert not (folder / "plan.md").exists()
 
 
-def test_ship_at_tier_zero_needs_no_summary(repo: Path, gh):
+def test_ship_at_tier_zero_needs_no_summary(repo: Path, gh, tmp_path_factory):
     folder = tier_zero(repo)
     to_review(folder)
-    (repo / "pr-body.md").write_text("Closes #34\n\n## Testing\nran it\n")
-    out = ok("ship", "--pr-body", "pr-body.md", "--no-push", cwd=repo)
+    body = tmp_path_factory.mktemp("body") / "pr-body.md"
+    body.write_text("Closes #34\n\n## Testing\nran it\n")
+    out = ok("ship", "--pr-body", str(body), "--no-push", cwd=repo)
     assert status.load(folder)["stage"] == "done"
     assert git(repo, "log", "-1", "--format=%B").splitlines()[0] == "docs: ship the tier-0 work"
     files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
@@ -115,13 +116,16 @@ def test_ship_at_tier_zero_needs_no_summary(repo: Path, gh):
     assert ["pr", "ready", "34-typo"] in gh()
     assert "shipped: the gates pass, and the PR is ready for the author" in out
     assert "summary" not in out
+    assert git(repo, "status", "--porcelain") == ""
 
 
 def test_ship_at_tier_zero_commits_a_summary_that_is_there(repo: Path, gh):
     folder = tier_zero(repo)
     to_review(folder)
     (folder / "summary.md").write_text("# Summary\n")
-    ok("ship", "--no-push", cwd=repo)
+    out = ok("ship", "--no-push", cwd=repo)
+    assert git(repo, "log", "-1", "--format=%B").splitlines()[0] == "docs: summary of the work"
+    assert "the summary is committed" in out
     files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
     assert sorted(files) == ["docs/features/34-typo/status.yaml", "docs/features/34-typo/summary.md"]
     assert git(repo, "status", "--porcelain") == ""

@@ -17,14 +17,16 @@ Until this plugin's review stage exists, no reviewer has read the diff. Say so t
 
 ## 2. Write the summary
 
-**At tier 0** there is no `summary.md`, so don't write one. Still do the Evidence step below: run the project's gate commands and keep their output for the PR description.
+**Evidence, at every tier:** run the project's gate commands now and keep their output. Not "the tests pass": the output. It goes in the PR description, and at tiers 1 to 3 in the summary too.
 
-Write `summary.md` in the ticket's folder, from `${CLAUDE_PLUGIN_ROOT}/templates/summary.md`:
+**At tier 0** there is no `summary.md`. Don't write one: go to section 3.
+
+**At tiers 1 to 3,** write `summary.md` in the ticket's folder, from `${CLAUDE_PLUGIN_ROOT}/templates/summary.md`:
 
 - **What was built:** one or two lines for each batch.
 - **What changed from the plan:** every departure and its reason. Compare the commits with `plan.md`; don't rely on memory.
 - **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, and each deferred branch in the grill records (`grill-spec.md`, `grill-plan.md`, or an old `grill.md`), by name.
-- **Evidence:** run the project's gate commands now and paste their output. Not "the tests pass": the output.
+- **Evidence:** paste the gate output from above.
 
 ## 3. Write the PR's description
 

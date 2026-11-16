@@ -223,7 +223,7 @@ Each batch in `plan.md` carries one of three marks:
 - **`after`:** the tests can't exist before the code. This project's golden files are the example: they are generated from output.
 - **`none`:** nothing to test, such as a docs batch or catalog data that a lint already covers.
 
-`after` and `none` each need a reason in the plan. T0 has no plan: its one batch is `none` unless the author asks for tests, and the tier is the reason, since T0 work leaves the product's behaviour unchanged.
+`after` and `none` each need a reason in the plan. T0 has no plan: its one batch is `none` unless the author asks for tests, and the tier is the reason: work is triaged as T0 only when it isn't expected to change the product's behaviour. If it turns out to, as a dependency bump can, the build stops and the ticket is re-triaged.
 
 `build` works a `red-first` batch in this order:
 

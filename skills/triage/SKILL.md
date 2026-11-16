@@ -24,6 +24,8 @@ If `.claude/sdlc.yaml` doesn't exist, stop and tell the author to run `/sdlc:ini
 
 If the folder for this issue already exists, this is a re-triage: go to section 7.
 
+If a branch for this issue exists but has no folder (a tier-0 branch made before tier 0 kept a folder), `sdlc start` refuses it because the branch name is taken. Start it with a new slug and `--base <the old branch>`, so the old branch's commits carry over, and tell the author to delete the old branch afterwards.
+
 **A project that requires a ticket.** When `.claude/sdlc.yaml` has `require_ticket: true`, a source edit or a push on a branch with no ticket is refused, and the message points here. Triage is the way out: it makes the branch `<issue>-<slug>`. `sdlc start` also refuses a number that is not an open issue. Only the author, not Claude, opens the gate early, with `/sdlc:bypass <reason>`.
 
 **Does this continue a ticket that is already open?** A later batch of a feature, its closing step, a follow-up the plan already listed: these belong to that ticket. Don't give them a tier of their own. Tell the author which ticket it belongs to, and that the work goes on there with `/sdlc:next`. If the open ticket's plan doesn't cover it, the plan changes, in that ticket.
