@@ -527,13 +527,15 @@ Grills spec.md.
 - applied: yes
 
 ### S45 D6 says the reduced rules differ from CommonMark "in one way", but R14 and R15 differ in more
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: spec.md D6, R14 ("the next run of exactly the same length on the same line"), R15 (prefix holds only whitespace and list markers)
 - why: A code span that CommonMark lets run across a line break is plain text here, so a mention wrapped over two lines is refused. A fence inside a blockquote (`> ```) isn't found. Each of these differences refuses rather than skips, so they are safe. But D6's claim that the rules "match what a Markdown viewer shows" except for indentation is wrong, and a grill or a later reader may trust it.
 - recommendation: List the known differences in D6 (code spans on one line only, no blockquote fences, indentation), and say that each one leads to a refusal and never to a skipped marker.
+- resolution: D6 lists every known difference from CommonMark and says each one counts a marker a viewer shows as code, never skips one shown as text.
+- applied: yes
 
 ### S46 Undoing a refused departure in an old-shape plan doesn't bring back its accepted hash
 - status: open
