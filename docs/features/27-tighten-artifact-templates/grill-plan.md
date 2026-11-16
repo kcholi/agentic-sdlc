@@ -67,13 +67,15 @@ Grills plan.md.
 - applied: yes
 
 ### P6 "The comment under the first line" of the plan template is under line 3, not line 1
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 3 step 2, the templates/plan.md bullet; templates/plan.md lines 1-6
 - why: Line 1 is `# Plan: <title>`. The comment the plan means is at lines 5-6, under the `Issue #<number>...` line. Only one comment is near the top, so the meaning can be worked out. The same code block also holds both the new comment and the Context section, and the builder has to split it.
 - recommendation: Say "replace the comment at lines 5-6, under the `Issue #` line, with the first comment below, then insert the `## Context` section after it, before `## What was found`".
+- resolution: The plan-template step names the comment under the Issue line (lines 5 and 6), and says where each part of the two blocks goes.
+- applied: yes
 
 ### P7 After the grill, a marker refusal sends the grill skill to `sdlc grill next`, which has nothing open
 - status: resolved

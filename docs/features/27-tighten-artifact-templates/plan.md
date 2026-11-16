@@ -362,7 +362,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
        what depends on it, how it would be noticed, and how it is undone. Name the ADR this needs. -->
        ```
 
-     - `templates/plan.md`: replace the comment under the first line with the comment below. Then add the Context section before `## What was found`, and the Departures section between `## Decisions` and `## How to revert`:
+     - `templates/plan.md`: replace the comment under the `Issue #<number>` line (lines 5 and 6) with the comment in the first block below. Put the `## Context` section of that block after the new comment, before `## What was found`. Add the Departures section in the second block and the Departures section between `## Decisions` and `## How to revert`:
 
        ```markdown
        <!-- At tier 1 there is no spec: drop "Builds [spec.md](spec.md)." from the line above, and fill
