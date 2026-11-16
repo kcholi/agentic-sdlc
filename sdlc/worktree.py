@@ -72,7 +72,7 @@ def create(root: Path, cfg: dict[str, Any], branch: str, base: str) -> Path:
         raise WorktreeError(f"the branch `{branch}` already exists")
     path = path_for(root, cfg, branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    added = _git(root, "worktree", "add", "-q", "-b", branch, str(path), base)
+    added = _git(root, "worktree", "add", "-q", "--no-track", "-b", branch, str(path), base)
     if added.returncode != 0:
         raise WorktreeError(f"`git worktree add` failed: {added.stderr.strip()}")
     main = main_root(root)
@@ -92,9 +92,9 @@ def create(root: Path, cfg: dict[str, Any], branch: str, base: str) -> Path:
 def create_branch(root: Path, branch: str, base: str) -> None:
     if branch_exists(root, branch):
         raise WorktreeError(f"the branch `{branch}` already exists")
-    switched = _git(root, "switch", "-q", "-c", branch, base)
+    switched = _git(root, "switch", "-q", "--no-track", "-c", branch, base)
     if switched.returncode != 0:
-        raise WorktreeError(f"`git switch -c {branch} {base}` failed: {switched.stderr.strip()}")
+        raise WorktreeError(f"`git switch --no-track -c {branch} {base}` failed: {switched.stderr.strip()}")
 
 
 def default_base(root: Path) -> str:
@@ -103,3 +103,24 @@ def default_base(root: Path) -> str:
         if branch_exists(root, name):
             return name
     return lookup.current_branch(root) or "HEAD"
+
+
+def start_point(root: Path) -> tuple[str, str | None]:
+    """Where a new ticket's branch starts, and a warning if that isn't the freshest point.
+
+    That is `origin/main` (or `origin/master`) after a fetch. With no remote, or no such branch
+    there, it is the local default branch; if the fetch fails, the same plus a warning.
+    """
+    name = default_base(root)
+    if name not in ("main", "master") or _git(root, "remote", "get-url", "origin").returncode != 0:
+        return name, None
+    fetched = _git(root, "fetch", "-q", "origin", name)
+    if fetched.returncode != 0:
+        detail = (fetched.stderr.strip().splitlines() or ["no detail"])[-1]
+        return name, (
+            f"warning: could not fetch origin, so the branch starts from local `{name}`, "
+            f"which may be stale: {detail}"
+        )
+    if _git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{name}").returncode != 0:
+        return name, None
+    return f"origin/{name}", None

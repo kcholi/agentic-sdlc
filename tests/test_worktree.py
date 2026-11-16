@@ -250,3 +250,88 @@ def test_the_tier_command_applies_the_hard_rules(repo: Path):
     assert "schemas/**" in result.stdout
     plain = sdlc("tier", "--rubric", "1", "--path", "src/a.py", cwd=repo)
     assert plain.stdout.splitlines()[0] == "tier: 1"
+
+
+def start(repo: Path, *extra: str):
+    return sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "1", *extra, cwd=repo)
+
+
+def stale_clone(tmp_path: Path, repo: Path, settings: str = "") -> str:
+    """Make `repo` a clone whose local main is one commit behind the remote. Returns the remote's tip."""
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", "remote.git")
+    remote = str(tmp_path / "remote.git")
+    if settings:
+        (repo / ".claude").mkdir()
+        (repo / ".claude" / "sdlc.yaml").write_text(settings)
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", "chore: settings")
+    git(repo, "remote", "add", "origin", remote)
+    git(repo, "push", "-q", "origin", "main")
+    other = tmp_path / "other"
+    git(tmp_path, "clone", "-q", remote, str(other))
+    git(other, "config", "user.email", "test@example.invalid")
+    git(other, "config", "user.name", "Test")
+    git(other, "config", "commit.gpgsign", "false")
+    git(other, "config", "core.hooksPath", str(tmp_path / "no-hooks"))
+    (other / "new.txt").write_text("new\n")
+    git(other, "add", ".")
+    git(other, "commit", "-q", "-m", "chore: newer")
+    git(other, "push", "-q", "origin", "main")
+    return git(other, "rev-parse", "HEAD")
+
+
+def upstream(repo: Path, branch: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "rev-parse", "--abbrev-ref", f"{branch}@{{upstream}}"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_start_branches_from_the_fetched_origin_main(tmp_path: Path, repo: Path):
+    tip = stale_clone(tmp_path, repo)
+    result = start(repo)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "HEAD") == tip
+    assert git(repo, "rev-parse", "main") != tip
+
+
+def test_start_leaves_no_upstream_until_the_first_push(tmp_path: Path, repo: Path):
+    tip = stale_clone(tmp_path, repo)
+    assert start(repo).returncode == 0
+    assert git(repo, "rev-parse", "34-x") == tip
+    assert upstream(repo, "34-x").returncode != 0
+
+
+def test_start_in_a_worktree_also_branches_from_origin_main(tmp_path: Path, repo: Path):
+    tip = stale_clone(tmp_path, repo, settings="worktrees:\n  mode: always\n")
+    result = start(repo)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "34-x") == tip
+    assert upstream(repo, "34-x").returncode != 0
+
+
+def test_start_without_a_remote_branches_from_local_main(repo: Path):
+    result = start(repo)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "main")
+    assert "warning" not in result.stderr
+
+
+def test_start_warns_and_uses_local_main_when_the_fetch_fails(tmp_path: Path, repo: Path):
+    stale_clone(tmp_path, repo)
+    git(repo, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    result = start(repo)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "main")
+    assert "warning" in result.stderr
+    assert "fetch" in result.stderr
+
+
+def test_start_with_an_explicit_base_does_not_fetch(tmp_path: Path, repo: Path):
+    tip = stale_clone(tmp_path, repo)
+    result = start(repo, "--base", "main")
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "main")
+    assert git(repo, "rev-parse", "HEAD") != tip
