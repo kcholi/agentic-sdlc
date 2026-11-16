@@ -32,7 +32,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 | 2 | Intent, spec, plan | One, after the plan, on the spec and the plan together |
 | 3 | Intent, spec with a Risks section, plan with a How to revert section | On the spec, then on the plan |
 
-**Templates.** Each template keeps its present sections and gains the new ones in place. The guidance for each section stays a one- or two-line HTML comment, which the `brainstorm` skill removes when it writes the document. Templates don't repeat the writing rules: the `brainstorm` skill states them once, per document.
+**Templates.** Each template keeps its present sections and gains the new ones in place. The summary template, `templates/summary.md`, also changes, in one comment (R12). The summary is not a *document* in the sense of Terms: it isn't accepted, and the marker check doesn't read it. The guidance for each section stays a one- or two-line HTML comment, which the `brainstorm` skill removes when it writes the document. Templates don't repeat the writing rules: the `brainstorm` skill states them once, per document.
 
 **The marker check.** A new function in `sdlc/accept.py` scans a document's text and returns the lines that hold the marker as plain text. A mention of the marker inside an inline code span or a fenced code block is not plain text, so a document can talk about the marker without being refused. `accept()` calls the function and refuses while any line is returned. The `sdlc advance` command calls it too, but only to warn: the draft still moves to its grill, which can help settle the question. A document that isn't valid UTF-8 is checked as R29 says. The check doesn't change how a document is hashed or committed.
 

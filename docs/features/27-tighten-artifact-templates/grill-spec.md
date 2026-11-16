@@ -481,13 +481,15 @@ Grills spec.md.
 - applied: yes
 
 ### S41 Is the summary template one of the "three document templates" or a fourth?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 3
 - targets: spec.md "Summary" ("The three document templates gain…", "Everything else stays guidance"), R12, R28
 - why: The Summary mentions three templates. R12 changes `templates/summary.md` and R28 covers "the four templates", but "Terms" defines a *document* as only an intent, spec or plan. The summary template is never placed in that scheme, and the skills it names don't list `summary.md` as touched.
 - recommendation: Say once in Approach that the summary template also changes, in one comment. Say it is not a *document* in the sense of Terms.
+- resolution: Approach says summary.md changes in one comment and is not a document in the Terms sense: never accepted, never checked.
+- applied: yes
 
 ### S42 R25's file comparison reports the ticket's own documents as missed departures, and a plain two-dot diff adds files that changed on the base branch
 - status: resolved
