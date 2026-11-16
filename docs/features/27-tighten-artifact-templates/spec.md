@@ -46,7 +46,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 - **D3. `sdlc advance` warns and does not refuse.** The grill can help settle an open decision, and `sdlc accept` still refuses at the grill's end. Rejected: refusing, which keeps the grill from helping. Rejected: no check at all, which sends an open decision to the reviewers unannounced.
 - **D4. A departure is signed off by accepting the plan again.** Rejected: leaving the Departures section out of the plan's content hash. It changes how every plan is hashed, and a departure would no longer need the author's consent.
 - **D5. The decision is recorded in `docs/design.md`, not in a new ADR folder.** Rejected: starting `docs/adr/` here, which pre-empts issue #15's choice of folder and form.
-- **D6. Fences follow CommonMark's reading in two ways and simplify a third.** A fence opens with three or more backticks or tildes, and closes with a run of the same character at least as long. A fence that is never closed runs to the end of the document, as a Markdown viewer shows it. Leading whitespace before a fence is ignored at any depth, so a fence inside a list item counts. Rejected: CommonMark's full indentation rules, which need list parsing for no gain here.
+- **D6. Code is found by a reduced form of CommonMark's rules, given exactly in R14 and R15.** They match what a Markdown viewer shows for the documents this plugin writes. They differ in one way: a fence's indentation isn't checked, so a fence inside a list item counts at any indentation. Rejected: CommonMark's full indentation rules, which need a list parser for no gain here.
 - **D7. The writing rules live in the `brainstorm` skill only.** The skill writes every document, so one statement reaches every author. Rejected: a rules comment in each template section, which repeats the rules in three files and lengthens the templates against the intent's constraint.
 
 ## Contracts
@@ -136,8 +136,41 @@ At acceptance the Departures section holds the single line `None.`
 **The marker check**
 
 - **R13.** When `open_decisions()` reads a line that holds the marker outside any code span or fenced block, the system shall return that line's number, counted from 1, and its text with outer whitespace stripped.
-- **R14.** When the marker is inside an inline code span, `open_decisions()` shall not return that line for it. A code span opens with a run of backticks and closes with the next run of the same length on the same line. Example: in ``a `[NEEDS DECISION]` b`` the marker doesn't count. In ``a `[NEEDS DECISION] b`` (no closing run) it counts.
-- **R15.** When the marker is inside a fenced code block, `open_decisions()` shall not return that line. The fence follows D6, and an unclosed fence runs to the end of the text.
+- **R14.** When the marker is inside an inline code span, `open_decisions()` shall not return that line for it. The rules for a code span, on a line outside a fence:
+  - A run of one or more backticks opens a span.
+  - The span closes at the next run of exactly the same length on the same line. Runs of another length inside it are text.
+  - A run with no closing run on its line is plain text.
+
+  Examples. Each line starts after its number and two spaces.
+
+  ~~~~text
+  1  a `[NEEDS DECISION]` b
+  2  a ``x ` [NEEDS DECISION] ` y`` b
+  3  a `[NEEDS DECISION] b
+  4  a ``[NEEDS DECISION]` b
+  ~~~~
+
+  On lines 1 and 2 the marker is inside a span and doesn't count. On line 2 the single backticks don't close the double run. On lines 3 and 4 no run has a closing run of its length, so the marker counts.
+- **R15.** When the marker is inside a fenced code block, `open_decisions()` shall not return that line. The rules for a fence:
+  - A line *opens* a fence when, after any leading whitespace, it starts with three or more backticks or three or more tildes. Text after the run is the info string. A backtick run whose info string holds a backtick opens no fence.
+  - A line *closes* the fence when, after any leading whitespace, it holds only a run of the fence's character at least as long as the opening run, and optional trailing whitespace.
+  - The opening line, the closing line and every line between them are inside the fence.
+  - A fence that never closes runs to the end of the text.
+
+  Examples. Each line starts after its number and two spaces.
+
+  ~~~~text
+  1  ```python
+  2  [NEEDS DECISION]
+  3  ```text
+  4  ````
+  5     ~~~
+  6  ```
+  7  ~~~
+  8  ``` `x` [NEEDS DECISION]
+  ~~~~
+
+  Line 1 opens a fence, with the info string `python`. Lines 2 and 3 are inside it: a closing line can't carry text. So the marker on line 2 doesn't count. Line 4 closes the fence with a longer run of the same character. Line 5 opens a tilde fence, after leading whitespace. Line 6 is inside it, because backticks don't close a tilde fence. Line 7 closes it. Line 8 opens no fence, because its info string holds a backtick, so its marker counts.
 - **R16.** When the marker is inside an HTML comment, `open_decisions()` shall return that line.
 - **R17.** `open_decisions()` shall match the marker exactly, with its case. Example: `[needs decision]` and `[NEEDS DECISION ]` don't count.
 - **R18.** When `sdlc accept <artifact>` runs and `open_decisions()` returns lines for that document, the system shall refuse with the message of the Contracts section and exit code 1. The system shall change no file and make no commit.
@@ -161,7 +194,7 @@ At acceptance the Departures section holds the single line `None.`
 ## Failure handling
 
 - When the document can't be read as UTF-8, `sdlc accept` and `sdlc advance` shall stop with an error that names the file. They shall change no file.
-- When a document has a fence that never closes, the check shall skip every line after the fence. A marker after it doesn't count (D6).
+- When a document has a fence that never closes, the check shall skip every line after the fence. A marker after it doesn't count (R15).
 - When a backtick run has no closing run on its line, the check shall read the backticks as plain text. A marker after them counts (R14).
 - When `sdlc accept` refuses for the marker, the stage, the hashes and the grill records shall stay as they were. Running it again after the fix shall succeed with no other step.
 - When the build makes a departure and the author refuses it, the builder shall remove the Departures line and undo the departure before the batch's green commit.
@@ -197,7 +230,7 @@ At acceptance the Departures section holds the single line `None.`
 ## Risks
 
 - **Every project that runs the plugin picks this up on its next update.** A document that quotes the marker in plain text, outside backticks, is now refused. That is unlikely before this change, since the marker is new. The refusal names the line, so it is noticed at once and fixed by adding backticks.
-- **A marker hidden after an unclosed fence is skipped** (D6). The rendered document shows that text as code, so the author sees the fence is wrong. The grill reads the document too.
+- **A marker hidden after an unclosed fence is skipped** (R15). The rendered document shows that text as code, so the author sees the fence is wrong. The grill reads the document too.
 - **Departures add an acceptance step during the build.** A builder that forgets it is stopped by `sdlc ship`, which refuses while the plan's hash doesn't match.
 - **The writing rules are guidance only.** A document can break them and still be accepted. The grill and the author are the check; a later ticket can add a reviewer if that proves weak.
 - **The commits that change templates and skills are breaking** (`breaking_paths`). Projects see the change in the release notes.

@@ -103,7 +103,7 @@ Grills spec.md.
 - applied: yes
 
 ### S9 How does an "inline code span" end when the span covers more than one backtick run, and what is the "line" unit across a fence?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 1
@@ -111,6 +111,8 @@ Grills spec.md.
 - why: R14 gives the rule "closes with the next run of the same length on the same line", and the example in running text is hard to read because the example itself uses backticks. D6 says "Leading whitespace before a fence is ignored at any depth" without saying what "depth" is. The fence-closing rule doesn't say whether the closing line may hold other text, and the opening line's info string isn't mentioned. A tester can't tell which fence lines count as inside.
 - recommendation: Show the examples for R14 and D6 in a fenced block. State whether the opening and closing lines are inside the fence, and what depth means.
 - stance: fix
+- resolution: R14 and R15 now give the exact span and fence rules (info string, a closing line holds only the run, opening and closing lines are inside, any leading whitespace, unclosed fence runs to the end), each with numbered examples in a fenced block; D6 is reduced to the decision and the one difference from CommonMark.
+- applied: yes
 
 ### S10 What does "the Departures section holds the single line `None.`" mean at tiers where the plan has no build?
 - status: open
@@ -150,13 +152,14 @@ Grills spec.md.
 - recommendation: Name the fixture's file and the summary template's path. Use a different word for the end-of-ticket summary and for the spec's section.
 
 ### S14 What does "settle" a decision mean for the line that holds the marker and a decision number?
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md Contracts (refusal message), D1 to D7
 - why: The sample refusal shows "- **D2.** [NEEDS DECISION] Which file name?" and the spec says decisions "name the alternative it rejected". A marked decision has no rejected alternative yet, so the form is unclear. The spec doesn't say if the marker replaces the text or sits before it.
 - recommendation: Give one example of a decision with the marker, and one of the same decision when settled.
+- resolution: duplicate of S8
 
 ### S15 If the plan is accepted again before the batch's green commit, `sdlc batch green` is blocked, and the messages the spec leaves unchanged tell the builder to do exactly that
 - status: open
