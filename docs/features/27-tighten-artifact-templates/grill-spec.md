@@ -549,10 +549,12 @@ Grills spec.md.
 - applied: yes
 
 ### S47 A departure that changes a Contract or a Decision, rather than a requirement, leaves the accepted spec wrong
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: spec.md R24 ("When the departure changes a requirement, change `spec.md`"), Approach "Departures"
 - why: Specs now carry exact signatures and command output in Contracts. Say a build changes `open_decisions()`'s signature or a message's text. R24 asks for a spec change only when a requirement changes, so one builder updates Contracts and another doesn't, and the accepted spec no longer matches the code.
 - recommendation: Widen R24 to say that a departure changing anything in the spec's Requirements, Contracts or Decisions changes `spec.md` in the same batch.
+- resolution: R24 and Approach say a departure that changes the spec's Requirements, Contracts or Decisions changes spec.md in the same batch.
+- applied: yes
