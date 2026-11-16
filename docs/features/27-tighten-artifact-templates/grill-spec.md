@@ -399,13 +399,15 @@ Grills spec.md.
 - applied: yes
 
 ### S34 The tests don't cover R29 on `sdlc advance`, a non-UTF-8 document that holds the marker, or R27's place in the check order
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 2
 - targets: spec.md Testing (R18 to R21 bullet, R27 bullet), R29, R20
 - why: The only R29 test accepts a non-UTF-8 document with no marker. The Approach claim that "the marker … is still found" has no test, and neither does R29's rule that `sdlc advance` shall not stop with an error. `cmd_advance` reads the draft separately, so a plain `read_text(encoding="utf-8")` there would raise `UnicodeDecodeError`, and no test would fail. Also, no test runs a later acceptance that both holds the marker and has a working commit, so R20's order (check 3 before check 4) can't be told from the reverse.
 - recommendation: Add three tests: `sdlc advance` on a non-UTF-8 draft that holds the marker (warns, exit 0); `accept()` on a non-UTF-8 document that holds the marker (refused, with the line); and a later acceptance with both a marker and a working commit (expects the R27 message).
+- resolution: Testing adds three R29 tests (accept with and without the marker, advance with it) and a later acceptance with both a marker and a working commit that expects the R27 message.
+- applied: yes
 
 ### S35 No path for an author who refuses the departure after the batch's green commit
 - status: open
