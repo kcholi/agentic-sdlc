@@ -108,8 +108,9 @@ Grills plan.md.
 - targets: plan.md batch 2 Tests (R21); tests/test_accept.py::test_the_advance_command_moves_a_draft_to_its_grill
 - why: The existing advance test doesn't check stderr. An implementation that prints the warning header with an empty list would pass every listed test, and that breaks spec Out of scope "behaviour ... for a document without the marker" must not change.
 - recommendation: In batch 2, assert that "holds open decisions" is not on stderr when `sdlc advance` runs on a clean draft.
-- resolution: New after-the-code test: sdlc advance on a clean draft prints no open-decision warning.
+- resolution: Batch 2's Mark, step 5 and PD4 now count four tests that pass before the code, including the new silent-advance test.
 - applied: yes
+- reopened: The fix added a fourth after-the-code test, but batch 2's Mark, step 5 and PD4 still say three.
 
 ### P10 Two refusal tests don't give the document text they assert on
 - status: resolved

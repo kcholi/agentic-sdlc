@@ -151,7 +151,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
 
 ### Batch 2: refuse an open decision, warn on advance, guard a later acceptance
 
-- **Mark:** red-first. Three tests pass before the code exists, because they pin behaviour that must not change. Step 5 writes them, after the code.
+- **Mark:** red-first. Four tests pass before the code exists, because they pin behaviour that must not change. Step 5 writes them, after the code.
 - **Files:**
   - `sdlc/accept.py`: import `build`; add `document_text()`, `refusal()`, `advance_warning()` and `_listed()`; add the R27 guard and the marker check to `accept()`.
   - `sdlc/cli.py`: `cmd_advance()` prints the warning.
@@ -239,7 +239,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
          return 0
      ```
 
-  5. Write the three tests listed "after the code".
+  5. Write the four tests that pass today: the three listed "after the code", and `test_the_advance_command_is_silent_on_a_clean_draft`.
   6. Run `sdlc batch green --batch 2 --message "feat(accept): refuse an open decision, and a later acceptance during a batch"`.
 
 ### Batch 3: the templates
@@ -517,7 +517,7 @@ This work adds no gate.
 - **PD1. The R27 tests live in `tests/test_build.py`.** That file has the `building()`, `red_then_code()` and `working()` helpers that make a build stage and a working commit. Rejected: `tests/test_accept.py`, which would copy those helpers.
 - **PD2. `refusal()` and `advance_warning()` are public functions in `sdlc/accept.py`.** The command and the tests share one text. Rejected: building the text inside `cli.py`, which `accept()` can't reach.
 - **PD3. Five batches.** The templates and the skills are separate commits, because each is a breaking change with its own scope. The design document is its own `docs` commit. Rejected: one batch for templates and skills, which mixes two scopes in one breaking commit.
-- **PD4. A test that passes before the code exists is written after the code, in the same batch.** Three tests in batch 2 and one in batch 3 pin behaviour that must not change. `sdlc batch red` refuses a test that passes, so these tests can't be red. Rejected: separate `after` batches for them, which split one behaviour across two commits.
+- **PD4. A test that passes before the code exists is written after the code, in the same batch.** Four tests in batch 2 and one in batch 3 pin behaviour that must not change. `sdlc batch red` refuses a test that passes, so these tests can't be red. Rejected: separate `after` batches for them, which split one behaviour across two commits.
 - **PD6. Batch 4 also changes the grill skill.** The spec's R22 to R25 name the brainstorm, build and ship skills only. But R18 adds a refusal that can come after a grill settles, and the grill skill's present text then sends the agent back to `sdlc grill next`, which has nothing open. Rejected: leaving the grill skill unchanged, which lets that loop happen.
 - **PD5. `open_decisions()` splits the text on `\n` and removes a trailing `\r` from each line.** So `\r\n` line endings give the same line numbers as `\n`, and the numbers match an editor's. Rejected: `str.splitlines()`, which also splits on a form feed, `\x85`, U+2028 and other separators, so its line numbers can differ from an editor's.
 
