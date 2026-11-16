@@ -81,10 +81,10 @@ Three rounds of `/code-review` on PR #31 changed what batch 1 built. Batch 1 abo
 - **`fix(pre-push): judge a push to main as a push of main`:**
   - `sdlc/commits.py`: new constant `BASE_REFS = ("refs/heads/main", "refs/heads/master")`, which `base_refs` loops over.
   - `sdlc/cli.py`, `cmd_pre_push`: after the ticket is worked out, `if remote_ref in commits.BASE_REFS: ticket = None`.
-  - Tests that prove R10: `test_pre_push_of_a_branch_to_main_passes_commits_for_any_ticket` (the R9 setup with `feat: other\n\nRefs: #12` on local `main`; returns 0) and `test_pre_push_of_a_branch_to_a_new_main_asks_for_no_ticket` (no `origin/main` and a zero old tip, with a `Refs: #12` commit and a commit with no footer on local `main`; returns 0, and stderr doesn't contain `ticket`).
+  - Tests that prove R10: `test_pre_push_of_a_branch_to_main_passes_commits_for_any_ticket` (the R9 setup with `feat: other\n\nRefs: #12` on local `main`; returns 0) and `test_pre_push_of_a_branch_to_a_new_main_asks_for_no_ticket` (no `origin/main` and a zero old tip, with a `Refs: #12` commit and a commit with no footer on local `main`; returns 0).
   - `test_pre_push_suggests_a_fetch_for_another_tickets_commit` also asserts that the hint doesn't start with a space and contains `fix its footer` (R6).
 - **`test(pre-push): pin how a push to a base branch is judged`:**
-  - `test_pre_push_of_a_branch_to_a_base_passes_an_own_misfiled_commit`, run for `main` and `master`, proves R10's accepted trade-off: `34-x` with one commit `feat: misfiled\n\nRefs: #12`, pushed to `refs/heads/<base>` with a zero old tip, returns 0.
+  - `test_pre_push_of_a_branch_to_a_base_judges_form_but_no_ticket`, run for `main` and `master`, proves R10 and its accepted trade-off. `old = git rev-parse HEAD` and `remote(repo, base, old)`, so the remote has the base branch. `34-x` with one commit `feat: misfiled\n\nRefs: #12`, pushed to `refs/heads/<base>` from `old`, returns 0. With one more commit `not conventional`, the same push returns 1, and its stderr contains `not conventional` and doesn't contain `misfiled`. (A later commit, `test(pre-push): show a push to a base branch is still judged`, gave the test this form.)
 
 ## The gate
 

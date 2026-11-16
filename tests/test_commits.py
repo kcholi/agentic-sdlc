@@ -567,15 +567,24 @@ def test_pre_push_of_a_branch_to_a_new_main_asks_for_no_ticket(repo: Path):
     head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
     result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/main"))
     assert result.returncode == 0, result.stderr
-    assert "ticket" not in result.stderr
 
 
 @pytest.mark.parametrize("base", ["main", "master"])
-def test_pre_push_of_a_branch_to_a_base_passes_an_own_misfiled_commit(repo: Path, base: str):
+def test_pre_push_of_a_branch_to_a_base_judges_form_but_no_ticket(repo: Path, base: str):
     """Accepted: a push straight to a base branch is judged as that branch, with no ticket."""
-    head = branch_with_commit(repo, "34-x", "feat: misfiled\n\nRefs: #12")
-    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, f"refs/heads/{base}"))
-    assert result.returncode == 0, result.stderr
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, base, old)
+
+    def push(sha: str):
+        line = push_line("refs/heads/34-x", sha, f"refs/heads/{base}", old)
+        return sdlc("pre-push", cwd=repo, stdin=line)
+
+    misfiled = push(branch_with_commit(repo, "34-x", "feat: misfiled\n\nRefs: #12"))
+    assert misfiled.returncode == 0, misfiled.stderr
+    bad = push(commit(repo, "not conventional"))
+    assert bad.returncode == 1
+    assert "not conventional" in bad.stderr
+    assert "misfiled" not in bad.stderr
 
 
 def test_hooks_install_then_git_runs_them(feature: Path):

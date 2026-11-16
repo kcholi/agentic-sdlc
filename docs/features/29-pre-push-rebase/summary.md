@@ -40,6 +40,14 @@ A third `/code-review`, of that second commit, gave ten findings. `test(pre-push
 
 The spec and the plan were then updated to match the code (finding 8), for the author to accept again. Deferred to #35: which ticket a push is judged against when the local and remote names differ (findings 2, 3, 4 and 10). Deferred to #34: one shared list of base branch names (finding 9). Declined: finding 1, which is the accepted trade-off above.
 
+A fourth `/code-review`, of the test commit, gave eight findings, all on the tests and this summary. `test(pre-push): show a push to a base branch is still judged` answers five:
+
+- The base-branch test now pushes over a base branch the remote already has, and also shows that a badly formed own commit is still refused, for `main` and for `master` (findings 1, 3 and 7). It is renamed `test_pre_push_of_a_branch_to_a_base_judges_form_but_no_ticket`.
+- The new-`main` test drops a substring check that could no longer fail (finding 8).
+- The evidence below is pasted from an unfiltered run (finding 5). The earlier block's `581 passed` line came from a run whose output a shell filter had shortened.
+
+Declined: the same test under `require_ticket: true` (finding 2, noted on #35), a local `master` in the fixture (finding 4), and the order of two commits (finding 6).
+
 In all, the ticket adds fourteen tests to `tests/test_commits.py`, one of them run twice.
 
 Of the first review's comments, declined: 1, 3, 5 and 9, each of which the spec or plan had already decided. Deferred: comment 8, a shared helper for the "unpushed commits" rule in `sdlc/build.py` and the hook.
@@ -52,7 +60,7 @@ Of the first review's comments, declined: 1, 3, 5 and 9, each of which the spec 
 
 ## Evidence
 
-Run after the third review's fixes:
+Run after the fourth review's fixes, on the tree of `test(pre-push): show a push to a base branch is still judged`. The output is pasted as printed:
 
 ```
 $ uv run ruff check
@@ -62,6 +70,14 @@ $ uv run ruff format --check
 80 files already formatted
 
 $ uv run pytest -q
-........................................................................ [100%]
-581 passed
+........................................................................ [ 12%]
+........................................................................ [ 24%]
+........................................................................ [ 37%]
+........................................................................ [ 49%]
+........................................................................ [ 61%]
+........................................................................ [ 74%]
+........................................................................ [ 86%]
+........................................................................ [ 99%]
+.....                                                                    [100%]
+581 passed in 18.29s
 ```

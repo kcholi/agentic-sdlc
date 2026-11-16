@@ -77,7 +77,7 @@ All tests are in `tests/test_commits.py` and drive `sdlc pre-push` with a hand-w
 - **R1, pushed ref:** a push of `main` itself, from a known old tip, still judges its new commits: local `main` is not a known ref for that push.
 - **R8:** the existing first-push tests stay unchanged and pass.
 - **R9:** `origin/main` at the first commit, a badly formed commit on local `main`, and branch `34-x` on top. A push of `34-x` to `refs/heads/main` refuses the badly formed commit.
-- **R10:** the same with a well-formed commit for #12 on local `main`: the push passes. A second test pushes to a `main` the remote doesn't have, with commits on local `main` that name another ticket and no ticket: the push passes. A third, for `main` and for `master`, pushes a ticket branch whose own commit names another ticket: the push passes.
+- **R10:** the same with a well-formed commit for #12 on local `main`: the push passes. A second test pushes to a `main` the remote doesn't have, with commits on local `main` that name another ticket and no ticket: the push passes. A third, for `main` and for `master` already on the remote, pushes a ticket branch whose own commit names another ticket: the push passes. With one more own commit that is badly formed, the push is refused for that commit only.
 
 ## Out of scope
 
