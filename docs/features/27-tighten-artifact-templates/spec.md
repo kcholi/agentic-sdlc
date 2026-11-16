@@ -14,6 +14,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 
 - A *document* is an intent, a spec or a plan in a ticket's feature folder.
 - The *marker* is the exact text `[NEEDS DECISION]`.
+- `sdlc advance` moves a finished draft to its grill: the spec at tier 3, and the plan at tiers 2 and 3. It commits the draft and `status.yaml`, and accepts nothing. At any other stage it refuses, as today. The *draft* is the document of the current stage: `spec.md` at the spec stage, `plan.md` at the plan stage.
 - A *departure* is any way the build differs from the accepted plan: a changed step, a changed test, a file the plan didn't list, or work the plan didn't describe.
 - The *STE rules* are the writing rules this spec takes from the ASD-STE100 standard (see the Contracts section). The STE dictionary is not adopted.
 - The *grill* is the stage where reviewer agents with fresh context test a document before it is accepted. At tier 3 the spec is grilled, then the plan. At tier 2 one grill runs after the plan, on the spec and the plan together. Tiers 0 and 1 have no grill. A grill's findings are kept in its *grill record*, `grill-spec.md` or `grill-plan.md` in the feature folder.

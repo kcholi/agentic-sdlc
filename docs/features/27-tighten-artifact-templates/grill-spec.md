@@ -281,13 +281,16 @@ Grills spec.md.
 - recommendation: Keep R29 and its test, and replace the other two with a pointer to R29. Optionally, leave `document_text()` as a private helper and drop it from the Contracts block.
 
 ### S24 What does `sdlc advance` do, and which document is "the draft"?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md "Approach" (The marker check), Contracts paragraph after the code block, R21
 - why: The text says "the draft still moves to its grill", "calls `open_decisions(document_text(path))` for the draft" and "move the stage and commit the draft as it does today". It never says what `advance` does, which document "the draft" is at each tier, or what happens at tiers 0 and 1, which have no grill.
 - recommendation: Define `sdlc advance` and "the draft" in Terms. Say which document it reads at each stage and what it commits.
+- stance: fix
+- resolution: Terms define sdlc advance (what it moves, at which tiers, what it commits, that it refuses elsewhere) and the draft (spec.md at the spec stage, plan.md at the plan stage).
+- applied: yes
 
 ### S25 Is `status.mismatches()` used in three places or four?
 - status: open
@@ -297,6 +300,7 @@ Grills spec.md.
 - targets: spec.md "Approach" Terms ("Three places use it") against Out of scope ("the gate hook, the session-start line and `sdlc ship`")
 - why: Terms lists three users: `sdlc next`, the gate hook and `sdlc ship`. Out of scope's "Must not change" list names a fourth, "the session-start line". The same list appears in "Departures" with three. A newcomer can't tell which surfaces the departure design must account for.
 - recommendation: Give one list of every place that uses `mismatches()` and use it in all three spots. Or say why the session-start line is left out of the first two.
+- stance: fix
 
 ### S26 How is a template section "marked tier 1 only", and how can a "short plan" keep every other section?
 - status: open
@@ -306,6 +310,7 @@ Grills spec.md.
 - targets: spec.md R10, and the tier table row 1 ("A short plan, with no spec")
 - why: R10 says "shall be marked tier 1 only, to be deleted at tiers 2 and 3". It also says "At tier 1 every other section stays", yet the table calls the tier 1 plan "short". No marking convention is defined, and a tier 1 plan with seven sections is hard to square with "short".
 - recommendation: State the marking convention, such as the comment text or a label in the heading, and what a tier 1 plan keeps. Test R10 against that wording.
+- stance: fix
 
 ### S27 How does `sdlc accept` tell a first acceptance from a later one?
 - status: open
