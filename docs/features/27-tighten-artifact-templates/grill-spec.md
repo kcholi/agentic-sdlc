@@ -341,13 +341,15 @@ Grills spec.md.
 - applied: yes
 
 ### S29 Why are the requirement numbers out of order?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md "Requirements" ("R27", "R28", "R29" placed among R16 to R21)
 - why: R16 is followed by R29, R28 and R17, and R27 sits after R21. Text refers to "R27" before the list reaches it, so a reader hunting for a number has to scan.
 - recommendation: Order the requirements by number, or say that the numbers are stable IDs and not a sequence.
+- resolution: Requirements open with a line saying the numbers are stable ids, and why R27 to R29 sit among the marker-check requirements.
+- applied: yes
 
 ### S30 A fence opened on a list-item line is missed, so its closing line opens a fence that hides the rest of the document
 - status: resolved

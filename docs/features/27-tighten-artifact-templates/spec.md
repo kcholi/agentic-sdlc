@@ -132,6 +132,8 @@ At acceptance the Departures section holds the single line `None.`
 
 ## Requirements
 
+The numbers are stable ids, not a sequence. A requirement added during the grill takes the next free number and sits in the group it belongs to, so R27 to R29 appear among the marker-check requirements.
+
 **Templates**
 
 - **R1.** The intent template shall hold the six headings of the Contracts section, in that order.
