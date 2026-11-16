@@ -14,7 +14,7 @@ Grills spec.md.
 | 2 | grill-spec | critic | ran | |
 | 3 | grill-spec | zoom-out | ran | |
 | 3 | grill-spec | naive-reader | ran | |
-| 3 | grill-spec | critic | pending | |
+| 3 | grill-spec | critic | ran | |
 
 ## Branches
 
@@ -482,3 +482,61 @@ Grills spec.md.
 - targets: spec.md "Summary" ("The three document templates gain…", "Everything else stays guidance"), R12, R28
 - why: The Summary mentions three templates. R12 changes `templates/summary.md` and R28 covers "the four templates", but "Terms" defines a *document* as only an intent, spec or plan. The summary template is never placed in that scheme, and the skills it names don't list `summary.md` as touched.
 - recommendation: Say once in Approach that the summary template also changes, in one comment. Say it is not a *document* in the sense of Terms.
+
+### S42 R25's file comparison reports the ticket's own documents as missed departures, and a plain two-dot diff adds files that changed on the base branch
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 3
+- targets: spec.md R25; templates/plan.md (`**Files:**` lists "Every file this batch creates or changes"); sdlc/commits.py BASE_REFS (local refs)
+- why: Every ticket at tiers 1 to 3 changes files that no batch lists: `intent.md`, `spec.md`, `plan.md`, `status.yaml` and `grill-*.md` in its feature folder. Read literally, R25 makes the ship skill add each of them to the summary as "a departure the log missed". Also, `git diff --name-only main` compares the trees of the local `main` and HEAD. If `main` has moved since the branch point, files changed only on `main` show up as departures too.
+- recommendation: Say that the comparison leaves out the ticket's feature folder (and any other path the plan doesn't own). Name the merge-base form, for example `git diff --name-only <base>...HEAD`.
+- stance: fix
+- resolution: R25 uses git diff --name-only <base>...HEAD from the merge-base and leaves out the ticket's feature folder before comparing with each batch's Files: entry.
+- applied: yes
+
+### S43 A plan has no later document to defer to, yet the refusal message and the Contracts both offer deferral for a plan
+- status: open
+- severity: major
+- reviewer: critic
+- round: 3
+- targets: spec.md Contracts "The marker and a deferred question" ("in the Decisions section of a spec or a plan"), the `sdlc accept` refusal text ("or write it as deferred to a later document"), R23; templates/plan.md Batches comment ("no design choices left to make")
+- why: A deferred question "names that document", but nothing comes after the plan. When `sdlc accept plan` refuses, an agent following the message will write something like "Deferred to the build: which batch adds the hook" with no marker, and the plan is accepted. That is a tier 1 plan or a tier 2/3 plan leaving a design choice to the builder: problem 7 of the intent, which the check was built to stop. Two authors of the brainstorm skill (R23) would also give different advice for plans.
+- recommendation: Say what deferral means for a plan: either a plan can't defer and must settle the question, or a deferral can only name a follow-up issue. Make the refusal text for `plan.md` match that rule.
+- stance: fix
+
+### S44 The escape rule added for S33 doesn't say what happens to a backtick run of length 2 or more after a backslash, or to an escaped backslash
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md R14 fourth rule ("A backtick preceded by a backslash, outside a span, is plain text and opens no span"), Testing R13 to R17 list
+- why: For `a \`` [NEEDS DECISION] ` b`, CommonMark escapes only the first backtick, and the second one opens a span that hides the marker. A builder who treats the whole run `` \`` `` as escaped finds no span, so the marker counts. A builder who escapes only the first backtick skips it. For `\\`, the backslash is itself escaped, and R14 still says no span opens. The two builds differ, and no listed test separates them.
+- recommendation: Say that only the one backtick right after the backslash is escaped, and the rest of the run is still a run. Say whether `\\` counts as an escape. Add one test case.
+
+### S45 D6 says the reduced rules differ from CommonMark "in one way", but R14 and R15 differ in more
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md D6, R14 ("the next run of exactly the same length on the same line"), R15 (prefix holds only whitespace and list markers)
+- why: A code span that CommonMark lets run across a line break is plain text here, so a mention wrapped over two lines is refused. A fence inside a blockquote (`> ```) isn't found. Each of these differences refuses rather than skips, so they are safe. But D6's claim that the rules "match what a Markdown viewer shows" except for indentation is wrong, and a grill or a later reader may trust it.
+- recommendation: List the known differences in D6 (code spans on one line only, no blockquote fences, indentation), and say that each one leads to a refusal and never to a skipped marker.
+
+### S46 Undoing a refused departure in an old-shape plan doesn't bring back its accepted hash
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md Failure handling bullet 5 ("the builder shall put `None.` back"), R24 (adding `## Departures` to an old-shape plan)
+- why: An old-shape plan had no Departures section, so the builder added the heading along with the first entry. If the author refuses, Failure handling says to put `None.` back. That leaves a new `## Departures` / `None.` section in the plan, so `status.mismatches()` still lists the plan. The gate then warns on every edit, and `sdlc ship` refuses until the author accepts a plan change they turned down.
+- recommendation: Say that undoing a refused departure puts the plan back exactly as it was accepted, which means removing the whole section if the builder added it. Or say that an accept is expected afterwards.
+
+### S47 A departure that changes a Contract or a Decision, rather than a requirement, leaves the accepted spec wrong
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: spec.md R24 ("When the departure changes a requirement, change `spec.md`"), Approach "Departures"
+- why: Specs now carry exact signatures and command output in Contracts. Say a build changes `open_decisions()`'s signature or a message's text. R24 asks for a spec change only when a requirement changes, so one builder updates Contracts and another doesn't, and the accepted spec no longer matches the code.
+- recommendation: Widen R24 to say that a departure changing anything in the spec's Requirements, Contracts or Decisions changes `spec.md` in the same batch.
