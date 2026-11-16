@@ -2,7 +2,7 @@ issue: "32"
 slug: start-from-origin-main
 tier: 1
 tier_reasons: ["blast 1: sdlc/worktree.py and cli.py, behind the existing interface", "newness 1: corrects where the branch starts", "reversibility 1: a revert undoes it", "hard rule: sdlc/** is protected, at least T2", "author override: small, well-specified fix; the issue already states the behaviour and done-when"]
-stage: review
+stage: done
 accepted:
   plan: {hash: fff23ea84a316310, date: 2026-11-16}
 grill: {}
