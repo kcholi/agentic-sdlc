@@ -330,13 +330,15 @@ Grills spec.md.
 - applied: yes
 
 ### S28 Which "playbook" is meant, and what is "base branch"?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 2
 - targets: spec.md "Testing" ("test_the_intent_template_has_the_playbooks_five_sections"); R25 ("against the base branch"); "Out of scope" ("AI-native SDLC playbook")
 - why: "The playbook" is named only as the source of the old five-section intent, and the Out of scope bullet describes it as living outside the repo. "Base branch" is not defined, and neither is how a plan's batches "list" files.
 - recommendation: Say in a few words what the playbook is. Name the base branch, for example the `main` branch or a config key. Say where in a batch its files are listed.
+- resolution: R25 names the base branch (main or else master, commits.BASE_REFS) and the batch's Files: entry; Testing says what the playbook is.
+- applied: yes
 
 ### S29 Why are the requirement numbers out of order?
 - status: open
