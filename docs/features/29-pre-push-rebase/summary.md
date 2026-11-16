@@ -22,7 +22,7 @@ Issue #29. As of 2026-11-16.
 - **A base branch that is the remote target is not a known ref** (comment 2). `commits.base_refs` now takes every ref the push touches, and the hook passes the remote ref as well as the local one. `git push origin 34-x:main` now judges commits that only local `main` has. The spec's known ref 2 says only "except the ref being pushed".
 - **The fetch hint is reworded and not indented** (comments 4 and 6). It now reads: "If a commit that names another ticket isn't yours, run `git fetch` and push again. If it is yours, fix its footer."
 - **`commits.is_commit` is gone** (comment 7). The old remote tip is passed to `git rev-list` after `--ignore-missing`, which drops it when the local repository doesn't have it. R5's behaviour is the same, with one git call fewer per pushed ref.
-- Two new tests: a push of `34-x` to `main`, and the hint's form.
+- Two new tests: a push of `34-x` to `main`, and the hint's form. (The second was later folded into the existing hint test.)
 
 A second `/code-review`, of that commit, gave nine findings. Four were fixed in `fix(pre-push): judge a push to main as a push of main`:
 
@@ -31,6 +31,16 @@ A second `/code-review`, of that commit, gave nine findings. Four were fixed in 
 - This summary no longer lists `is_commit` as new (finding 9).
 
 Deferred: `git push origin HEAD:main` skips the commit checks, because the local ref isn't under `refs/heads/` (finding 4, older than this ticket, now its own issue), and `base_refs`'s two `rev-parse` calls (finding 6, with #34). Declined: finding 5, a malformed old tip, since git writes that field.
+
+A third `/code-review`, of that second commit, gave ten findings. `test(pre-push): pin how a push to a base branch is judged` answers three, with no change to the hook:
+
+- The new-`main` test now also asserts the return code (finding 5).
+- A new test, run for `main` and for `master`, pins the accepted trade-off: a ticket branch pushed straight to a base branch passes with an own commit that names another ticket (finding 6).
+- This summary's test counts are corrected (finding 7).
+
+The spec and the plan were then updated to match the code (finding 8), for the author to accept again. Deferred to #35: which ticket a push is judged against when the local and remote names differ (findings 2, 3, 4 and 10). Deferred to #34: one shared list of base branch names (finding 9). Declined: finding 1, which is the accepted trade-off above.
+
+In all, the ticket adds fourteen tests to `tests/test_commits.py`, one of them run twice.
 
 Of the first review's comments, declined: 1, 3, 5 and 9, each of which the spec or plan had already decided. Deferred: comment 8, a shared helper for the "unpushed commits" rule in `sdlc/build.py` and the hook.
 
@@ -42,7 +52,7 @@ Of the first review's comments, declined: 1, 3, 5 and 9, each of which the spec 
 
 ## Evidence
 
-Run after the code-review fixes:
+Run after the third review's fixes:
 
 ```
 $ uv run ruff check
@@ -53,5 +63,5 @@ $ uv run ruff format --check
 
 $ uv run pytest -q
 ........................................................................ [100%]
-579 passed in 17.82s
+581 passed
 ```
