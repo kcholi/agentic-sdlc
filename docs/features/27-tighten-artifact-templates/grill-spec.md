@@ -293,7 +293,7 @@ Grills spec.md.
 - applied: yes
 
 ### S25 Is `status.mismatches()` used in three places or four?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 2
@@ -301,6 +301,8 @@ Grills spec.md.
 - why: Terms lists three users: `sdlc next`, the gate hook and `sdlc ship`. Out of scope's "Must not change" list names a fourth, "the session-start line". The same list appears in "Departures" with three. A newcomer can't tell which surfaces the departure design must account for.
 - recommendation: Give one list of every place that uses `mismatches()` and use it in all three spots. Or say why the session-start line is left out of the first two.
 - stance: fix
+- resolution: Terms list all four users of status.mismatches() (sdlc next, the gate hook, the session-start line, sdlc ship); Departures and Out of scope point at that list.
+- applied: yes
 
 ### S26 How is a template section "marked tier 1 only", and how can a "short plan" keep every other section?
 - status: open
