@@ -24,6 +24,8 @@ If `.claude/sdlc.yaml` doesn't exist, stop and tell the author to run `/sdlc:ini
 
 If the folder for this issue already exists, this is a re-triage: go to section 7.
 
+If a branch for this issue exists but has no folder (a tier-0 branch made before tier 0 kept a folder), `sdlc start` refuses it because the branch name is taken. Start it with a new slug and `--base <the old branch>`, so the old branch's commits carry over, and tell the author to delete the old branch afterwards.
+
 **A project that requires a ticket.** When `.claude/sdlc.yaml` has `require_ticket: true`, a source edit or a push on a branch with no ticket is refused, and the message points here. Triage is the way out: it makes the branch `<issue>-<slug>`. `sdlc start` also refuses a number that is not an open issue. Only the author, not Claude, opens the gate early, with `/sdlc:bypass <reason>`.
 
 **Does this continue a ticket that is already open?** A later batch of a feature, its closing step, a follow-up the plan already listed: these belong to that ticket. Don't give them a tier of their own. Tell the author which ticket it belongs to, and that the work goes on there with `/sdlc:next`. If the open ticket's plan doesn't cover it, the plan changes, in that ticket.
@@ -93,13 +95,13 @@ Propose a slug: two to four lower-case words joined by `-`. Then run:
 sdlc start --ticket <number> --slug <slug> --tier <T> --reason "<reason>" --reason "<reason>"
 ```
 
-Give each score's reason and each hard rule as its own `--reason`. The command makes the branch, in the main checkout or in a worktree as the project's policy says, and for tier 1 and above the folder and `status.yaml`. Read what it prints.
+Give each score's reason and each hard rule as its own `--reason`. The command makes the branch, in the main checkout or in a worktree as the project's policy says, and the folder and `status.yaml`. Read what it prints.
 
 Then, **in the folder it printed** (the worktree, if it made one):
 
-1. Tier 1 and above: commit the new `status.yaml` with the message `docs: triage as tier <T>`. The git hook adds the ticket footer. Push the branch with `git push -u origin <branch>`.
-2. Tier 1 and above: `sdlc pr --title "<the issue's title>" --issue <number>` opens the draft PR.
-3. `sdlc labels sync` puts the tier and stage labels on the issue. For tier 0, which has no folder, run `sdlc labels set --issue <number> --tier 0 --stage build`.
+1. Commit the new `status.yaml` with the message `docs: triage as tier <T>`. The git hook adds the ticket footer. Push the branch with `git push -u origin <branch>`.
+2. `sdlc pr --title "<the issue's title>" --issue <number>` opens the draft PR.
+3. `sdlc labels sync` puts the tier and stage labels on the issue.
 
 If a step that talks to GitHub fails, say so and carry on: `status.yaml` is the truth, and `/sdlc:next` syncs the labels later.
 

@@ -13,7 +13,9 @@ The `sdlc` command is on the path. It records each batch's state and makes the c
 
 Run `sdlc status`. The stage must be `build`; otherwise tell the author to run `/sdlc:next`.
 
-Read `plan.md` in the ticket's folder, and `spec.md` if there is one. Then read the `build:` entry in `status.yaml` to see how far a previous session got:
+**At tier 0** there is no plan or spec. The issue says what to build: read it with `sdlc issue view <number>`. Wherever a later step says "the plan", read "the issue". The work is one batch, marked `none` unless the author asks for tests, so step 2 is skipped: start at step 3, whatever the table below says. The rules in step 3 about the files a batch lists and departures from the plan don't apply. But if the work turns out to change the product's behaviour, or goes beyond what the issue says, stop and tell the author to re-triage with `/sdlc:triage`. Finish with step 4, using `--batch 1 --last`.
+
+**At tiers 1 to 3,** read `plan.md` in the ticket's folder, and `spec.md` if there is one. Then read the `build:` entry in `status.yaml` to see how far a previous session got:
 
 | `build:` says | Start at |
 | --- | --- |
