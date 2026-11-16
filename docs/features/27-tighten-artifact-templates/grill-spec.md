@@ -230,13 +230,15 @@ Grills spec.md.
 - applied: yes
 
 ### S20 Indented code blocks without a fence aren't covered, so a marker in one counts
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: spec.md D6, R15
 - why: D6 ignores leading whitespace for fences, but a 4-space-indented code block with no fence is shown as code and not treated as one. A document that shows a sample line this way is refused. That is the safe direction, but the text doesn't say it is intended.
 - recommendation: Add one line to D6 saying that indented code blocks are plain text to the check, and that the fix is backticks or a fence.
+- resolution: D6 says an indented code block with no fence is plain text to the check, and the fix is backticks or a fence.
+- applied: yes
 
 ### S21 R25 adds missed departures to the summary only, so the plan's log stays incomplete, and "the commits show" can't be tested
 - status: open
