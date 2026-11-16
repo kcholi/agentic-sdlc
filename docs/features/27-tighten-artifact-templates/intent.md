@@ -46,7 +46,7 @@ Every new ticket copies the templates, so each ticket written before the change 
 ## Constraints
 
 - **Old documents stay as they are.** Intents, specs and plans written in the old shape, accepted or not, in this repo or another project, stay valid. Nothing checks them against the new sections, and nothing migrates them. A ticket in flight writes its next document from the new template. The marker check applies only at a future `sdlc accept`.
-- **Acceptance works as before,** except for the marker check. The content hash, the `Accepted:` footer, and the grill check before acceptance don't change.
+- **Acceptance works as before,** except for the marker check, and one guard added by the spec's grill: a later acceptance waits until the batch in progress has its green commit. The content hash, the `Accepted:` footer, and the grill check before acceptance don't change.
 - **The STE dictionary is not adopted,** and no document claims STE compliance. Only the writing rules listed above apply.
 - **The templates and skills are under `breaking_paths`,** so the commits that change them are marked breaking.
 - **The documents stay short.** A new section has a one- or two-line comment as guidance, not a page of rules.

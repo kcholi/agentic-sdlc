@@ -9,26 +9,33 @@ Grills spec.md.
 | 1 | grill-spec | zoom-out | ran | |
 | 1 | grill-spec | naive-reader | ran | |
 | 1 | grill-spec | critic | ran | |
+| 2 | grill-spec | zoom-out | ran | |
+| 2 | grill-spec | naive-reader | ran | |
+| 2 | grill-spec | critic | pending | |
 
 ## Branches
 
 ### S1 The marker check copies more of CommonMark than it needs
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 1
 - targets: spec.md D6, R14, R15, Failure handling bullets 2 and 3, Risks bullet 2
 - why: A marker check only has to skip two things: a mention wrapped in backticks, and this spec's own examples inside ``` fences. The spec also copies CommonMark's tilde fences, its rule that a fence closes on a run "at least as long", and its matching of backtick runs by length. Each of these brings its own example, failure case, risk line and unit test, and no document in the repo needs any of them. Today no code in `sdlc/` parses Markdown, so all of this would be new.
 - recommendation: Use one rule. A line that starts with ``` (after leading whitespace) opens or closes a fence, and lines inside the fence are skipped. On the other lines, delete each `...` span with a single regex before looking for the marker. Then D6 shrinks to one sentence, and the tilde, run-length and unclosed-fence cases go.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### S2 The `sdlc advance` warning duplicates checks that already see the marker
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 1
 - targets: spec.md D3, R21, Contracts "`sdlc advance` warning", Testing for R21
 - why: `sdlc advance` is run by the author or brainstorm session that just wrote the draft. R23 already makes brainstorm's self-check look for the marker before hand-off. The grill reviewers then read the document, and the marker appears in its text. So the draft never reaches the grill "unannounced", which is D3's reason for rejecting "no check at all". The warning still adds a second message contract, a requirement and its tests.
 - recommendation: Drop R21 and the advance message. Have only `sdlc accept` call `open_decisions()`, and in D3 record the choice as: advance doesn't check, and the self-check and the grill surface the marker.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### S3 Which "grill" does the marker check wait for, and what is "the grill is settled"?
 - status: resolved
@@ -250,3 +257,79 @@ Grills spec.md.
 - recommendation: Say that the summary is the record for late-found departures and that the plan is not changed at ship. Name what the ship skill compares (for example, the files the commits changed against the files the plan lists).
 - resolution: R25 says what ship compares (files the commits changed vs files the batches list), that the summary records late departures, and that ship never changes plan.md.
 - applied: yes
+
+### S22 R27 adds a second new refusal to `sdlc accept`, which the intent rules out and R24 already makes unneeded
+- status: resolved
+- severity: major
+- reviewer: zoom-out
+- round: 2
+- targets: spec.md R27, R20 check 3 ("then no unpushed working commit exists"), the Approach paragraph "Departures" (from "Until then the builder ignores..." onward), the Terms entries for batch, working commit and green commit, the Testing bullet for R27, and the Out of scope exception "except R27 during a batch"
+- why: The intent's Constraints say "Acceptance works as before, except for the marker check". R27 adds another way for `sdlc accept` to refuse, so it changes acceptance beyond what the intent allows. It also repeats in code an order that R24 already gives the builder: accept after the green commit. If a builder accepts too early anyway, `build.green()` in /home/ikcholi/code/agentic-sdlc/sdlc/build.py already refuses and names the commit in the way ("`{block}` sits among the working commits"). So R27 only moves an existing refusal earlier, and to do that it costs a requirement, a step in the check order, a git-backed test, three new Terms and an exception in Out of scope.
+- recommendation: Cut R27 and everything listed in targets that exists only because of it, and keep R24's instruction to accept after the green commit. If the author still wants the guard in code, record it as a stated departure from the intent's acceptance constraint, not a quiet addition.
+- stance: escalate
+- evidence: The guard was the author's choice when S15 was walked in conversation (skill text plus an accept guard, over skill text only). The reviewer is right that the spec doesn't record it as a departure from the intent's constraint 'Acceptance works as before, except for the marker check'.
+- resolution: Kept R27 on the author's word. New D8 records it as a second new refusal and a stated departure from the intent's acceptance constraint, with relying on batch green's refusal as the rejected alternative. The intent's Constraints line now allows the guard; the intent is to be accepted again.
+- applied: yes
+
+### S23 The non-UTF-8 behaviour is written down three times
+- status: open
+- severity: nit
+- reviewer: zoom-out
+- round: 2
+- targets: spec.md Approach "The marker check" (the last three sentences), R29, the first Failure handling bullet
+- why: The Approach paragraph, R29 and the Failure handling bullet each say that bytes which can't be decoded are replaced and the document is accepted as before. That is one edge case stated three times, plus a `document_text()` contract that is one `read_text(errors="replace")` call.
+- recommendation: Keep R29 and its test, and replace the other two with a pointer to R29. Optionally, leave `document_text()` as a private helper and drop it from the Contracts block.
+
+### S24 What does `sdlc advance` do, and which document is "the draft"?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md "Approach" (The marker check), Contracts paragraph after the code block, R21
+- why: The text says "the draft still moves to its grill", "calls `open_decisions(document_text(path))` for the draft" and "move the stage and commit the draft as it does today". It never says what `advance` does, which document "the draft" is at each tier, or what happens at tiers 0 and 1, which have no grill.
+- recommendation: Define `sdlc advance` and "the draft" in Terms. Say which document it reads at each stage and what it commits.
+
+### S25 Is `status.mismatches()` used in three places or four?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md "Approach" Terms ("Three places use it") against Out of scope ("the gate hook, the session-start line and `sdlc ship`")
+- why: Terms lists three users: `sdlc next`, the gate hook and `sdlc ship`. Out of scope's "Must not change" list names a fourth, "the session-start line". The same list appears in "Departures" with three. A newcomer can't tell which surfaces the departure design must account for.
+- recommendation: Give one list of every place that uses `mismatches()` and use it in all three spots. Or say why the session-start line is left out of the first two.
+
+### S26 How is a template section "marked tier 1 only", and how can a "short plan" keep every other section?
+- status: open
+- severity: major
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md R10, and the tier table row 1 ("A short plan, with no spec")
+- why: R10 says "shall be marked tier 1 only, to be deleted at tiers 2 and 3". It also says "At tier 1 every other section stays", yet the table calls the tier 1 plan "short". No marking convention is defined, and a tier 1 plan with seven sections is hard to square with "short".
+- recommendation: State the marking convention, such as the comment text or a label in the heading, and what a tier 1 plan keeps. Test R10 against that wording.
+
+### S27 How does `sdlc accept` tell a first acceptance from a later one?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md "Approach" Terms ("later acceptance") and R20 check 3
+- why: A later acceptance is defined as running again "once an accepted document has changed". R20 branches on "first" against "later" without saying what the code looks at. Presumably it checks for an `accepted:` entry.
+- recommendation: Say in one phrase what separates the two cases, such as whether the document has an `accepted:` entry in `status.yaml`.
+
+### S28 Which "playbook" is meant, and what is "base branch"?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md "Testing" ("test_the_intent_template_has_the_playbooks_five_sections"); R25 ("against the base branch"); "Out of scope" ("AI-native SDLC playbook")
+- why: "The playbook" is named only as the source of the old five-section intent, and the Out of scope bullet describes it as living outside the repo. "Base branch" is not defined, and neither is how a plan's batches "list" files.
+- recommendation: Say in a few words what the playbook is. Name the base branch, for example the `main` branch or a config key. Say where in a batch its files are listed.
+
+### S29 Why are the requirement numbers out of order?
+- status: open
+- severity: nit
+- reviewer: naive-reader
+- round: 2
+- targets: spec.md "Requirements" ("R27", "R28", "R29" placed among R16 to R21)
+- why: R16 is followed by R29, R28 and R17, and R27 sits after R21. Text refers to "R27" before the list reaches it, so a reader hunting for a number has to scan.
+- recommendation: Order the requirements by number, or say that the numbers are stable IDs and not a sequence.

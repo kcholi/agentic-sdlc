@@ -6,7 +6,7 @@ stage: grill-spec
 accepted:
   intent: {hash: 3b05ecdafb0d7583, date: 2026-11-16}
 grill:
-  spec: {round: 1, open: 0, deferred: 0, not_run: []}
+  spec: {round: 2, open: 3, deferred: 0, not_run: [critic]}
 build: {}
 bypasses: []
 reviewed_patch: null
