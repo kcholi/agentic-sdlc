@@ -149,13 +149,15 @@ Grills spec.md.
 - applied: yes
 
 ### S13 Where is the "`feature` fixture", and what is the "summary template"?
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: naive-reader
 - round: 1
 - targets: spec.md "Testing", R12, R25
 - why: "the existing `feature` fixture" and "The summary template's comment on 'What changed from the plan'" are named without saying where they live. The summary template isn't listed with the other three templates, and "summary" is also used for the Summary section of the spec.
 - recommendation: Name the fixture's file and the summary template's path. Use a different word for the end-of-ticket summary and for the spec's section.
+- resolution: Testing names tests/conftest.py for the feature fixture; R12 gives templates/summary.md and says it is the end-of-ticket summary the ship skill writes, apart from the spec's Summary section.
+- applied: yes
 
 ### S14 What does "settle" a decision mean for the line that holds the marker and a decision number?
 - status: rejected

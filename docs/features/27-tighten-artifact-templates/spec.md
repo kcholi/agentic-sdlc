@@ -136,7 +136,7 @@ At acceptance the Departures section holds the single line `None.`
 - **R9.** The plan template shall hold the seven headings of the Contracts section, in that order.
 - **R10.** The plan template's Context section shall be marked tier 1 only, to be deleted at tiers 2 and 3. At tier 1 every other section stays, except How to revert, which stays tier 3 only. The Context comment shall give the parts for a bug (observed, expected, root cause and how it was confirmed) and for a small change (the change, why, one acceptance criterion).
 - **R11.** The plan template's Departures section shall hold `None.` and a comment that gives the one-line form of an entry. The comment shall say that an entry is added in the batch that makes the departure, that the first entry replaces `None.`, and that `None.` comes back when the last entry is removed.
-- **R12.** The summary template's comment on "What changed from the plan" shall ask for every entry in the plan's Departures section.
+- **R12.** The summary template, `templates/summary.md`, is the end-of-ticket summary that the `ship` skill writes. Its comment on "What changed from the plan" shall ask for every entry in the plan's Departures section.
 
 **The marker check**
 
@@ -220,7 +220,7 @@ At acceptance the Departures section holds the single line `None.`
   - a fence indented inside a list item;
   - a lower-case marker and a marker with an extra space (R17);
   - a text with no marker, which gives an empty list.
-- **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning. One test (R29) accepts a document that isn't valid UTF-8 and holds no marker. One test checks that `advance()` returns the status dict as before when the draft holds the marker.
+- **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture in `tests/conftest.py`, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning. One test (R29) accepts a document that isn't valid UTF-8 and holds no marker. One test checks that `advance()` returns the status dict as before when the draft holds the marker.
 - **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds.
 - **R22 to R25** are tested in `tests/test_templates.py` by key phrases: the marker in backticks in the `brainstorm` skill, "Departures" in the `build` and `ship` skills. Whether an agent follows the rules is not tested automatically; the grill and the author check that.
 - **R26** is checked by reading. `docs/design.md` has no test.
