@@ -212,7 +212,7 @@ Grills spec.md.
 - applied: yes
 
 ### S19 The non-UTF-8 failure has no requirement number or test, would show as a traceback, and changes behaviour the spec freezes
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
@@ -220,6 +220,8 @@ Grills spec.md.
 - why: content_hash() reads bytes, so today `sdlc accept` takes a document that isn't valid UTF-8. The marker check needs text: a UnicodeDecodeError isn't in cli.ERRORS, so it ends in a traceback, not "an error that names the file". It also refuses a document with no marker, which "Must not change" rules out. In advance(), the read must come before set_stage()/save(), or "change no file" breaks, and nothing pins that order.
 - recommendation: Make this a numbered requirement that names the error type (AcceptError naming the file) and says where the read happens in advance(). Add tests for both commands. Either accept the change to old documents openly in Risks, or decode with a fallback.
 - stance: fix
+- resolution: New R29: a document that isn't valid UTF-8 is decoded with replacement and checked, never refused for that reason; Approach and Failure handling say so, and the Testing line for it cites R29. No old document is newly refused.
+- applied: yes
 
 ### S20 Indented code blocks without a fence aren't covered, so a marker in one counts
 - status: open
