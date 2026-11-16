@@ -176,7 +176,7 @@ Grills spec.md.
 - applied: yes
 
 ### S16 D2/R16 and R14 conflict for a code span inside an HTML comment, and the new template comments will hold exactly that
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 1
@@ -184,6 +184,8 @@ Grills spec.md.
 - why: D2 and R16 say a marker inside an HTML comment counts. R14 says a marker inside backticks doesn't. For a line like "<!-- a deferred question doesn't carry `[NEEDS DECISION]` -->", which is what R3's comment will likely say, two builders will return different results. If the comment counts, any document that keeps a template comment is refused for guidance text, and the refusal message points at a line that holds no decision.
 - recommendation: Say which rule wins when a code span sits inside an HTML comment, and give that line as an R16 example. Require the templates to name the marker only in backticks, and add a test that open_decisions() returns [] for each template.
 - stance: fix
+- resolution: D2, R14 and R16 now say a code span wins inside an HTML comment, with one example each way in R16; new R28 makes the four templates name the marker only in code spans, with a test that open_decisions() returns nothing for each.
+- applied: yes
 
 ### S17 The R13 to R17 test list ("one case per rule") misses the cases most likely to be built wrong
 - status: open

@@ -42,7 +42,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 ## Decisions
 
 - **D1. Only the marker is enforced in code.** The sections and the writing rules are guidance. Rejected: a document linter in `sdlc accept` that checks for the tier's sections. It would refuse old-shape documents of tickets in flight, against the intent's constraint that old documents stay valid. Rejected: a separate `sdlc check` command; it adds a command surface that `sdlc accept` and `sdlc advance` already cover.
-- **D2. A marker inside an inline code span or a fenced code block doesn't count; one inside an HTML comment does.** A mention is written in backticks, as Markdown already marks literal text. Rejected: counting the marker only at the start of a line, which lets a marker in mid-sentence through. Rejected: counting it everywhere, which forces documents that discuss the marker to misspell it.
+- **D2. A marker inside an inline code span or a fenced code block doesn't count; one inside an HTML comment does, unless it is also in a code span.** A mention is written in backticks, as Markdown already marks literal text, and that holds inside a comment too. So a template comment can name the marker in backticks. Rejected: counting the marker only at the start of a line, which lets a marker in mid-sentence through. Rejected: counting it everywhere, which forces documents that discuss the marker to misspell it.
 - **D3. `sdlc advance` warns and does not refuse.** The grill can help settle an open decision, and `sdlc accept` still refuses at the grill's end. Rejected: refusing, which keeps the grill from helping. Rejected: no check at all, which sends an open decision to the reviewers unannounced.
 - **D4. A departure is signed off by accepting the plan again.** Rejected: leaving the Departures section out of the plan's content hash. It changes how every plan is hashed, and a departure would no longer need the author's consent.
 - **D5. The decision is recorded in `docs/design.md`, not in a new ADR folder.** Rejected: starting `docs/adr/` here, which pre-empts issue #15's choice of folder and form.
@@ -136,7 +136,7 @@ At acceptance the Departures section holds the single line `None.`
 **The marker check**
 
 - **R13.** When `open_decisions()` reads a line that holds the marker outside any code span or fenced block, the system shall return that line's number, counted from 1, and its text with outer whitespace stripped.
-- **R14.** When the marker is inside an inline code span, `open_decisions()` shall not return that line for it. The rules for a code span, on a line outside a fence:
+- **R14.** When the marker is inside an inline code span, `open_decisions()` shall not return that line for it. The rules for a code span, on any line outside a fence, inside an HTML comment or not:
   - A run of one or more backticks opens a span.
   - The span closes at the next run of exactly the same length on the same line. Runs of another length inside it are text.
   - A run with no closing run on its line is plain text.
@@ -171,7 +171,8 @@ At acceptance the Departures section holds the single line `None.`
   ~~~~
 
   Line 1 opens a fence, with the info string `python`. Lines 2 and 3 are inside it: a closing line can't carry text. So the marker on line 2 doesn't count. Line 4 closes the fence with a longer run of the same character. Line 5 opens a tilde fence, after leading whitespace. Line 6 is inside it, because backticks don't close a tilde fence. Line 7 closes it. Line 8 opens no fence, because its info string holds a backtick, so its marker counts.
-- **R16.** When the marker is inside an HTML comment, `open_decisions()` shall return that line.
+- **R16.** When the marker is inside an HTML comment and not in a code span, `open_decisions()` shall return that line. Examples: it returns `<!-- [NEEDS DECISION] the timeout -->`. It doesn't return ``<!-- a deferred question doesn't carry `[NEEDS DECISION]` -->``.
+- **R28.** Each of the templates `intent.md`, `spec.md`, `plan.md` and `summary.md` shall name the marker only inside code spans. `open_decisions()` shall return nothing for each template.
 - **R17.** `open_decisions()` shall match the marker exactly, with its case. Example: `[needs decision]` and `[NEEDS DECISION ]` don't count.
 - **R18.** When `sdlc accept <artifact>` runs and `open_decisions()` returns lines for that document, the system shall refuse with the message of the Contracts section and exit code 1. The system shall change no file and make no commit.
 - **R19.** R18 shall apply to the intent, the spec and the plan, at every tier, on a first acceptance and on a second one after a change.
@@ -203,6 +204,7 @@ At acceptance the Departures section holds the single line `None.`
 ## Testing
 
 - **R1 to R12** are tested in `tests/test_templates.py`, by headings and their order, and by key phrases in the comments. The existing test `test_the_intent_template_has_the_playbooks_five_sections` is replaced by one for the six headings.
+- **R28** is a test in `tests/test_templates.py` that runs `open_decisions()` on each of the four templates and expects an empty list.
 - **R13 to R17** are unit tests of `open_decisions()` in `tests/test_accept.py`, one case per rule, with the examples above.
 - **R18 to R21** run `accept.accept()` and `accept.advance()` against a feature folder from the existing `feature` fixture, and the `sdlc` command for the message and exit code. They cover each artifact, a second acceptance, the order of checks (a marker in a document whose grill is unsettled gives the marker message), and the advance warning.
 - **R27** makes a red working commit in a feature folder's repo, changes the accepted plan, and runs `accept.accept()`: it refuses, and the status and the commits stay as they were. After `sdlc batch green`, the same acceptance succeeds.
