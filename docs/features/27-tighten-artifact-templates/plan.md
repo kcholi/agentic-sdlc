@@ -23,8 +23,8 @@ This plan is written in the shape the spec proposes, with a Departures section.
 
 - **Mark:** red-first
 - **Files:**
-  - `sdlc/accept.py`: add `import re`, `MARKER`, `document_text()`, `open_decisions()` and the private helpers `_PREFIX`, `_OPENING`, `_without_code_spans()`, `_run()` and `_closing()`.
-  - `tests/test_accept.py`: add `test_open_decisions` and `test_document_text_replaces_bytes_it_cannot_decode`.
+  - `sdlc/accept.py`: add `import re`, `MARKER`, `open_decisions()` and the private helpers `_PREFIX`, `_OPENING`, `_without_code_spans()`, `_run()` and `_closing()`.
+  - `tests/test_accept.py`: add `test_open_decisions`.
 - **Tests:**
   - `tests/test_accept.py::test_open_decisions` proves R13 to R17, and PD5. It is one test, parametrized over the items of `CASES` below, with the keys as ids. Each case is `(text, expected)`. Put `FENCES` and `CASES` at module level, just above the test.
 
@@ -66,9 +66,8 @@ This plan is written in the shape the spec proposes, with a Departures section.
         "crlf": ("a\r\n[NEEDS DECISION] b\r\n", [(2, "[NEEDS DECISION] b")]),
     }
     ```
-  - `tests/test_accept.py::test_document_text_replaces_bytes_it_cannot_decode` proves R29's decoding. It writes `b"# plan\n\xff[NEEDS DECISION]\n"` to a file, and checks that `document_text()` returns a string that holds the marker.
 - **Steps:**
-  1. Write the two tests. Run `sdlc batch red --batch 1 --test "uv run pytest -q tests/test_accept.py::test_open_decisions" --test "uv run pytest -q tests/test_accept.py::test_document_text_replaces_bytes_it_cannot_decode" --path tests/test_accept.py`.
+  1. Write the test. Run `sdlc batch red --batch 1 --test "uv run pytest -q tests/test_accept.py::test_open_decisions" --path tests/test_accept.py`.
   2. In `sdlc/accept.py`, add `import re` to the imports.
   3. Add this code after `GRILL_OF`:
 
@@ -76,11 +75,6 @@ This plan is written in the shape the spec proposes, with a Departures section.
      MARKER = "[NEEDS DECISION]"
      _PREFIX = re.compile(r"(?:[ \t]*(?:[-*+]|\d+[.)]) )*[ \t]*")
      _OPENING = re.compile(r"(`{3,}|~{3,})(.*)")
-
-
-     def document_text(path: Path) -> str:
-         """The file's text, decoded as UTF-8 with errors="replace"."""
-         return Path(path).read_bytes().decode("utf-8", errors="replace")
 
 
      def open_decisions(text: str) -> list[tuple[int, str]]:
@@ -155,7 +149,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
 
 - **Mark:** red-first. Three tests pass before the code exists, because they pin behaviour that must not change. Step 5 writes them, after the code.
 - **Files:**
-  - `sdlc/accept.py`: import `build`; add `refusal()`, `advance_warning()` and `_listed()`; add the R27 guard and the marker check to `accept()`.
+  - `sdlc/accept.py`: import `build`; add `document_text()`, `refusal()`, `advance_warning()` and `_listed()`; add the R27 guard and the marker check to `accept()`.
   - `sdlc/cli.py`: `cmd_advance()` prints the warning.
   - `tests/test_accept.py`: the R18 to R21 and R29 tests below.
   - `tests/test_build.py`: the R27 tests below.
@@ -181,6 +175,11 @@ This plan is written in the shape the spec proposes, with a Departures section.
   2. In `sdlc/accept.py`, change the import line to `from sdlc import build, commits, grill, status, tiers`. Add these functions after `_closing()`:
 
      ```python
+     def document_text(path: Path) -> str:
+         """The file's text, decoded as UTF-8 with errors="replace"."""
+         return Path(path).read_bytes().decode("utf-8", errors="replace")
+
+
      def _listed(lines: list[tuple[int, str]]) -> str:
          return "\n".join(f"  line {number}: {text}" for number, text in lines)
 

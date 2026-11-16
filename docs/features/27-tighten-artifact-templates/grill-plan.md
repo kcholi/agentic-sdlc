@@ -13,13 +13,15 @@ Grills plan.md.
 ## Branches
 
 ### P1 Batch 1 adds a fourth R29 test that batch 2's tests already cover
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 1
 - targets: plan.md batch 1, tests (`test_document_text_replaces_bytes_it_cannot_decode`) and step 3 (`document_text()`)
 - why: The spec's Testing section asks for three R29 tests, and batch 2 already has all three: `test_a_document_that_is_not_utf8_is_still_checked`, `test_a_document_that_is_not_utf8_and_has_no_marker_is_accepted` and `test_advance_warns_on_a_draft_that_is_not_utf8`. They test `document_text()` through `accept()` and `cmd_advance()`, which are its only callers. The batch 1 unit test exists only because `document_text()` is added in batch 1, a batch before anything calls it.
 - recommendation: Add `document_text()` in batch 2, where `accept()` and `cmd_advance()` first call it, and drop `test_document_text_replaces_bytes_it_cannot_decode`. Batch 1 then covers only `open_decisions()`.
+- resolution: document_text() moves to batch 2, where accept() and cmd_advance() first call it; batch 1's separate document_text test is dropped, since batch 2's three R29 tests cover it.
+- applied: yes
 
 ### P2 Batch 3's twelve template tests could be one parametrized table
 - status: open
