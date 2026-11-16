@@ -294,6 +294,8 @@ def test_start_branches_from_the_fetched_origin_main(tmp_path: Path, repo: Path)
     result = start(repo)
     assert result.returncode == 0, result.stderr
     assert git(repo, "rev-parse", "HEAD") == tip
+    assert git(repo, "rev-parse", "refs/remotes/origin/main") == tip
+    assert git(repo, "merge-base", "--is-ancestor", "refs/remotes/origin/main", "HEAD") == ""
     assert git(repo, "rev-parse", "main") != tip
 
 
@@ -335,3 +337,26 @@ def test_start_with_an_explicit_base_does_not_fetch(tmp_path: Path, repo: Path):
     assert result.returncode == 0, result.stderr
     assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "main")
     assert git(repo, "rev-parse", "HEAD") != tip
+    assert git(repo, "rev-parse", "refs/remotes/origin/main") != tip
+
+
+def test_start_fetches_into_origin_main_even_with_a_narrow_fetch_refspec(tmp_path: Path, repo: Path):
+    tip = stale_clone(tmp_path, repo)
+    git(repo, "config", "remote.origin.fetch", "+refs/heads/other:refs/remotes/origin/other")
+    assert start(repo).returncode == 0
+    assert git(repo, "rev-parse", "34-x") == tip
+
+
+def test_start_refuses_an_existing_branch_without_fetching(tmp_path: Path, repo: Path):
+    tip = stale_clone(tmp_path, repo)
+    git(repo, "branch", "34-x")
+    result = start(repo)
+    assert result.returncode != 0
+    assert "already exists" in result.stderr
+    assert git(repo, "rev-parse", "refs/remotes/origin/main") != tip
+
+
+def test_the_fetch_warning_carries_the_whole_error(tmp_path: Path, repo: Path):
+    stale_clone(tmp_path, repo)
+    git(repo, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    assert "gone.git" in start(repo).stderr

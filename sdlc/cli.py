@@ -127,6 +127,8 @@ def cmd_start(args: argparse.Namespace) -> int:
                 raise UsageError(f"issue {args.ticket} is {issue.state.lower()}, not open")
 
     branch = f"{args.ticket}-{args.slug}"
+    if worktree.branch_exists(root, branch):
+        raise worktree.WorktreeError(f"the branch `{branch}` already exists")
     if args.base:
         base = args.base
     else:

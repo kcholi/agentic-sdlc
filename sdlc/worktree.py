@@ -10,6 +10,8 @@ from typing import Any
 
 from sdlc import lookup, status
 
+FETCH_TIMEOUT = 30
+
 
 class WorktreeError(RuntimeError):
     """The branch or the worktree couldn't be made ready."""
@@ -114,13 +116,23 @@ def start_point(root: Path) -> tuple[str, str | None]:
     name = default_base(root)
     if name not in ("main", "master") or _git(root, "remote", "get-url", "origin").returncode != 0:
         return name, None
-    fetched = _git(root, "fetch", "-q", "origin", name)
-    if fetched.returncode != 0:
-        detail = (fetched.stderr.strip().splitlines() or ["no detail"])[-1]
-        return name, (
-            f"warning: could not fetch origin, so the branch starts from local `{name}`, "
-            f"which may be stale: {detail}"
+    refspec = f"+refs/heads/{name}:refs/remotes/origin/{name}"
+    try:
+        fetched = subprocess.run(
+            ["git", "fetch", "-q", "origin", refspec],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=FETCH_TIMEOUT,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
         )
-    if _git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{name}").returncode != 0:
-        return name, None
+        failure = "" if fetched.returncode == 0 else " ".join(fetched.stderr.split()) or "no detail"
+    except subprocess.TimeoutExpired:
+        failure = f"timed out after {FETCH_TIMEOUT} seconds"
+    if failure:
+        return (
+            name,
+            f"warning: could not fetch origin, so the branch starts from local `{name}`, which may be stale: {failure}",
+        )
     return f"origin/{name}", None
