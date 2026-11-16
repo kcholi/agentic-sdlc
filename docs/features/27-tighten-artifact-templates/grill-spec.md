@@ -305,7 +305,7 @@ Grills spec.md.
 - applied: yes
 
 ### S26 How is a template section "marked tier 1 only", and how can a "short plan" keep every other section?
-- status: open
+- status: resolved
 - severity: major
 - reviewer: naive-reader
 - round: 2
@@ -313,6 +313,8 @@ Grills spec.md.
 - why: R10 says "shall be marked tier 1 only, to be deleted at tiers 2 and 3". It also says "At tier 1 every other section stays", yet the table calls the tier 1 plan "short". No marking convention is defined, and a tier 1 plan with seven sections is hard to square with "short".
 - recommendation: State the marking convention, such as the comment text or a label in the heading, and what a tier 1 plan keeps. Test R10 against that wording.
 - stance: fix
+- resolution: R10 gives the marking convention (a comment starting 'Tier 1 only; delete this section at tiers 2 and 3.', as How to revert does), which its test checks; the tier table says a plan of one batch in place of short.
+- applied: yes
 
 ### S27 How does `sdlc accept` tell a first acceptance from a later one?
 - status: open

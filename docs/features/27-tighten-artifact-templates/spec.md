@@ -28,7 +28,7 @@ The three document templates gain the sections the intent asks for, and the `bra
 | Tier | Documents | Grill |
 | --- | --- | --- |
 | 0 | None | None |
-| 1 | A short plan, with no spec. Its Context section stands in for the spec | None |
+| 1 | A plan of one batch, with no spec. Its Context section stands in for the spec | None |
 | 2 | Intent, spec, plan | One, after the plan, on the spec and the plan together |
 | 3 | Intent, spec with a Risks section, plan with a How to revert section | On the spec, then on the plan |
 
@@ -136,7 +136,7 @@ At acceptance the Departures section holds the single line `None.`
 - **R7.** The spec template's comment on Requirements shall give the form "When <trigger>, the system shall <behaviour>." It shall ask for the error cases, and for an example where a requirement could be read two ways.
 - **R8.** The spec template's comment on Out of scope shall ask for two things: what is not built, and what must not change.
 - **R9.** The plan template shall hold the seven headings of the Contracts section, in that order.
-- **R10.** The plan template's Context section shall be marked tier 1 only, to be deleted at tiers 2 and 3. At tier 1 every other section stays, except How to revert, which stays tier 3 only. The Context comment shall give the parts for a bug (observed, expected, root cause and how it was confirmed) and for a small change (the change, why, one acceptance criterion).
+- **R10.** The plan template's Context section shall be marked tier 1 only, in the form the template already uses for How to revert: its comment starts "Tier 1 only; delete this section at tiers 2 and 3." At tier 1 every other section stays, except How to revert, which stays tier 3 only. The Context comment shall give the parts for a bug (observed, expected, root cause and how it was confirmed) and for a small change (the change, why, one acceptance criterion).
 - **R11.** The plan template's Departures section shall hold `None.` and a comment that gives the one-line form of an entry. The comment shall say that an entry is added in the batch that makes the departure, that the first entry replaces `None.`, and that `None.` comes back when the last entry is removed.
 - **R12.** The summary template, `templates/summary.md`, is the end-of-ticket summary that the `ship` skill writes. Its comment on "What changed from the plan" shall ask for every entry in the plan's Departures section.
 
