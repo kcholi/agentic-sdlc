@@ -112,13 +112,15 @@ Grills plan.md.
 - applied: yes
 
 ### P10 Two refusal tests don't give the document text they assert on
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: plan.md batch 2, test_the_accept_command_prints_the_refusal and test_the_plan_refusal_says_a_plan_cannot_defer
 - why: The first test expects stderr to start with "...\n line 2: ", but the plan never says what `plan.md` holds. The second test doesn't say whether it calls `accept()` or `refusal()`, or with what text. Two builders would write different tests.
 - recommendation: Name the text, for example the `"# doc\n[NEEDS DECISION] which one?\n"` used by test_an_open_decision_is_not_accepted, and say that both tests go through `accept.accept()` or the command.
+- resolution: The plan-refusal and command-refusal tests name the document text, and say they go through accept.accept() and the command.
+- applied: yes
 
 ### P11 The new Context, Departures and Requirements comments are three lines long, against the two-line limit
 - status: open
