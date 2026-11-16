@@ -435,13 +435,15 @@ Grills spec.md.
 - applied: yes
 
 ### S37 The test that advance() "returns the status dict as before" with a marker proves nothing new
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: zoom-out
 - round: 3
 - targets: spec.md Testing, R18 to R21 bullet, last sentence ("One test checks that `advance()` returns the status dict as before when the draft holds the marker.")
 - why: The Contracts section now says `advance()` keeps its signature, prints nothing and never calls `open_decisions()`. Only `cmd_advance` in `sdlc/cli.py` runs the check. So the marker can't change `advance()`'s behaviour, and the existing advance tests in `tests/test_accept.py`, which "pass unchanged" under "What must not change", already pin its return value.
 - recommendation: Cut this test. Keep the `sdlc advance` command test for the R21 warning and exit code 0, which is where the new behaviour lives.
+- resolution: Cut the advance() return-value test; the sdlc advance command test for R21 stays.
+- applied: yes
 
 ### S38 Is "unpushed working commit" the same thing as `build.has_working_commits()`?
 - status: resolved
