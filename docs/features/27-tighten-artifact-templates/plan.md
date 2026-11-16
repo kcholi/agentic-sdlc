@@ -456,7 +456,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
      - In the bullet **Don't edit the red tests.**, replace "that is a departure from the plan: say so to the author, change `plan.md` to match in the same batch, and note it for the summary." with "that is a departure: follow **A departure** below."
      - In the bullet **Don't build what the plan doesn't list.**, replace "stop and say so, rather than quietly adding it." with "follow **A departure** below, rather than quietly adding it."
      - In the bullet **Touch only the files the batch lists.**, replace "that is a finding about the plan. Tell the author, and add the file to the plan." with "that is a departure: follow **A departure** below, and add the file to the batch's **Files:**."
-     - After the bullet list, before "For a batch marked `after`", add:
+     - After the bullet that starts "For a batch marked `after`", and before the paragraph that starts "If the work turns out bigger or riskier", add:
 
        ```markdown
        **A departure** is any way the build differs from the accepted plan: a changed step, a changed test, a file the plan didn't list, or work it didn't describe. For each one:

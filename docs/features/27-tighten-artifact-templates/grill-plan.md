@@ -45,13 +45,15 @@ Grills plan.md.
 - applied: yes
 
 ### P4 The anchor for the build skill's new "A departure" block is itself a bullet of the list
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 1
 - targets: plan.md batch 4 step 3, fourth sub-bullet; skills/build/SKILL.md step 3, line 54 "- For a batch marked `after`, write its tests now."
 - why: The plan says to add the block "After the bullet list, before 'For a batch marked `after`'". In the skill, that text is the last bullet of the same list, not a paragraph after it, so the two parts of the instruction point to different places.
 - recommendation: Say "after the bullet that starts 'For a batch marked `after`', before the paragraph 'If the work turns out bigger or riskier'".
+- resolution: The build skill's A departure block goes after the bullet 'For a batch marked after', before the paragraph 'If the work turns out bigger or riskier'.
+- applied: yes
 
 ### P5 The R4 and R9 heading tests don't say what they assert
 - status: open
