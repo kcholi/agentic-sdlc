@@ -7,7 +7,7 @@ Grills plan.md.
 | Round | Stage | Reviewer | Status | Note |
 | --- | --- | --- | --- | --- |
 | 1 | grill-plan | zoom-out | ran | |
-| 1 | grill-plan | critic | pending | |
+| 1 | grill-plan | critic | ran | |
 | 1 | grill-plan | readiness | ran | |
 
 ## Branches
@@ -68,3 +68,69 @@ Grills plan.md.
 - targets: plan.md batch 3 step 2, the templates/plan.md bullet; templates/plan.md lines 1-6
 - why: Line 1 is `# Plan: <title>`. The comment the plan means is at lines 5-6, under the `Issue #<number>...` line. Only one comment is near the top, so the meaning can be worked out. The same code block also holds both the new comment and the Context section, and the builder has to split it.
 - recommendation: Say "replace the comment at lines 5-6, under the `Issue #` line, with the first comment below, then insert the `## Context` section after it, before `## What was found`".
+
+### P7 After the grill, a marker refusal sends the grill skill to `sdlc grill next`, which has nothing open
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 4 (no change to skills/grill/SKILL.md); skills/grill/SKILL.md lines 144-149; spec.md D3 and the R21 warning text
+- why: A draft with a marker goes to its grill through `sdlc advance`, and the warning says "The grill can help settle them". No reviewer or grill step is told to look for the marker. When the grill settles, `sdlc accept plan` refuses, and grill/SKILL.md line 149 says "If the command refuses, it lists what is still open. Go back to `sdlc grill next`". But the grill has no open branch, so the agent loops or stalls. This refusal is new in this ticket, so the existing text is now wrong.
+- recommendation: Have batch 4 add one sentence to skills/grill/SKILL.md section 6: a refusal for open decisions means settling each listed line with the author, not going back to `sdlc grill next`. Or record in Decisions why the grill skill stays unchanged.
+- stance: fix
+- resolution: Batch 4 also changes skills/grill/SKILL.md section 6: a refusal for open decisions is settled with the author and the document edited, not by going back to sdlc grill next. New test and PD6 record why the grill skill changes though the spec names only three skills.
+- applied: yes
+
+### P8 No test checks that a fence ignores a closing run shorter than its opening run
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 1 CASES; spec.md R15 ("at least as long as the opening run")
+- why: Every fence case closes with a run that is equal to or longer than the opener (FENCES lines 1/4, tilde-fence). An implementation that closes on any run of three or more would pass every case. Yet a four-backtick fence around a three-backtick one is common in these documents; this plan does it at lines 418-447. Nor does any case test that a tilde run fails to close a backtick fence.
+- recommendation: Add a case such as "````\n```\n[NEEDS DECISION]\n````\n[NEEDS DECISION] after" that expects only line 5, and one where `~~~` sits inside a backtick fence.
+
+### P9 No test proves that `sdlc advance` stays silent on a draft with no marker
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 2 Tests (R21); tests/test_accept.py::test_the_advance_command_moves_a_draft_to_its_grill
+- why: The existing advance test doesn't check stderr. An implementation that prints the warning header with an empty list would pass every listed test, and that breaks spec Out of scope "behaviour ... for a document without the marker" must not change.
+- recommendation: In batch 2, assert that "holds open decisions" is not on stderr when `sdlc advance` runs on a clean draft.
+
+### P10 Two refusal tests don't give the document text they assert on
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 2, test_the_accept_command_prints_the_refusal and test_the_plan_refusal_says_a_plan_cannot_defer
+- why: The first test expects stderr to start with "...\n line 2: ", but the plan never says what `plan.md` holds. The second test doesn't say whether it calls `accept()` or `refusal()`, or with what text. Two builders would write different tests.
+- recommendation: Name the text, for example the `"# doc\n[NEEDS DECISION] which one?\n"` used by test_an_open_decision_is_not_accepted, and say that both tests go through `accept.accept()` or the command.
+
+### P11 The new Context, Departures and Requirements comments are three lines long, against the two-line limit
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 3 step 2 (lines 340-342, 375-377, 383-385); intent.md Constraints "a one- or two-line comment"; spec.md Approach "Templates"
+- why: The intent and the spec both cap section guidance at one or two lines. Three of the new comments wrap to three lines at about 100 characters. The limit depends on wrap width, so two readers would judge it differently.
+- recommendation: Trim the comments to two lines. Or state the width the limit assumes.
+
+### P12 The new plan template drops the tier 1 "keep one batch" guidance
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: plan.md batch 3 step 2, the plan template's top comment (lines 369-371); templates/plan.md lines 5-6
+- why: The old comment says a tier 1 plan keeps one batch. The replacement only says to drop the spec link and fill in Context. The spec's tier table still says tier 1 is "A plan of one batch".
+- recommendation: Keep "and keep one batch" in the new top comment.
+
+### P13 `str.splitlines()` splits on more than line endings, so some line numbers won't match an editor's
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 1
+- targets: plan.md PD5; batch 1 `open_decisions()`
+- why: `splitlines()` also splits on \x0b, \x0c, \x1c-\x1e, \x85, U+2028 and U+2029. A document with a form feed or a U+2028 gets line numbers in the refusal that don't match the editor. The decision gives no reason for preferring this to `split("\n")` with each line's trailing "\r" removed, which also handles CRLF.
+- recommendation: Use `text.split("\n")` and strip a trailing "\r" from each line. Or say in PD5 why the extra separators are acceptable.

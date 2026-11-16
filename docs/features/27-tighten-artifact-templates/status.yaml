@@ -8,7 +8,7 @@ accepted:
   spec: {hash: c0220206889b8c62, date: 2026-11-17}
 grill:
   spec: {round: 3, open: 0, deferred: 0, not_run: []}
-  plan: {round: 1, open: 0, deferred: 0, not_run: [critic]}
+  plan: {round: 1, open: 0, deferred: 0, not_run: []}
 build: {}
 bypasses: []
 reviewed_patch: null

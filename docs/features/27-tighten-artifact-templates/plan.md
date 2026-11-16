@@ -404,12 +404,14 @@ This plan is written in the shape the spec proposes, with a Departures section.
   - `skills/brainstorm/SKILL.md`: the two blocks and the self-check line in step 2.
   - `skills/build/SKILL.md`: the departure changes in step 3.
   - `skills/ship/SKILL.md`: the changed bullet in step 4.
-  - `tests/test_templates.py`: the four tests below.
+  - `skills/grill/SKILL.md`: the changed sentence in step 5 (PD6).
+  - `tests/test_templates.py`: the five tests below.
 - **Tests:**
   - `tests/test_templates.py::test_the_brainstorm_skill_states_the_writing_rules` proves R22. The skill holds `"ASD-STE100"`, `"20 words"`, `"25 words"` and `"descriptive rules"`, and `"complian"` doesn't appear in its lower-cased text.
   - `tests/test_templates.py::test_the_brainstorm_skill_says_how_to_use_the_marker` proves R23. The skill holds ``"`[NEEDS DECISION]`"``, `"Deferred to the plan"`, `"follow-up issue"` and `"**Open decisions:**"`.
   - `tests/test_templates.py::test_the_build_skill_logs_departures` proves R24. The skill holds `"## Departures"`, ``"replaces `None.`"``, `"sdlc accept plan"` and `"Contracts or Decisions"`.
   - `tests/test_templates.py::test_the_ship_skill_lists_the_departures` proves R25. The skill holds `"Departures section"`, `"--name-only"`, `"...HEAD"` and ``"Don't change `plan.md`"``.
+  - `tests/test_templates.py::test_the_grill_skill_handles_an_open_decision_refusal` proves PD6. The grill skill holds `"holds open decisions"` and `"is not a grill branch"`.
 - **Steps:**
   1. Write the tests. Run `sdlc batch red --batch 4` with one `--test` for each test, and `--path tests/test_templates.py`.
   2. In `skills/brainstorm/SKILL.md`:
@@ -475,7 +477,13 @@ This plan is written in the shape the spec proposes, with a Departures section.
      - **What changed from the plan:** every entry of the plan's `## Departures` section. A plan with no Departures section counts as `None.`. Then find the departures the log missed. List the files the ticket changed with `git diff --name-only <base>...HEAD`, where `<base>` is `main`, or `master` when there is no `main`. Leave out the ticket's feature folder. Name each remaining file that no batch lists under **Files:**, as a departure the log missed. Don't change `plan.md`: the summary is the record of these.
      ```
 
-  5. Run `sdlc batch green --batch 4 --message "feat(skills)!: writing rules, the open-decision marker and the departures log"`.
+  5. In `skills/grill/SKILL.md`, section 6, replace "If the command refuses, it lists what is still open. Go back to `sdlc grill next`." with:
+
+     ```markdown
+     If the command refuses, it says why. When it lists grill branches, go back to `sdlc grill next`. When it says the document holds open decisions, settle each listed line with the author, edit the document, and run the command again. Such a change is not a grill branch, and needs no `sdlc grill apply`.
+     ```
+
+  6. Run `sdlc batch green --batch 4 --message "feat(skills)!: writing rules, the open-decision marker and the departures log"`.
 
 ### Batch 5: the design document
 
@@ -506,6 +514,7 @@ This work adds no gate.
 - **PD2. `refusal()` and `advance_warning()` are public functions in `sdlc/accept.py`.** The command and the tests share one text. Rejected: building the text inside `cli.py`, which `accept()` can't reach.
 - **PD3. Five batches.** The templates and the skills are separate commits, because each is a breaking change with its own scope. The design document is its own `docs` commit. Rejected: one batch for templates and skills, which mixes two scopes in one breaking commit.
 - **PD4. A test that passes before the code exists is written after the code, in the same batch.** Three tests in batch 2 and one in batch 3 pin behaviour that must not change. `sdlc batch red` refuses a test that passes, so these tests can't be red. Rejected: separate `after` batches for them, which split one behaviour across two commits.
+- **PD6. Batch 4 also changes the grill skill.** The spec's R22 to R25 name the brainstorm, build and ship skills only. But R18 adds a refusal that can come after a grill settles, and the grill skill's present text then sends the agent back to `sdlc grill next`, which has nothing open. Rejected: leaving the grill skill unchanged, which lets that loop happen.
 - **PD5. `open_decisions()` splits the text with `str.splitlines()`.** So `\r\n` line endings give the same line numbers as `\n`.
 
 ## Departures
