@@ -266,13 +266,15 @@ Grills plan.md.
 - applied: yes
 
 ### P23 A test that passes today is listed under "Tests, red first"
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 3
 - targets: plan.md batch 2, Tests (red first) bullet `test_a_first_acceptance_checks_the_stage_before_the_marker`, and step 1 ("one `--test` for each red test above")
 - why: The bullet sits in the red-first list but says the test passes today and step 5 writes it. Step 1 then tells the builder to pass a `--test` for "each red test above". If the builder reads that literally, `sdlc batch red` refuses, because `build.red()` rejects any test that passes.
 - recommendation: Move the bullet into the "Tests, after the code (step 5)" list with the other four, so the red list holds only tests that fail today.
+- resolution: test_a_first_acceptance_checks_the_stage_before_the_marker moves into the after-the-code list; step 5 counts five.
+- applied: yes
 
 ### P24 open_decisions() can skip a marker that a viewer shows as plain text, which goes against the guarantee in spec D6 and the Risks section
 - status: resolved

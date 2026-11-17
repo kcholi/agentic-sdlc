@@ -164,7 +164,6 @@ This plan is written in the shape the spec proposes, with a Departures section.
   - `tests/test_build.py`: the R27 tests below.
 - **Tests,** red first:
   - `tests/test_accept.py::test_an_open_decision_is_not_accepted` proves R18 and R19. Parametrize it over `(1, "plan", "plan", [], "build")`, `(2, "intent", "intent", [], "spec")`, `(2, "spec", "spec", ["intent"], "plan")`, `(3, "grill-plan", "plan", ["intent", "spec"], "build")` as `(tier, stage, artifact, accepted, after)`. It calls `put()`, writes `"# doc\n[NEEDS DECISION] which one?\n"` to the document, and expects `AcceptError` with `"holds open decisions"` and `"line 2: [NEEDS DECISION] which one?"`. Then it checks that the stage, the `accepted:` entries and `HEAD` are unchanged. Last, it writes `"# doc\nSettled.\n"` to the document and calls `accept()` again, which succeeds and moves the stage to `after`.
-  - `tests/test_accept.py::test_a_first_acceptance_checks_the_stage_before_the_marker` proves R20. At tier 2, stage `intent`, `spec.md` holds the marker, and `accept(repo, feature, "spec", ...)` raises the stage message ("is accepted at stage"), not `"holds open decisions"`. It passes today, so step 5 writes it.
   - `tests/test_accept.py::test_a_later_acceptance_with_an_open_decision_is_refused` proves R19. It calls `put(feature, 2, "plan", accepted=["intent"])`, writes the marker into `intent.md`, and expects `AcceptError` with `"holds open decisions"`.
   - `tests/test_accept.py::test_the_plan_refusal_says_a_plan_cannot_defer` proves the Contracts text. Parametrize it over the two cases below. It calls `put()`, writes `"# doc\n[NEEDS DECISION] which one?\n"` to the document, and calls `accept.accept()`. At tier 1, stage `plan`, the `AcceptError` message ends with `"Settle each one, or move it to a follow-up issue. A plan has no later document to defer to."`. At tier 2, stage `intent`, it ends with `"Settle each one, or write it as deferred to a later document, without the marker."`.
   - `tests/test_accept.py::test_the_marker_check_runs_before_the_grill_check` proves R20. It calls `put(feature, 3, "grill-spec", accepted=["intent"])`, adds `open_major()` to the record, writes the marker into `spec.md`, and expects an `AcceptError` that holds `"holds open decisions"` and doesn't hold the branch id `S1`.
@@ -180,6 +179,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
   - `tests/test_accept.py::test_a_document_that_is_not_utf8_and_has_no_marker_is_accepted` proves R29. At tier 1, stage `plan`, `plan.md` holds `b"# plan\n\xff\n"`, and `accept()` moves the stage to `build`.
   - `tests/test_build.py::test_a_later_acceptance_outside_build_ignores_working_commits` proves R27's stage limit. It calls `building(feature, tier=2)`, then writes `spec.md` and records its acceptance as `test_accepting_the_spec_during_a_batch_names_the_spec` does. It sets the stage to `review` with `status.set_stage()` and `status.save()`, and commits. Then it calls `working(repo, "a.txt")` and changes `spec.md`. `ok("accept", "spec", cwd=repo)` succeeds.
   - `tests/test_accept.py::test_the_advance_command_is_silent_on_a_clean_draft` proves R21: at tier 3, stage `spec`, with `"# spec\n"` as the draft, `sdlc advance` exits with code 0, and `"holds open decisions"` is not on stderr.
+  - `tests/test_accept.py::test_a_first_acceptance_checks_the_stage_before_the_marker` proves R20. At tier 2, stage `intent`, `spec.md` holds the marker, and `accept(repo, feature, "spec", ...)` raises the stage message ("is accepted at stage"), not `"holds open decisions"`.
   - The present tests of `tests/test_accept.py` and `tests/test_build.py` pass unchanged.
 - **Steps:**
   1. Write the red tests. Run `sdlc batch red --batch 2` with one `--test "uv run pytest -q <path>::<name>"` for each red test above, and `--path tests/test_accept.py --path tests/test_build.py`.
@@ -245,7 +245,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
          return 0
      ```
 
-  5. Write the four tests listed "after the code", and `test_a_first_acceptance_checks_the_stage_before_the_marker`.
+  5. Write the five tests listed "after the code".
   6. Run `sdlc batch green --batch 2 --message "feat(accept): refuse an open decision, and a later acceptance during a batch"`.
 
 ### Batch 3: the templates
