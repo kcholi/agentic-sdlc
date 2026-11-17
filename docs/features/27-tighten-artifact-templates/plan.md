@@ -532,5 +532,5 @@ None.
 ## How to revert
 
 - Revert the five batch commits, newest first, with `git revert`. No data or schema changes, so nothing else needs undoing.
-- To undo only the code, revert batch 2, then batch 1. The templates and skills still name the marker. Without the check, the marker is plain text, and nothing refuses it.
+- Revert the ticket as a whole. Don't revert only the code: batch 3's R28 test calls `accept.open_decisions()`, and the build skill describes the R27 guard, so both would be wrong without batches 1 and 2.
 - Documents written in the new shape stay readable after a revert: the extra sections do no harm.

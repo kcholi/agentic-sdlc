@@ -9,6 +9,9 @@ Grills plan.md.
 | 1 | grill-plan | zoom-out | ran | |
 | 1 | grill-plan | critic | ran | |
 | 1 | grill-plan | readiness | ran | |
+| 2 | grill-plan | zoom-out | ran | |
+| 2 | grill-plan | critic | ran | |
+| 2 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -24,13 +27,15 @@ Grills plan.md.
 - applied: yes
 
 ### P2 Batch 3's twelve template tests could be one parametrized table
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: zoom-out
 - round: 1
 - targets: plan.md batch 3, tests R2, R3 and R5 to R8, R10 to R12
 - why: Most of the new tests in batch 3 have the same body: find a section of a template with `section()` and check that it holds a list of phrases. Only the three heading-order tests (R1, R4, R9) and the R11 exact-`None.`-line check differ. Batch 1 already uses this table pattern for `test_open_decisions`, with a module-level `CASES` dict and `ids`.
 - recommendation: Replace the phrase tests with one `test_a_template_section_holds_its_guidance`. Parametrize it over `(requirement, template, heading, phrases)`, with the requirement number as the id. Keep the three heading-order tests and the `None.` line check as their own tests.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### P3 Five batch 3 phrase tests look for phrases that the plan's own template text splits across two lines
 - status: resolved
@@ -124,13 +129,15 @@ Grills plan.md.
 - applied: yes
 
 ### P11 The new Context, Departures and Requirements comments are three lines long, against the two-line limit
-- status: open
+- status: rejected
 - severity: nit
 - reviewer: critic
 - round: 1
 - targets: plan.md batch 3 step 2 (lines 340-342, 375-377, 383-385); intent.md Constraints "a one- or two-line comment"; spec.md Approach "Templates"
 - why: The intent and the spec both cap section guidance at one or two lines. Three of the new comments wrap to three lines at about 100 characters. The limit depends on wrap width, so two readers would judge it differently.
 - recommendation: Trim the comments to two lines. Or state the width the limit assumes.
+- stance: decline
+- resolution: nit: declined with the others
 
 ### P12 The new plan template drops the tier 1 "keep one batch" guidance
 - status: resolved
@@ -153,3 +160,79 @@ Grills plan.md.
 - recommendation: Use `text.split("\n")` and strip a trailing "\r" from each line. Or say in PD5 why the extra separators are acceptable.
 - resolution: open_decisions() splits on newline and removes a trailing carriage return; PD5 says why, and a form-feed case is added.
 - applied: yes
+
+### P14 The "list-fence" case in batch 1's CASES is 128 characters long, so `uv run ruff check` fails on E501
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 2
+- targets: plan.md batch 1, Tests (the CASES block, "list-fence" entry) and step 4; pyproject.toml [tool.ruff] line-length = 120, select includes "E"
+- why: Copied as written, the line ` "list-fence": ("- item\n\n ```\n [NEEDS DECISION]\n ```\n[NEEDS DECISION] after", [(6, "[NEEDS DECISION] after")]),` is 128 characters. Ruff's E501 has no auto-fix for it. Step 4 does say to fix what ruff reports, but by then step 1 has already committed the test in the red working commit. "tilde-in-backticks" comes to 119, one under the limit.
+- recommendation: Show the "list-fence" entry wrapped in the plan, for example with the expected list on its own line, so the red commit already passes ruff and step 4 has nothing to fix.
+
+### P15 The "silent on a clean draft" test is listed under batch 2's red tests, but it passes today
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 2
+- targets: plan.md batch 2, "Tests, red first" (test_the_advance_command_is_silent_on_a_clean_draft) and step 1
+- why: Step 1 says to pass one `--test` "for each red test above". This test is one of the bullets in that list. `build.red()` refuses any test command that passes. The bullet itself does say "step 5 writes it", so there is only one sensible reading.
+- recommendation: Move this test into the "Tests, after the code (step 5)" list, next to the other three.
+
+### P16 Batch 3's instruction for the plan template's Departures section names it twice
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 2
+- targets: plan.md batch 3, step 2, the `templates/plan.md` bullet; templates/plan.md (lines 36-42: `## Decisions`, `## How to revert`)
+- why: The sentence reads "Add the Departures section in the second block and the Departures section between `## Decisions` and `## How to revert`". It means one section, placed between Decisions and How to revert, and that position matches the R9 order. The duplicated phrase still has to be worked out.
+- recommendation: Reword it as "Add the Departures section of the second block between `## Decisions` and `## How to revert`."
+
+### P17 test_the_plan_refusal_says_a_plan_cannot_defer has two cases, and the plan doesn't say how to structure them
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 2
+- targets: plan.md batch 2, Tests, test_the_plan_refusal_says_a_plan_cannot_defer; tests/test_accept.py put()
+- why: The test checks tier 1 / `plan` and tier 2 / `intent`. The plan doesn't say whether to parametrize it or to call `put()` twice on the same `feature` folder. Both work: `put()` overwrites status.yaml and commits with `git add .`. Every other multi-case test in the plan says "Parametrize it over ...".
+- recommendation: Say "Parametrize it over `(1, "plan", <plan ending>)` and `(2, "intent", <other ending>)`".
+
+### P18 The review-stage R27 test accepts the plan, but the spec's Testing section says it accepts a changed spec
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 2
+- targets: plan.md batch 2, test_a_later_acceptance_outside_build_ignores_working_commits; spec.md Testing, R27 bullet ("A second test makes a working commit at the `review` stage and accepts a changed spec")
+- why: The plan's test uses `building(feature)` at tier 1 and accepts `plan`. Tier 1 has no spec, so it can't follow the spec's text as written. Either version proves R27's stage limit. The builder may still wonder which one is meant.
+- recommendation: State the departure from the spec's Testing text in the bullet, or use `building(feature, tier=2)` with an accepted spec, as the spec-during-a-batch test does.
+
+### P19 The partial revert in "How to revert" leaves the test suite failing
+- status: resolved
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: plan.md "How to revert", bullet 2; batch 3, `test_a_template_names_the_marker_only_in_code`
+- why: Batch 3 adds `from sdlc import accept` to `tests/test_templates.py`, and its R28 test calls `accept.open_decisions()`. Batch 1 adds that function. If someone reverts only batch 2 and then batch 1, as bullet 2 says, the R28 test fails with an AttributeError and `uv run pytest -q` fails. The batch 4 build skill would also still say "`sdlc accept` refuses at the build stage while the batch has a working commit", and after the revert that is untrue.
+- recommendation: Say that undoing only the code also means reverting batch 3's R28 test, or deleting it. Either list the skill sentences that go stale, or say that undoing only the code isn't supported and the whole ticket is reverted.
+- stance: fix
+- resolution: How to revert now says the ticket is reverted as a whole, and why a code-only revert would leave the R28 test and the build skill wrong.
+- applied: yes
+
+### P20 Copying "the first R27 test" into the order test gives a test that can never pass
+- status: open
+- severity: major
+- reviewer: critic
+- round: 2
+- targets: plan.md batch 2, `tests/test_build.py::test_the_guard_runs_before_the_marker_check` (line 172), which refers to `test_a_later_acceptance_waits_for_the_green_commit` (line 170)
+- why: The first R27 test ends by running `sdlc batch green`, then `ok("accept", "plan", cwd=repo)`. Line 172 says the new test "is the first R27 test, with `[NEEDS DECISION] x` appended". A builder who copies it whole keeps that last step. The marker is still in `plan.md`, so after the code exists the final `sdlc accept plan` is refused with "holds open decisions" and the test fails. It is a red test, so the build skill doesn't let the builder edit it, and the batch can't go green without a departure.
+- recommendation: Say that this test stops after the refused `sdlc accept plan`: it checks the exit code, the R27 message and that "holds open decisions" is absent. Say that it doesn't run `sdlc batch green` or the second acceptance.
+- stance: fix
+
+### P21 No test that a refused acceptance succeeds once the marker is removed, or that a first acceptance checks the stage before the marker
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 2
+- targets: plan.md batch 2 tests; spec.md Failure handling bullet 4, and R20 checks 3 and 4 on a first acceptance
+- why: Failure handling says the stage, the hashes and the grill records stay as they were after a refusal, and that running the command again after the fix succeeds with no other step. No listed test removes the marker and accepts again, and none checks that the grill record is unchanged. The only order test for checks 3 and 4 covers a later acceptance. A first acceptance at the wrong stage, with the marker in the document, has no test. The plan gives the code exactly, so the risk is low. That is why this is a nit.
+- recommendation: In `test_an_open_decision_is_not_accepted`, after the refusal, rewrite the document without the marker and assert that `accept()` moves the stage. Add one case of a first acceptance at the wrong stage with the marker, and expect the stage message.
