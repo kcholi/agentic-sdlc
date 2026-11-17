@@ -12,6 +12,9 @@ Grills plan.md.
 | 2 | grill-plan | zoom-out | ran | |
 | 2 | grill-plan | critic | ran | |
 | 2 | grill-plan | readiness | ran | |
+| 3 | grill-plan | zoom-out | ran | |
+| 3 | grill-plan | critic | ran | |
+| 3 | grill-plan | readiness | ran | |
 
 ## Branches
 
@@ -250,3 +253,41 @@ Grills plan.md.
 - recommendation: In `test_an_open_decision_is_not_accepted`, after the refusal, rewrite the document without the marker and assert that `accept()` moves the stage. Add one case of a first acceptance at the wrong stage with the marker, and expect the stage message.
 - resolution: The open-decision test removes the marker after the refusal and accepts again; a new test shows a first acceptance at the wrong stage gives the stage message before the marker message. Counts in Mark, step 5 and PD4 updated.
 - applied: yes
+
+### P22 The R18/R19 refusal test's parameters leave out the stage it expects after the fix
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 3
+- targets: plan.md batch 2, Tests, `tests/test_accept.py::test_an_open_decision_is_not_accepted`; checked against `tests/test_accept.py::test_accepting_moves_to_the_tiers_next_stage`
+- why: The test is parametrized over `(tier, stage, artifact, accepted)`. Its last step must check the stage after acceptance "as `test_accepting_moves_to_the_tiers_next_stage` expects". That test keeps the expected stage in a fifth `after` column, which this tuple doesn't have, and `tests/test_accept.py` doesn't import `tiers`.
+- recommendation: Add the `after` column to the four cases (`build`, `spec`, `plan`, `build`), so the parameters read `(tier, stage, artifact, accepted, after)`.
+
+### P23 A test that passes today is listed under "Tests, red first"
+- status: open
+- severity: nit
+- reviewer: readiness
+- round: 3
+- targets: plan.md batch 2, Tests (red first) bullet `test_a_first_acceptance_checks_the_stage_before_the_marker`, and step 1 ("one `--test` for each red test above")
+- why: The bullet sits in the red-first list but says the test passes today and step 5 writes it. Step 1 then tells the builder to pass a `--test` for "each red test above". If the builder reads that literally, `sdlc batch red` refuses, because `build.red()` rejects any test that passes.
+- recommendation: Move the bullet into the "Tests, after the code (step 5)" list with the other four, so the red list holds only tests that fail today.
+
+### P24 open_decisions() can skip a marker that a viewer shows as plain text, which goes against the guarantee in spec D6 and the Risks section
+- status: resolved
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: plan.md batch 1 step 3 (`_PREFIX`, the `if fence:` branch); spec.md D6 ("never skip one that a viewer shows as text") and the Risks bullet "A marker hidden after an unclosed fence is skipped"
+- why: Take the text "- Step:\n ```sh\n run x\n[NEEDS DECISION] which flag?". Line 2 opens a fence after the prefix " ", and nothing closes it, so line 4 is skipped. A CommonMark viewer ends the list item at the unindented line 4, which closes the fence, so it shows the marker as plain text. The same happens after a fence indented 4 or more spaces outside a list, which a viewer renders as an indented code block. So the refused marker gets through acceptance. The Risks bullet's protection ("the rendered document shows that text as code") doesn't apply here, because the rendering looks normal. It is a nit only because it needs a fence that is unclosed or over-indented.
+- recommendation: Either add a CASES entry that pins this known gap and say it in PD5 or the What-was-found section, or note it as a departure against D6 so the spec's guarantee is narrowed. Don't leave the claim as it stands.
+- resolution: A list-unclosed-gap case pins the behaviour, and What was found records the gap. The accepted spec's D6 and Risks now name the exception: a fence opened in a list item and never closed skips a marker a viewer shows as text. The spec is to be accepted again.
+- applied: yes
+
+### P25 The PD6 grill-skill text lets a decision made at acceptance enter the accepted document without review, and gives no reason for this
+- status: open
+- severity: nit
+- reviewer: critic
+- round: 3
+- targets: plan.md batch 4 step 5 (new grill skill sentence) and PD6; skills/grill/SKILL.md section 6 ("the document changed: the fixes need checking. Start another round")
+- why: When `sdlc accept` refuses with open decisions after the grill has settled, the new text says to settle each line, edit the document and accept again: "not a grill branch, and needs no `sdlc grill apply`". Settling a `[NEEDS DECISION]` is a design choice. Here it goes into the accepted spec or plan with no reviewer round and no `Grill:` commit. Section 6 of the same skill sends any other post-finding change back for another round. PD6 only explains why the agent avoids looping on `sdlc grill next`. It doesn't say why skipping review of the new decision is acceptable, when the plausible alternative was to record it with `sdlc grill add` and walk it like any other branch. This concerns the settled P7 fix itself.
+- recommendation: State the trade-off in PD6: either say that the author's word at acceptance is enough for these decisions, or have the skill record each settled line as a grill branch, or start another round when a settled decision changes Requirements, Contracts or Decisions.

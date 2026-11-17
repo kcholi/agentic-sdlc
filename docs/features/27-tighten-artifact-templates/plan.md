@@ -16,6 +16,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
 - `tests/test_templates.py` has `test_the_intent_template_has_the_playbooks_five_sections`, which pins the five old headings.
 - `docs/design.md` describes the templates in one bullet of "Skills (milestone 1)", under **`brainstorm`**: "`intent.md` has the playbook's five sections ...". Its "Decisions taken" table ends with the "Code review" row.
 - `ruff` allows lines of 120 characters.
+- A known gap, which the `list-unclosed-gap` case pins: a fence opened inside a list item and never closed runs to the end of the text. A viewer ends it with the list item, and shows what follows as text. So the check skips a marker that a viewer shows. The spec's D6 and Risks name this exception.
 
 ## Batches
 
@@ -69,6 +70,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
         "longer-fence": ("````\n```\n[NEEDS DECISION]\n````\n[NEEDS DECISION] after", [(5, "[NEEDS DECISION] after")]),
         "tilde-in-backticks": ("```\n~~~\n[NEEDS DECISION]\n```\n[NEEDS DECISION] after", [(5, "[NEEDS DECISION] after")]),
         "crlf": ("a\r\n[NEEDS DECISION] b\r\n", [(2, "[NEEDS DECISION] b")]),
+        "list-unclosed-gap": ("- Step:\n  ```sh\n  run x\n[NEEDS DECISION] which flag?", []),
         "form-feed": ("a\x0cb\n[NEEDS DECISION]", [(2, "[NEEDS DECISION]")]),
     }
     ```
