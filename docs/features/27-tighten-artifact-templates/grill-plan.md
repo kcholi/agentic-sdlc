@@ -255,13 +255,15 @@ Grills plan.md.
 - applied: yes
 
 ### P22 The R18/R19 refusal test's parameters leave out the stage it expects after the fix
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 3
 - targets: plan.md batch 2, Tests, `tests/test_accept.py::test_an_open_decision_is_not_accepted`; checked against `tests/test_accept.py::test_accepting_moves_to_the_tiers_next_stage`
 - why: The test is parametrized over `(tier, stage, artifact, accepted)`. Its last step must check the stage after acceptance "as `test_accepting_moves_to_the_tiers_next_stage` expects". That test keeps the expected stage in a fifth `after` column, which this tuple doesn't have, and `tests/test_accept.py` doesn't import `tiers`.
 - recommendation: Add the `after` column to the four cases (`build`, `spec`, `plan`, `build`), so the parameters read `(tier, stage, artifact, accepted, after)`.
+- resolution: test_an_open_decision_is_not_accepted gains an after column (build, spec, plan, build), and its last step checks the stage moves to it.
+- applied: yes
 
 ### P23 A test that passes today is listed under "Tests, red first"
 - status: open
