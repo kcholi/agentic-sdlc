@@ -154,14 +154,15 @@ This plan is written in the shape the spec proposes, with a Departures section.
 
 ### Batch 2: refuse an open decision, warn on advance, guard a later acceptance
 
-- **Mark:** red-first. Four tests pass before the code exists, because they pin behaviour that must not change. Step 5 writes them, after the code.
+- **Mark:** red-first. Five tests pass before the code exists, because they pin behaviour that must not change. Step 5 writes them, after the code.
 - **Files:**
   - `sdlc/accept.py`: import `build`; add `document_text()`, `refusal()`, `advance_warning()` and `_listed()`; add the R27 guard and the marker check to `accept()`.
   - `sdlc/cli.py`: `cmd_advance()` prints the warning.
   - `tests/test_accept.py`: the R18 to R21 and R29 tests below.
   - `tests/test_build.py`: the R27 tests below.
 - **Tests,** red first:
-  - `tests/test_accept.py::test_an_open_decision_is_not_accepted` proves R18 and R19. Parametrize it over `(1, "plan", "plan", [])`, `(2, "intent", "intent", [])`, `(2, "spec", "spec", ["intent"])`, `(3, "grill-plan", "plan", ["intent", "spec"])` as `(tier, stage, artifact, accepted)`. It calls `put()`, writes `"# doc\n[NEEDS DECISION] which one?\n"` to the document, and expects `AcceptError` with `"holds open decisions"` and `"line 2: [NEEDS DECISION] which one?"`. Then it checks that the stage, the `accepted:` entries and `HEAD` are unchanged.
+  - `tests/test_accept.py::test_an_open_decision_is_not_accepted` proves R18 and R19. Parametrize it over `(1, "plan", "plan", [])`, `(2, "intent", "intent", [])`, `(2, "spec", "spec", ["intent"])`, `(3, "grill-plan", "plan", ["intent", "spec"])` as `(tier, stage, artifact, accepted)`. It calls `put()`, writes `"# doc\n[NEEDS DECISION] which one?\n"` to the document, and expects `AcceptError` with `"holds open decisions"` and `"line 2: [NEEDS DECISION] which one?"`. Then it checks that the stage, the `accepted:` entries and `HEAD` are unchanged. Last, it writes `"# doc\nSettled.\n"` to the document and calls `accept()` again, which succeeds and moves the stage as `test_accepting_moves_to_the_tiers_next_stage` expects.
+  - `tests/test_accept.py::test_a_first_acceptance_checks_the_stage_before_the_marker` proves R20. At tier 2, stage `intent`, `spec.md` holds the marker, and `accept(repo, feature, "spec", ...)` raises the stage message ("is accepted at stage"), not `"holds open decisions"`. It passes today, so step 5 writes it.
   - `tests/test_accept.py::test_a_later_acceptance_with_an_open_decision_is_refused` proves R19. It calls `put(feature, 2, "plan", accepted=["intent"])`, writes the marker into `intent.md`, and expects `AcceptError` with `"holds open decisions"`.
   - `tests/test_accept.py::test_the_plan_refusal_says_a_plan_cannot_defer` proves the Contracts text. Parametrize it over the two cases below. It calls `put()`, writes `"# doc\n[NEEDS DECISION] which one?\n"` to the document, and calls `accept.accept()`. At tier 1, stage `plan`, the `AcceptError` message ends with `"Settle each one, or move it to a follow-up issue. A plan has no later document to defer to."`. At tier 2, stage `intent`, it ends with `"Settle each one, or write it as deferred to a later document, without the marker."`.
   - `tests/test_accept.py::test_the_marker_check_runs_before_the_grill_check` proves R20. It calls `put(feature, 3, "grill-spec", accepted=["intent"])`, adds `open_major()` to the record, writes the marker into `spec.md`, and expects an `AcceptError` that holds `"holds open decisions"` and doesn't hold the branch id `S1`.
@@ -242,7 +243,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
          return 0
      ```
 
-  5. Write the four tests listed "after the code".
+  5. Write the four tests listed "after the code", and `test_a_first_acceptance_checks_the_stage_before_the_marker`.
   6. Run `sdlc batch green --batch 2 --message "feat(accept): refuse an open decision, and a later acceptance during a batch"`.
 
 ### Batch 3: the templates
@@ -520,7 +521,7 @@ This work adds no gate.
 - **PD1. The R27 tests live in `tests/test_build.py`.** That file has the `building()`, `red_then_code()` and `working()` helpers that make a build stage and a working commit. Rejected: `tests/test_accept.py`, which would copy those helpers.
 - **PD2. `refusal()` and `advance_warning()` are public functions in `sdlc/accept.py`.** The command and the tests share one text. Rejected: building the text inside `cli.py`, which `accept()` can't reach.
 - **PD3. Five batches.** The templates and the skills are separate commits, because each is a breaking change with its own scope. The design document is its own `docs` commit. Rejected: one batch for templates and skills, which mixes two scopes in one breaking commit.
-- **PD4. A test that passes before the code exists is written after the code, in the same batch.** Four tests in batch 2 and one in batch 3 pin behaviour that must not change. `sdlc batch red` refuses a test that passes, so these tests can't be red. Rejected: separate `after` batches for them, which split one behaviour across two commits.
+- **PD4. A test that passes before the code exists is written after the code, in the same batch.** Five tests in batch 2 and one in batch 3 pin behaviour that must not change. `sdlc batch red` refuses a test that passes, so these tests can't be red. Rejected: separate `after` batches for them, which split one behaviour across two commits.
 - **PD6. Batch 4 also changes the grill skill.** The spec's R22 to R25 name the brainstorm, build and ship skills only. But R18 adds a refusal that can come after a grill settles, and the grill skill's present text then sends the agent back to `sdlc grill next`, which has nothing open. Rejected: leaving the grill skill unchanged, which lets that loop happen.
 - **PD5. `open_decisions()` splits the text on `\n` and removes a trailing `\r` from each line.** So `\r\n` line endings give the same line numbers as `\n`, and the numbers match an editor's. Rejected: `str.splitlines()`, which also splits on a form feed, `\x85`, U+2028 and other separators, so its line numbers can differ from an editor's.
 

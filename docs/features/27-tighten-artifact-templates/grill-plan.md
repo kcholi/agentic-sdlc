@@ -241,10 +241,12 @@ Grills plan.md.
 - applied: yes
 
 ### P21 No test that a refused acceptance succeeds once the marker is removed, or that a first acceptance checks the stage before the marker
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 2
 - targets: plan.md batch 2 tests; spec.md Failure handling bullet 4, and R20 checks 3 and 4 on a first acceptance
 - why: Failure handling says the stage, the hashes and the grill records stay as they were after a refusal, and that running the command again after the fix succeeds with no other step. No listed test removes the marker and accepts again, and none checks that the grill record is unchanged. The only order test for checks 3 and 4 covers a later acceptance. A first acceptance at the wrong stage, with the marker in the document, has no test. The plan gives the code exactly, so the risk is low. That is why this is a nit.
 - recommendation: In `test_an_open_decision_is_not_accepted`, after the refusal, rewrite the document without the marker and assert that `accept()` moves the stage. Add one case of a first acceptance at the wrong stage with the marker, and expect the stage message.
+- resolution: The open-decision test removes the marker after the refusal and accepts again; a new test shows a first acceptance at the wrong stage gives the stage message before the marker message. Counts in Mark, step 5 and PD4 updated.
+- applied: yes
