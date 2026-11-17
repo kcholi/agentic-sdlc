@@ -162,13 +162,15 @@ Grills plan.md.
 - applied: yes
 
 ### P14 The "list-fence" case in batch 1's CASES is 128 characters long, so `uv run ruff check` fails on E501
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 2
 - targets: plan.md batch 1, Tests (the CASES block, "list-fence" entry) and step 4; pyproject.toml [tool.ruff] line-length = 120, select includes "E"
 - why: Copied as written, the line ` "list-fence": ("- item\n\n ```\n [NEEDS DECISION]\n ```\n[NEEDS DECISION] after", [(6, "[NEEDS DECISION] after")]),` is 128 characters. Ruff's E501 has no auto-fix for it. Step 4 does say to fix what ruff reports, but by then step 1 has already committed the test in the red working commit. "tilde-in-backticks" comes to 119, one under the limit.
 - recommendation: Show the "list-fence" entry wrapped in the plan, for example with the expected list on its own line, so the red commit already passes ruff and step 4 has nothing to fix.
+- resolution: The list-fence case is wrapped over four lines, under ruff's 120-character limit.
+- applied: yes
 
 ### P15 The "silent on a clean draft" test is listed under batch 2's red tests, but it passes today
 - status: open

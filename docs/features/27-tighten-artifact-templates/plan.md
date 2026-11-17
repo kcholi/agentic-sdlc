@@ -59,7 +59,10 @@ This plan is written in the shape the spec proposes, with a Departures section.
         "escaped-run": ("a \\`` [NEEDS DECISION] ` b", []),
         "double-backslash": ("a \\\\`[NEEDS DECISION]` b", []),
         "tilde-fence": ("~~~\n```\n[NEEDS DECISION]\n~~~~\n[NEEDS DECISION] after", [(5, "[NEEDS DECISION] after")]),
-        "list-fence": ("- item\n\n    ```\n    [NEEDS DECISION]\n    ```\n[NEEDS DECISION] after", [(6, "[NEEDS DECISION] after")]),
+        "list-fence": (
+            "- item\n\n    ```\n    [NEEDS DECISION]\n    ```\n[NEEDS DECISION] after",
+            [(6, "[NEEDS DECISION] after")],
+        ),
         "case": ("[needs decision] and [NEEDS DECISION ]", []),
         "none": ("No marker here.\n", []),
         "stripped": ("  [NEEDS DECISION] padded  ", [(1, "[NEEDS DECISION] padded")]),
