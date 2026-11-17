@@ -219,7 +219,7 @@ Grills plan.md.
 - applied: yes
 
 ### P20 Copying "the first R27 test" into the order test gives a test that can never pass
-- status: open
+- status: resolved
 - severity: major
 - reviewer: critic
 - round: 2
@@ -227,6 +227,8 @@ Grills plan.md.
 - why: The first R27 test ends by running `sdlc batch green`, then `ok("accept", "plan", cwd=repo)`. Line 172 says the new test "is the first R27 test, with `[NEEDS DECISION] x` appended". A builder who copies it whole keeps that last step. The marker is still in `plan.md`, so after the code exists the final `sdlc accept plan` is refused with "holds open decisions" and the test fails. It is a red test, so the build skill doesn't let the builder edit it, and the batch can't go green without a departure.
 - recommendation: Say that this test stops after the refused `sdlc accept plan`: it checks the exit code, the R27 message and that "holds open decisions" is absent. Say that it doesn't run `sdlc batch green` or the second acceptance.
 - stance: fix
+- resolution: The order test says where it stops: one refused sdlc accept plan, checking exit code 1, the R27 message and no open-decision message; no batch green and no second acceptance.
+- applied: yes
 
 ### P21 No test that a refused acceptance succeeds once the marker is removed, or that a first acceptance checks the stage before the marker
 - status: open
