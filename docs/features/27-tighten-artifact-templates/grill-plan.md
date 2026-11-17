@@ -288,10 +288,12 @@ Grills plan.md.
 - applied: yes
 
 ### P25 The PD6 grill-skill text lets a decision made at acceptance enter the accepted document without review, and gives no reason for this
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: critic
 - round: 3
 - targets: plan.md batch 4 step 5 (new grill skill sentence) and PD6; skills/grill/SKILL.md section 6 ("the document changed: the fixes need checking. Start another round")
 - why: When `sdlc accept` refuses with open decisions after the grill has settled, the new text says to settle each line, edit the document and accept again: "not a grill branch, and needs no `sdlc grill apply`". Settling a `[NEEDS DECISION]` is a design choice. Here it goes into the accepted spec or plan with no reviewer round and no `Grill:` commit. Section 6 of the same skill sends any other post-finding change back for another round. PD6 only explains why the agent avoids looping on `sdlc grill next`. It doesn't say why skipping review of the new decision is acceptable, when the plausible alternative was to record it with `sdlc grill add` and walk it like any other branch. This concerns the settled P7 fix itself.
 - recommendation: State the trade-off in PD6: either say that the author's word at acceptance is enough for these decisions, or have the skill record each settled line as a grill branch, or start another round when a settled decision changes Requirements, Contracts or Decisions.
+- resolution: PD6 says why a decision settled at acceptance needs no new grill round: the author decides each line and sdlc accept records their word; recording each as a branch is the rejected alternative.
+- applied: yes
