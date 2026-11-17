@@ -195,13 +195,15 @@ Grills plan.md.
 - applied: yes
 
 ### P17 test_the_plan_refusal_says_a_plan_cannot_defer has two cases, and the plan doesn't say how to structure them
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 2
 - targets: plan.md batch 2, Tests, test_the_plan_refusal_says_a_plan_cannot_defer; tests/test_accept.py put()
 - why: The test checks tier 1 / `plan` and tier 2 / `intent`. The plan doesn't say whether to parametrize it or to call `put()` twice on the same `feature` folder. Both work: `put()` overwrites status.yaml and commits with `git add .`. Every other multi-case test in the plan says "Parametrize it over ...".
 - recommendation: Say "Parametrize it over `(1, "plan", <plan ending>)` and `(2, "intent", <other ending>)`".
+- resolution: The plan-refusal test is parametrized over its two cases.
+- applied: yes
 
 ### P18 The review-stage R27 test accepts the plan, but the spec's Testing section says it accepts a changed spec
 - status: open
