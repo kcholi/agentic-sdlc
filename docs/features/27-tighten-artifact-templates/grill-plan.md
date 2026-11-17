@@ -184,13 +184,15 @@ Grills plan.md.
 - applied: yes
 
 ### P16 Batch 3's instruction for the plan template's Departures section names it twice
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 2
 - targets: plan.md batch 3, step 2, the `templates/plan.md` bullet; templates/plan.md (lines 36-42: `## Decisions`, `## How to revert`)
 - why: The sentence reads "Add the Departures section in the second block and the Departures section between `## Decisions` and `## How to revert`". It means one section, placed between Decisions and How to revert, and that position matches the R9 order. The duplicated phrase still has to be worked out.
 - recommendation: Reword it as "Add the Departures section of the second block between `## Decisions` and `## How to revert`."
+- resolution: The batch 3 instruction names the Departures section once, with its place.
+- applied: yes
 
 ### P17 test_the_plan_refusal_says_a_plan_cannot_defer has two cases, and the plan doesn't say how to structure them
 - status: open
