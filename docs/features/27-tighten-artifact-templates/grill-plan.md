@@ -173,13 +173,15 @@ Grills plan.md.
 - applied: yes
 
 ### P15 The "silent on a clean draft" test is listed under batch 2's red tests, but it passes today
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 2
 - targets: plan.md batch 2, "Tests, red first" (test_the_advance_command_is_silent_on_a_clean_draft) and step 1
 - why: Step 1 says to pass one `--test` "for each red test above". This test is one of the bullets in that list. `build.red()` refuses any test command that passes. The bullet itself does say "step 5 writes it", so there is only one sensible reading.
 - recommendation: Move this test into the "Tests, after the code (step 5)" list, next to the other three.
+- resolution: The silent-advance test moves into the after-the-code list, and step 5 counts it there.
+- applied: yes
 
 ### P16 Batch 3's instruction for the plan template's Departures section names it twice
 - status: open
