@@ -175,7 +175,7 @@ This plan is written in the shape the spec proposes, with a Departures section.
 - **Tests,** after the code (step 5), because they pass today:
   - `tests/test_accept.py::test_a_mention_in_backticks_is_accepted` proves R18. At tier 1, stage `plan`, `plan.md` holds ``"# plan\nThe marker is `[NEEDS DECISION]`.\n"``, and `accept()` moves the stage to `build`.
   - `tests/test_accept.py::test_a_document_that_is_not_utf8_and_has_no_marker_is_accepted` proves R29. At tier 1, stage `plan`, `plan.md` holds `b"# plan\n\xff\n"`, and `accept()` moves the stage to `build`.
-  - `tests/test_build.py::test_a_later_acceptance_outside_build_ignores_working_commits` proves R27's stage limit. It calls `building(feature)`, sets the stage to `review` with `status.set_stage()` and `status.save()`, commits it, calls `working(repo, "a.txt")`, and changes `plan.md`. `ok("accept", "plan", cwd=repo)` succeeds.
+  - `tests/test_build.py::test_a_later_acceptance_outside_build_ignores_working_commits` proves R27's stage limit. It calls `building(feature, tier=2)`, then writes `spec.md` and records its acceptance as `test_accepting_the_spec_during_a_batch_names_the_spec` does. It sets the stage to `review` with `status.set_stage()` and `status.save()`, and commits. Then it calls `working(repo, "a.txt")` and changes `spec.md`. `ok("accept", "spec", cwd=repo)` succeeds.
   - `tests/test_accept.py::test_the_advance_command_is_silent_on_a_clean_draft` proves R21: at tier 3, stage `spec`, with `"# spec\n"` as the draft, `sdlc advance` exits with code 0, and `"holds open decisions"` is not on stderr.
   - The present tests of `tests/test_accept.py` and `tests/test_build.py` pass unchanged.
 - **Steps:**

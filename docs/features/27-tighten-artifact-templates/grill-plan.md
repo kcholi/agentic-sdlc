@@ -206,13 +206,15 @@ Grills plan.md.
 - applied: yes
 
 ### P18 The review-stage R27 test accepts the plan, but the spec's Testing section says it accepts a changed spec
-- status: open
+- status: resolved
 - severity: nit
 - reviewer: readiness
 - round: 2
 - targets: plan.md batch 2, test_a_later_acceptance_outside_build_ignores_working_commits; spec.md Testing, R27 bullet ("A second test makes a working commit at the `review` stage and accepts a changed spec")
 - why: The plan's test uses `building(feature)` at tier 1 and accepts `plan`. Tier 1 has no spec, so it can't follow the spec's text as written. Either version proves R27's stage limit. The builder may still wonder which one is meant.
 - recommendation: State the departure from the spec's Testing text in the bullet, or use `building(feature, tier=2)` with an accepted spec, as the spec-during-a-batch test does.
+- resolution: The review-stage R27 test now accepts a changed spec at tier 2, as the spec's Testing section says.
+- applied: yes
 
 ### P19 The partial revert in "How to revert" leaves the test suite failing
 - status: resolved
