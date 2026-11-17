@@ -5,7 +5,7 @@ tier_reasons: ["blast radius 3: templates and skills are the plugin's published 
 stage: grill-plan
 accepted:
   intent: {hash: 7ab3e8df664d36ad, date: 2026-11-17}
-  spec: {hash: c0220206889b8c62, date: 2026-11-17}
+  spec: {hash: 2e97dfc93767a5e5, date: 2026-11-17}
 grill:
   spec: {round: 3, open: 0, deferred: 0, not_run: []}
   plan: {round: 3, open: 0, deferred: 0, not_run: []}
