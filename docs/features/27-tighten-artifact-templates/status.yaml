@@ -2,10 +2,11 @@ issue: "27"
 slug: tighten-artifact-templates
 tier: 3
 tier_reasons: ["blast radius 3: templates and skills are the plugin's published surface that every later ticket copies, and sdlc accept changes behaviour", "newness 2: new sections and a marker inside the existing artifact design", "reversibility 2: a revert leaves documents already written in the new shape", "hard rule: skills/** and templates/** are at least tier 2"]
-stage: grill-plan
+stage: build
 accepted:
   intent: {hash: 7ab3e8df664d36ad, date: 2026-11-17}
   spec: {hash: 2e97dfc93767a5e5, date: 2026-11-17}
+  plan: {hash: 98a9da542135aab0, date: 2026-11-18}
 grill:
   spec: {round: 3, open: 0, deferred: 0, not_run: []}
   plan: {round: 3, open: 0, deferred: 0, not_run: []}
