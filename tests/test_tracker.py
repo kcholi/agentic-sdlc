@@ -31,19 +31,20 @@ def test_reading_an_issue_gives_title_body_state_and_labels(gh, tmp_path: Path):
     assert issue.labels == ["tier:1", "stage:triage", "bug"]
 
 
-def test_ensuring_labels_creates_every_tier_and_stage(gh, tmp_path: Path):
+def test_labels_are_tiers_zero_to_two_and_new_stages(gh, tmp_path: Path):
     tracker.get(cfg(), tmp_path).ensure_labels()
     names = [call[2] for call in gh() if call[:2] == ["label", "create"]]
-    assert names[:4] == ["tier:0", "tier:1", "tier:2", "tier:3"]
-    assert "stage:grill-plan" in names
-    assert "stage:done" in names
+    assert names == [
+        "tier:0", "tier:1", "tier:2",
+        "stage:triage", "stage:design", "stage:build", "stage:review", "stage:done",
+    ]  # fmt: skip
     assert all("--force" in call for call in gh())
 
 
 def test_setting_tier_and_stage_replaces_the_old_labels_and_keeps_others(gh, tmp_path: Path):
-    tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="spec")
+    tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="design")
     edit = [call for call in gh() if call[:2] == ["issue", "edit"]][0]
-    assert edit[edit.index("--add-label") + 1] == "tier:2,stage:spec"
+    assert edit[edit.index("--add-label") + 1] == "tier:2,stage:design"
     assert edit[edit.index("--remove-label") + 1] == "tier:1,stage:triage"
     assert "bug" not in " ".join(edit)
 

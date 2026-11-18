@@ -26,11 +26,9 @@ def summary(cwd: Path) -> str | None:
     except status.StatusError as error:
         return f"sdlc: can't read this ticket's state. {error}"
 
-    open_branches = sum(entry.get("open") or 0 for entry in data["grill"].values() if isinstance(entry, dict))
     lines = [
         f"sdlc: issue #{data['issue']} ({data['slug']}), tier {data['tier']}, "
-        f"stage {data['stage']}, {open_branches} open grill blockers and majors. "
-        "Run /sdlc:next to carry on."
+        f"stage {data['stage']}. Run /sdlc:next to carry on."
     ]
     for name in status.mismatches(data, found.folder):
         lines.append(f"sdlc: {name}.md changed since it was accepted. Accept it again.")

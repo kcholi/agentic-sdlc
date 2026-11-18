@@ -6,6 +6,7 @@ stage: intent
 accepted: {}
 grill: {}
 build: {}
-bypasses: []
+bypasses:
+  - {date: 2026-11-18, stage: intent, reason: we are redesigning the whole flow}
 reviewed_patch: null
 brief_url: null

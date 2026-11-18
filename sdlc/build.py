@@ -2,7 +2,7 @@
 
 A batch's working commits (its red tests, a fix-up) exist only locally. Before a push they are
 folded, with whatever is still uncommitted, into one commit that has passed the gates. Pushed
-commits are never rewritten, and an acceptance or grill-fix commit is never folded.
+commits are never rewritten, and an acceptance commit is never folded.
 """
 
 from __future__ import annotations

@@ -16,10 +16,9 @@ from sdlc import status
 
 GH = "gh"
 TIER_LABELS = {
-    "tier:0": ("ededed", "No documents: an issue and a PR"),
-    "tier:1": ("c5def5", "A short plan"),
-    "tier:2": ("5319e7", "Intent, spec, plan and one grill"),
-    "tier:3": ("b60205", "Intent, spec, plan, an ADR and two grills"),
+    "tier:0": ("ededed", "No document: an issue and a PR"),
+    "tier:1": ("c5def5", "A short design.md"),
+    "tier:2": ("5319e7", "A full design.md and one review pass"),
 }
 STAGE_COLOR = "0e8a16"
 

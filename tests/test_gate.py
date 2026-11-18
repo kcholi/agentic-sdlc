@@ -5,7 +5,7 @@ import pytest
 from sdlc import bypass, gate, paths, status
 from tests.conftest import git
 
-BEFORE_BUILD = ["triage", "intent", "spec", "grill-spec", "plan", "grill-plan"]
+BEFORE_BUILD = ["triage", "design"]
 FROM_BUILD = ["build", "review", "done"]
 
 
@@ -36,7 +36,7 @@ def test_globs_match_whole_paths(path, pattern, expected):
     assert paths.matches(path, pattern) is expected
 
 
-@pytest.mark.parametrize("tier", [1, 2, 3])
+@pytest.mark.parametrize("tier", [1, 2])
 @pytest.mark.parametrize("stage", BEFORE_BUILD)
 def test_a_source_edit_is_blocked_before_build(feature: Path, tier, stage):
     repo = feature.parents[2]
@@ -50,7 +50,7 @@ def test_a_source_edit_is_blocked_before_build(feature: Path, tier, stage):
     assert "/sdlc:bypass" in decision.message
 
 
-@pytest.mark.parametrize("tier", [1, 2, 3])
+@pytest.mark.parametrize("tier", [1, 2])
 @pytest.mark.parametrize("stage", FROM_BUILD)
 def test_a_source_edit_passes_from_build_on(feature: Path, tier, stage):
     repo = feature.parents[2]
@@ -67,26 +67,26 @@ def test_tier_zero_is_never_blocked(feature: Path, stage):
 
 def test_the_feature_folder_is_always_open(feature: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     assert not gate.decide(repo, feature / "spec.md", session_id="s1").blocked
 
 
 def test_an_open_path_is_open(feature: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     assert not gate.decide(repo, repo / "docs" / "adr" / "0020.md", session_id="s1").blocked
 
 
 def test_a_relative_path_is_read_from_the_working_directory(feature: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     assert gate.decide(repo, Path("src/app.py"), session_id="s1").blocked
     assert not gate.decide(repo, Path("docs/notes.md"), session_id="s1").blocked
 
 
 def test_a_file_outside_the_repo_is_not_the_gates_business(feature: Path, tmp_path: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     assert not gate.decide(repo, tmp_path / "elsewhere.txt", session_id="s1").blocked
 
 
@@ -121,7 +121,7 @@ def test_a_malformed_status_file_warns_and_lets_the_edit_through(feature: Path):
 
 def test_a_malformed_settings_file_warns_and_lets_the_edit_through(feature: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     (repo / ".claude").mkdir()
     (repo / ".claude" / "sdlc.yaml").write_text("nonsense: true\n")
     decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
@@ -131,12 +131,12 @@ def test_a_malformed_settings_file_warns_and_lets_the_edit_through(feature: Path
 
 def test_a_bypass_opens_the_gate_for_its_session_only(feature: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     bypass.grant(repo, feature, session_id="s1", reason="hotfix", date="2026-11-17")
     assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
     assert gate.decide(repo, repo / "src" / "app.py", session_id="s2").blocked
     assert gate.decide(repo, repo / "src" / "app.py", session_id=None).blocked
-    assert status.load(feature)["bypasses"] == [{"date": "2026-11-17", "stage": "spec", "reason": "hotfix"}]
+    assert status.load(feature)["bypasses"] == [{"date": "2026-11-17", "stage": "design", "reason": "hotfix"}]
 
 
 @pytest.mark.parametrize("session", ["", "../../etc", "a/b", "a b", None])
@@ -148,7 +148,7 @@ def test_a_bypass_refuses_a_session_id_that_is_not_a_plain_name(feature: Path, s
 
 def test_a_bypass_with_no_reason_is_refused_and_leaves_no_marker(feature: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     with pytest.raises(status.StatusError):
         bypass.grant(repo, feature, session_id="s1", reason=" ", date="2026-11-17")
     assert gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
@@ -171,7 +171,7 @@ def test_an_edited_accepted_artifact_gives_a_warning_not_a_block(feature: Path):
 
 def test_the_gate_holds_inside_a_worktree(feature: Path, tmp_path: Path):
     repo = feature.parents[2]
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "docs: status")
     git(repo, "switch", "-q", "main")
@@ -249,10 +249,10 @@ def test_a_numbered_branch_with_no_folder_is_not_blocked(repo: Path):
 def test_a_ticketed_branch_is_gated_as_before(feature: Path):
     repo = feature.parents[2]
     require(repo)
-    put(feature, 2, "spec")
+    put(feature, 2, "design")
     decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
     assert decision.blocked
-    assert "plan is accepted" in decision.message
+    assert "design is accepted" in decision.message
 
 
 def test_a_detached_head_and_a_repo_with_no_commits_are_not_blocked(repo: Path, tmp_path: Path):
@@ -288,3 +288,14 @@ def test_a_bad_require_ticket_warns_and_does_not_block(repo: Path):
     decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
     assert not decision.blocked
     assert "require_ticket" in decision.warning
+
+
+def test_gate_blocks_at_design_opens_at_build(feature: Path):
+    repo = feature.parents[2]
+    put(feature, 2, "design")
+    decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
+    assert decision.blocked
+    assert "design is accepted" in decision.message
+    assert "plan" not in decision.message
+    put(feature, 2, "build")
+    assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked

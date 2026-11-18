@@ -135,12 +135,12 @@ def test_start_in_the_main_checkout_makes_branch_folder_and_status(repo: Path):
     data = status.load(folder)
     assert data["tier"] == 2
     assert data["tier_reasons"] == ["new behaviour", "one package"]
-    assert data["stage"] == "intent"
+    assert data["stage"] == "design"
     assert str(folder) in result.stdout
 
 
-@pytest.mark.parametrize(("tier", "stage"), [(1, "plan"), (2, "intent"), (3, "intent")])
-def test_start_sets_the_first_stage_the_tier_has(repo: Path, tier, stage):
+@pytest.mark.parametrize(("tier", "stage"), [(0, "build"), (1, "design"), (2, "design")])
+def test_start_leaves_tier_one_and_two_at_design(repo: Path, tier, stage):
     sdlc("start", "--ticket", "34", "--slug", "x", "--tier", str(tier), cwd=repo)
     assert status.load(repo / "docs" / "features" / "34-x")["stage"] == stage
 
@@ -246,7 +246,7 @@ def test_the_tier_command_applies_the_hard_rules(repo: Path):
     (repo / ".claude" / "sdlc.yaml").write_text('tier_rules:\n  - {paths: ["schemas/**"], min_tier: 3}\n')
     result = sdlc("tier", "--rubric", "1", "--path", "schemas/part.py", cwd=repo)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines()[0] == "tier: 3"
+    assert result.stdout.splitlines()[0] == "tier: 2"
     assert "schemas/**" in result.stdout
     plain = sdlc("tier", "--rubric", "1", "--path", "src/a.py", cwd=repo)
     assert plain.stdout.splitlines()[0] == "tier: 1"
@@ -360,3 +360,10 @@ def test_the_fetch_warning_carries_the_whole_error(tmp_path: Path, repo: Path):
     stale_clone(tmp_path, repo)
     git(repo, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
     assert "gone.git" in start(repo).stderr
+
+
+def test_start_refuses_tier_three(repo: Path):
+    result = sdlc("start", "--ticket", "34", "--slug", "x", "--tier", "3", cwd=repo)
+    assert result.returncode == 1
+    assert "tier" in result.stderr
+    assert not (repo / "docs" / "features" / "34-x").exists()

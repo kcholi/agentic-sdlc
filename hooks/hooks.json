@@ -1,5 +1,5 @@
 {
-  "description": "sdlc: hold source edits until the plan is accepted, and say where the ticket stands",
+  "description": "sdlc: hold source edits until the design is accepted, and say where the ticket stands",
   "hooks": {
     "PreToolUse": [
       {

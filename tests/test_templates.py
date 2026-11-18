@@ -53,20 +53,23 @@ def test_a_skill_points_only_at_templates_that_exist(skill):
         assert (ROOT / "templates" / name).is_file(), name
 
 
-def test_the_intent_template_has_the_playbooks_five_sections():
-    text = (ROOT / "templates" / "intent.md").read_text()
-    for heading in ("## Problem", "## Proposed outcome", "## Affected users and systems",
-                    "## Constraints", "## Open questions"):  # fmt: skip
-        assert heading in text
-
-
-def test_the_spec_template_numbers_its_requirements():
-    text = (ROOT / "templates" / "spec.md").read_text()
+def test_the_design_template_has_its_headings_and_no_review():
+    text = (ROOT / "templates" / "design.md").read_text()
+    headings = [line for line in text.splitlines() if line.startswith("## ")]
+    assert headings == [
+        "## Why and what", "## Design", "## Decisions", "## Behaviour", "## Plan", "## Risk and revert",
+    ]  # fmt: skip
     assert "- **R1.**" in text
-    assert "## Risks" in text
-
-
-def test_the_plan_template_asks_for_mark_files_and_tests_per_batch():
-    text = (ROOT / "templates" / "plan.md").read_text()
-    for part in ("**Mark:** red-first", "**Files:**", "**Tests:**", "## How to revert"):
+    for part in ("**Mark:** red-first", "**Files:**", "**Tests:**", "[NEEDS DECISION]"):
         assert part in text
+
+
+def test_the_old_templates_are_gone():
+    for name in ("intent.md", "spec.md", "plan.md"):
+        assert not (ROOT / "templates" / name).exists(), name
+
+
+def test_the_old_skills_are_gone():
+    assert "design" in SKILLS
+    assert "brainstorm" not in SKILLS
+    assert "grill" not in SKILLS

@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Close an sdlc ticket's work - write the summary (except at tier 0), fill in the pull request's description from the plan, or at tier 0 the issue, and the gate output, and mark the PR ready for the author to merge. Use at the review stage of an sdlc ticket, or when /sdlc:next hands over to it.
+description: Close an sdlc ticket's work - review the diff, write the summary (except at tier 0), fill in the pull request's description from the design, or at tier 0 the issue, and the gate output, and mark the PR ready for the author to merge. Use at the review stage of an sdlc ticket, or when /sdlc:next hands over to it.
 ---
 
 # Ship: summary, PR description, ready for the author
@@ -13,7 +13,20 @@ The author merges. This skill never does.
 
 Run `sdlc status`. The stage must be `review`; otherwise tell the author to run `/sdlc:next`.
 
-Until this plugin's review stage exists, no reviewer has read the diff. Say so to the author in one line, and suggest they run `/code-review` before merging anything above tier 1.
+## 1a. Review the diff
+
+The real bugs are found here, in the code, not in the design. At tiers 1 and 2:
+
+| Tier | Run on the branch's diff against its base |
+| --- | --- |
+| T1 | `/code-review medium` |
+| T2 | `/code-review high`, then `/security-review` |
+
+1. Check each finding against the code. Fix the ones that are right, as a commit in the conventional form. Decline the rest, each with its evidence.
+2. If any fix changed code, run **one** re-review of the fix diff only (`git diff <the commit before the fixes>..HEAD`), at the same effort. Fixes introduce bugs of their own, and this round finds them.
+3. Stop there. Run another round only if the re-review finds a blocker.
+
+Keep each declined finding and its reason for the summary and the PR. At tier 0, skip this section unless the author asks.
 
 ## 2. Write the summary
 
@@ -24,8 +37,8 @@ Until this plugin's review stage exists, no reviewer has read the diff. Say so t
 **At tiers 1 to 3,** write `summary.md` in the ticket's folder, from `${CLAUDE_PLUGIN_ROOT}/templates/summary.md`:
 
 - **What was built:** one or two lines for each batch.
-- **What changed from the plan:** every departure and its reason. Compare the commits with `plan.md`; don't rely on memory.
-- **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, and each deferred branch in the grill records (`grill-spec.md`, `grill-plan.md`, or an old `grill.md`), by name.
+- **What changed from the design:** every departure and its reason. Collect them from the commits, not from memory: `git log --format=%B <base>..HEAD | grep '^Departure:'`.
+- **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, each review finding that was declined, and each blocker or major that the design's review declined, by name.
 - **Evidence:** paste the gate output from above.
 
 ## 3. Write the PR's description
@@ -34,9 +47,9 @@ Write it to a file outside the repo's tracked files, such as `.sdlc/pr-body.md`.
 
 - **`Closes #<issue>`** on the first line.
 - **What changed:** from the summary, or at tier 0 from the issue and `git log` of the branch.
-- **Testing:** the gate commands that were run and their output, at every tier.
+- **Testing:** the gate commands that were run and their output, at every tier, and the reviews that ran on the diff.
 - **Risk:** the tier (tier 0 included), what could go wrong, and what no check covers. Be honest about what wasn't tested.
-- **How to revert:** one step where possible. Take it from the plan's revert section at tier 3. Say so when a revert alone isn't enough.
+- **How to revert:** one step where possible. Take it from the design's Risk and revert section when it has one. Say so when a revert alone isn't enough.
 
 ## 4. Ship
 

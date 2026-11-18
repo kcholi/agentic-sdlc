@@ -32,16 +32,16 @@ def test_a_jira_style_issue_round_trips(tmp_path: Path):
     assert status.load(tmp_path)["issue"] == "PROJ-123"
 
 
-@pytest.mark.parametrize("tier", [-1, 4, "2", None])
-def test_a_tier_outside_zero_to_three_is_refused(tier):
+@pytest.mark.parametrize("tier", [-1, 3, 4, "2", None])
+def test_a_tier_outside_zero_to_two_is_refused(tier):
     with pytest.raises(status.StatusError, match="tier"):
         status.new(issue="34", slug="x", tier=tier, reasons=[])
 
 
 def test_set_stage_moves_the_stage(tmp_path: Path):
     data = status.new(issue="34", slug="x", tier=2, reasons=[])
-    status.set_stage(data, "spec")
-    assert data["stage"] == "spec"
+    status.set_stage(data, "design")
+    assert data["stage"] == "design"
 
 
 def test_an_unknown_stage_is_refused():
@@ -148,3 +148,44 @@ def test_plan_is_accepted_only_once_recorded(tmp_path: Path):
     assert not status.is_accepted(data, "plan")
     status.record_acceptance(data, tmp_path, "plan", date="2026-11-16")
     assert status.is_accepted(data, "plan")
+
+
+# Issue #40: one document, stages triage, design, build, review, done, tiers 0 to 2.
+
+
+def test_stages_and_artifacts():
+    assert status.STAGES == ("triage", "design", "build", "review", "done")
+    assert status.ARTIFACTS == ("design",)
+
+
+def test_new_status_has_no_grill_key():
+    assert "grill" not in status.new(issue="34", slug="x", tier=2, reasons=[])
+
+
+@pytest.mark.parametrize("stage", ["intent", "spec", "grill-spec", "plan", "grill-plan"])
+def test_legacy_tier_and_stage_load_as_new(tmp_path: Path, stage):
+    (tmp_path / "status.yaml").write_text(f"issue: 34\nslug: x\ntier: 3\nstage: {stage}\n")
+    data = status.load(tmp_path)
+    assert data["tier"] == 2
+    assert data["stage"] == "design"
+    status.save(tmp_path, data)
+    text = (tmp_path / "status.yaml").read_text()
+    assert "tier: 2" in text
+    assert "stage: design" in text
+
+
+def test_legacy_grill_key_is_ignored(tmp_path: Path):
+    (tmp_path / "status.yaml").write_text(
+        "issue: 34\nslug: x\ntier: 2\nstage: build\ngrill:\n  plan: {round: 3, open: 0, deferred: 0, not_run: []}\n"
+    )
+    data = status.load(tmp_path)
+    assert "grill" not in data
+    status.save(tmp_path, data)
+    assert "grill" not in (tmp_path / "status.yaml").read_text()
+
+
+def test_a_legacy_document_can_still_be_recorded(tmp_path: Path):
+    (tmp_path / "plan.md").write_text("plan\n")
+    data = status.new(issue="34", slug="x", tier=1, reasons=[])
+    status.record_acceptance(data, tmp_path, "plan", date="2026-11-18")
+    assert "plan" in data["accepted"]

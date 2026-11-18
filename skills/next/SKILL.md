@@ -1,6 +1,6 @@
 ---
 name: next
-description: Carry the current sdlc ticket on from wherever it stands. Reads the ticket's stage and runs the skill for it - brainstorm, grill, build or ship. Use when the author says to continue, carry on or pick up the work, at the start of a session on a ticket's branch, or after any sdlc stage finishes.
+description: Carry the current sdlc ticket on from wherever it stands. Reads the ticket's stage and runs the skill for it - triage, design, build or ship. Use when the author says to continue, carry on or pick up the work, at the start of a session on a ticket's branch, or after any sdlc stage finishes.
 ---
 
 # Next: carry the ticket on
@@ -20,8 +20,7 @@ It reads the ticket's `status.yaml`, puts the issue's labels right, and prints t
    | It prints | Run |
    | --- | --- |
    | `skill: sdlc:triage` | `sdlc:triage`. The branch has no ticket yet; ask the author what the work is if they haven't said |
-   | `skill: sdlc:brainstorm` | `sdlc:brainstorm` |
-   | `skill: sdlc:grill` | `sdlc:grill` |
+   | `skill: sdlc:design` | `sdlc:design` |
    | `skill: sdlc:build` | `sdlc:build` |
    | `skill: sdlc:ship` | `sdlc:ship` |
    | `skill: none` | Nothing. The ticket is done: its PR is ready for the author to merge |

@@ -24,7 +24,7 @@ Find, without asking:
 - **Where tests live,** as globs.
 - **Paths that others depend on:** schemas, migrations, public API definitions. These are candidates for `tier_rules` and `breaking_paths`.
 - **Paths that must not change casually:** candidates for `protected_paths`.
-- **Whether the project has ADRs.** If it does, propose the rule `{needs_adr: true, min_tier: 3}`.
+- **Whether the project has ADRs.** If it does, propose the rule `{needs_adr: true, min_tier: 2}`.
 - **Files a new worktree would lack:** `.env`, installed dependencies. These give the worktree setup commands.
 
 ## 3. Ask the author
@@ -33,7 +33,7 @@ One question each, with what you found as the recommended answer:
 
 1. The gate commands, in order.
 2. The worktree policy: `never`, `when-busy` or `always`.
-3. The paths that raise a ticket to tier 3, and whether the same paths must be marked breaking in commits.
+3. The paths that raise a ticket to tier 2 (others depend on them: schemas, stored formats, public interfaces), and whether the same paths must be marked breaking in commits.
 4. The protected paths, if you found candidates.
 5. Whether to require every branch to start from a ticket (default no). Say what this does: a branch has a ticket when its name begins with a ticket id, then `-` or the end of the name (`11-fix-wheels`). When the rule is on, a source edit on any other branch, `main` included, is refused by the edit gate, and so is a push of such a branch, unless the branch is listed as exempt. The settings file `.claude/sdlc.yaml` is under the same gate, so on a branch with no ticket it can be edited only after the author runs `/sdlc:bypass`. Every place that uses the file must have the updated plugin, because an older plugin rejects the two new keys. The answers are written to `.claude/sdlc.yaml`.
 6. Only if the answer to 5 is yes: which branches need no ticket (default none), as globs on the whole branch name. `*` stays inside one `/` and `**` crosses it, so `release/*` does not cover `release/1.2/rc` but `release/**` does. `main` is refused for source edits and for pushes unless it is listed. Recommend `sdlc-init` as the first choice, because it is the branch this setup works on and a push of a branch with no ticket is refused while the rule is on (`/sdlc:bypass` does not cover a push).

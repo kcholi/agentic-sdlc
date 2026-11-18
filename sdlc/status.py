@@ -13,19 +13,15 @@ from typing import Any
 from sdlc import yamlish
 
 FILE = "status.yaml"
-STAGES = (
-    "triage",
-    "intent",
-    "spec",
-    "grill-spec",
-    "plan",
-    "grill-plan",
-    "build",
-    "review",
-    "done",
-)
-ARTIFACTS = ("intent", "spec", "plan")
+STAGES = ("triage", "design", "build", "review", "done")
+ARTIFACTS = ("design",)
 PHASES = ("red", "green", "done")
+MAX_TIER = 2
+
+# Read from tickets started before issue #40, which had three documents and tiers up to 3.
+LEGACY_ARTIFACTS = ("intent", "spec", "plan")
+LEGACY_STAGES = ("intent", "spec", "grill-spec", "plan", "grill-plan")
+LEGACY_TIER = 3
 
 
 class StatusError(ValueError):
@@ -41,7 +37,6 @@ def new(issue: str, slug: str, tier: int, reasons: list[str]) -> dict[str, Any]:
         "tier_reasons": list(reasons),
         "stage": "triage",
         "accepted": {},
-        "grill": {},
         "build": {},
         "bypasses": [],
         "reviewed_patch": None,
@@ -60,10 +55,12 @@ def load(folder: Path) -> dict[str, Any]:
     for key in ("issue", "tier", "stage"):
         if key not in raw:
             raise StatusError(f"{path}: the key `{key}` is missing")
-    data = new(raw["issue"], raw.get("slug") or "", raw["tier"], raw.get("tier_reasons") or [])
-    _check_stage(raw["stage"])
-    data["stage"] = raw["stage"]
-    for key in ("accepted", "grill", "build"):
+    tier = MAX_TIER if raw["tier"] == LEGACY_TIER and not isinstance(raw["tier"], bool) else raw["tier"]
+    data = new(raw["issue"], raw.get("slug") or "", tier, raw.get("tier_reasons") or [])
+    stage = "design" if raw["stage"] in LEGACY_STAGES else raw["stage"]
+    _check_stage(stage)
+    data["stage"] = stage
+    for key in ("accepted", "build"):
         data[key] = raw.get(key) or {}
     data["bypasses"] = raw.get("bypasses") or []
     data["reviewed_patch"] = raw.get("reviewed_patch")
@@ -92,7 +89,7 @@ def content_hash(path: Path) -> str:
 
 
 def record_acceptance(data: dict[str, Any], folder: Path, artifact: str, date: str) -> None:
-    if artifact not in ARTIFACTS:
+    if artifact not in ARTIFACTS + LEGACY_ARTIFACTS:
         raise StatusError(f"`{artifact}` is not an artifact that is accepted: {ARTIFACTS}")
     path = Path(folder) / f"{artifact}.md"
     if not path.is_file():
@@ -102,6 +99,11 @@ def record_acceptance(data: dict[str, Any], folder: Path, artifact: str, date: s
 
 def is_accepted(data: dict[str, Any], artifact: str) -> bool:
     return artifact in data["accepted"]
+
+
+def design_accepted(data: dict[str, Any]) -> bool:
+    """Whether the ticket's design is accepted. A legacy ticket's accepted plan stands in for it."""
+    return "design" in data["accepted"] or "plan" in data["accepted"]
 
 
 def mismatches(data: dict[str, Any], folder: Path) -> list[str]:
@@ -127,8 +129,8 @@ def set_batch(data: dict[str, Any], batch: int, phase: str, failed: list[str] | 
 
 
 def _check_tier(tier: Any) -> None:
-    if isinstance(tier, bool) or not isinstance(tier, int) or not 0 <= tier <= 3:
-        raise StatusError(f"the tier must be a whole number from 0 to 3, not {tier!r}")
+    if isinstance(tier, bool) or not isinstance(tier, int) or not 0 <= tier <= MAX_TIER:
+        raise StatusError(f"the tier must be a whole number from 0 to {MAX_TIER}, not {tier!r}")
 
 
 def _check_stage(stage: Any) -> None:
