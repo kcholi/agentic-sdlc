@@ -1,0 +1,11 @@
+issue: "40"
+slug: lean-process
+tier: 3
+tier_reasons: ["blast radius 3: the skills, templates and state format are the plugin's published surface", "newness 3: replaces the documents chain with a new shape", "reversibility 2: a revert leaves tickets written in the new shape", "hard rule: skills/** and templates/** are at least tier 2", "built outside the chain with /sdlc:bypass; design.md is written in the new shape"]
+stage: intent
+accepted: {}
+grill: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
