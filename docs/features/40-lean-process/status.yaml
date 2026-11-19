@@ -2,7 +2,7 @@ issue: "40"
 slug: lean-process
 tier: 2
 tier_reasons: ["blast radius 3: the skills, templates and state format are the plugin's published surface", "newness 3: replaces the documents chain with a new shape", "reversibility 2: a revert leaves tickets written in the new shape", "hard rule: skills/** and templates/** are at least tier 2", "built outside the chain with /sdlc:bypass; design.md is written in the new shape"]
-stage: review
+stage: done
 accepted:
   design: {hash: 1de08daf5079a548, date: 2026-11-18}
 build: {batch: 2, phase: green, failed: []}
