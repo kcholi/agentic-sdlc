@@ -80,6 +80,8 @@ Run this, with one `--path` for each path from section 3, and `--needs-adr` if a
 sdlc tier --rubric <N> --path <path> --path <path> [--needs-adr]
 ```
 
+`<N>` is the rubric's tier from section 4: 0, 1 or 2, never 3.
+
 It prints the tier after the rules, each rule that raised it, and the artifacts and stages that the tier needs. The rules can raise your rubric's tier. They never lower it.
 
 ## 6. Confirm with the author, then start

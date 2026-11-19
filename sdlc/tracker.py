@@ -101,7 +101,14 @@ class GitHub:
             args += ["--add-label", ",".join(add)]
         if remove:
             args += ["--remove-label", ",".join(remove)]
-        self._run(*args)
+        try:
+            self._run(*args)
+        except TrackerError:
+            if not add:
+                raise
+            # A project set up by an older plugin lacks the newer labels: create them, then retry once.
+            self.ensure_labels()
+            self._run(*args)
 
     def create_draft_pr(self, branch: str, base: str, title: str, issue: str) -> str:
         body = f"Closes #{issue}\n\nOpened by `/sdlc:triage`. `/sdlc:ship` fills this in."

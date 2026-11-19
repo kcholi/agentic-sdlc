@@ -112,9 +112,7 @@ def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False) ->
 
     stages = stages_for(tier)
     stage = data["stage"] if data["stage"] in stages else next_stage(tier, data["stage"])
-    missing = next((a for a in artifacts_for(tier) if a not in data["accepted"]), None)
-    if missing == "design" and status.design_accepted(data):
-        missing = None
+    missing = None if status.design_accepted(data) else next(iter(artifacts_for(tier)), None)
     if missing and status.STAGES.index(missing) < status.STAGES.index(stage):
         stage = missing
     data["stage"] = stage

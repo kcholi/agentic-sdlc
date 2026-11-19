@@ -30,11 +30,11 @@ Keep each declined finding and its reason for the summary and the PR. At tier 0,
 
 ## 2. Write the summary
 
-**Evidence, at every tier:** run the project's gate commands now and keep their output. Not "the tests pass": the output. It goes in the PR description, and at tiers 1 to 3 in the summary too.
+**Evidence, at every tier:** run the project's gate commands now and keep their output. Not "the tests pass": the output. It goes in the PR description, and at tiers 1 and 2 in the summary too.
 
 **At tier 0** there is no `summary.md`. Don't write one: go to section 3.
 
-**At tiers 1 to 3,** write `summary.md` in the ticket's folder, from `${CLAUDE_PLUGIN_ROOT}/templates/summary.md`:
+**At tiers 1 and 2,** write `summary.md` in the ticket's folder, from `${CLAUDE_PLUGIN_ROOT}/templates/summary.md`:
 
 - **What was built:** one or two lines for each batch.
 - **What changed from the design:** every departure and its reason. Collect them from the commits, not from memory: `git log --format=%B <base>..HEAD | grep '^Departure:'`.

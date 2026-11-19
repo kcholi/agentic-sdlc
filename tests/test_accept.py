@@ -227,3 +227,20 @@ def test_advance_and_grill_are_gone(feature: Path, command):
     result = sdlc(*command, cwd=feature.parents[2])
     assert result.returncode == 2
     assert "invalid choice" in result.stderr
+
+
+def test_accept_ignores_marker_in_an_html_comment():
+    text = "# T\n\n<!-- Write [NEEDS DECISION]\nfor an open choice. [NEEDS DECISION] -->\n\nDone.\n"
+    assert accept.open_decisions(text) == []
+    assert accept.open_decisions(text + "<!-- a --> [NEEDS DECISION]\n") == [7]
+
+
+def test_a_fence_closes_only_on_its_own_kind():
+    text = (
+        "````\n```\n[NEEDS DECISION] in code\n```\n````\n[NEEDS DECISION] open\n~~~\n```\n~~~\n[NEEDS DECISION] again\n"
+    )
+    assert accept.open_decisions(text) == [6, 10]
+
+
+def test_the_design_template_holds_no_open_decision():
+    assert accept.open_decisions((ROOT / "templates" / "design.md").read_text()) == []

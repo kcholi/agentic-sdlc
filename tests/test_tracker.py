@@ -111,3 +111,14 @@ def test_an_unreadable_issue_reply_is_a_tracker_error(gh, tmp_path, monkeypatch,
         tracker.get(cfg(), tmp_path).get_issue("34")
     if mentions:
         assert mentions in str(caught.value)
+
+
+def test_setting_labels_creates_missing_ones_and_retries_once(gh, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_MISSING_LABELS", "1")
+    tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="design")
+    kinds = [call[:2] for call in gh()]
+    edits = [n for n, kind in enumerate(kinds) if kind == ["issue", "edit"]]
+    creates = [n for n, kind in enumerate(kinds) if kind == ["label", "create"]]
+    assert len(edits) == 2
+    assert edits[0] < creates[0] and creates[-1] < edits[1]
+    assert "stage:design" in [call[2] for call in gh() if call[:2] == ["label", "create"]]

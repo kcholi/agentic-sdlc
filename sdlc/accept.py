@@ -14,7 +14,9 @@ from sdlc import commits, status, tiers
 MARKER = "[NEEDS DECISION]"
 REVIEW_HEADING = "## Review"
 REVIEWER_LINE = "Reviewer:"
-_FENCE = re.compile(r"^\s*(```|~~~)")
+_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+_COMMENT_START = "<!--"
+_COMMENT_END = "-->"
 _CODE_SPAN = re.compile(r"(`+).*?\1")
 
 
@@ -37,14 +39,43 @@ def _commit(root: Path, folder: Path, names: list[str], message: str, ticket: st
 
 
 def _prose_lines(text: str) -> list[tuple[int, str]]:
-    """Each line outside a fenced code block, numbered from 1, with its inline code removed."""
-    out, fenced = [], False
+    """Each line outside fenced code, numbered from 1, without its inline code and HTML comments.
+
+    A fence closes only on the same character, at least as long, as the one that opened it.
+    """
+    out: list[tuple[int, str]] = []
+    fence: str | None = None
+    commented = False
     for number, line in enumerate(text.splitlines(), 1):
-        if _FENCE.match(line):
-            fenced = not fenced
+        opener = _FENCE.match(line)
+        if fence is not None:
+            if (
+                opener
+                and opener.group(1)[0] == fence[0]
+                and len(opener.group(1)) >= len(fence)
+                and not line.strip(fence[0] + " \t")
+            ):
+                fence = None
             continue
-        if not fenced:
-            out.append((number, _CODE_SPAN.sub("", line)))
+        if opener and not commented:
+            fence = opener.group(1)
+            continue
+        kept = ""
+        rest = line
+        while rest:
+            if commented:
+                end = rest.find(_COMMENT_END)
+                if end < 0:
+                    rest = ""
+                else:
+                    commented, rest = False, rest[end + len(_COMMENT_END) :]
+            else:
+                start = rest.find(_COMMENT_START)
+                if start < 0:
+                    kept, rest = kept + rest, ""
+                else:
+                    kept, commented, rest = kept + rest[:start], True, rest[start + len(_COMMENT_START) :]
+        out.append((number, _CODE_SPAN.sub("", kept)))
     return out
 
 
