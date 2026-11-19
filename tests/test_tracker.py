@@ -122,3 +122,10 @@ def test_setting_labels_creates_missing_ones_and_retries_once(gh, tmp_path: Path
     assert len(edits) == 2
     assert edits[0] < creates[0] and creates[-1] < edits[1]
     assert "stage:design" in [call[2] for call in gh() if call[:2] == ["label", "create"]]
+
+
+def test_a_label_edit_that_fails_for_another_reason_is_not_retried(gh, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_EDIT_ERROR", "HTTP 403: Resource not accessible by integration")
+    with pytest.raises(tracker.TrackerError, match="403"):
+        tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="design")
+    assert not [call for call in gh() if call[:2] == ["label", "create"]]

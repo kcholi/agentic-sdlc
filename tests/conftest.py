@@ -50,6 +50,9 @@ args = sys.argv[1:]
 if os.environ.get("FAKE_GH_FAIL"):
     sys.stderr.write("gh: could not reach github.com\\n")
     sys.exit(1)
+if os.environ.get("FAKE_GH_EDIT_ERROR") and args[:2] == ["issue", "edit"]:
+    sys.stderr.write(os.environ["FAKE_GH_EDIT_ERROR"] + "\\n")
+    sys.exit(1)
 if os.environ.get("FAKE_GH_MISSING_LABELS") and args[:2] == ["issue", "edit"]:
     with open(log) as handle:
         made = any(json.loads(line)[:2] == ["label", "create"] for line in handle)

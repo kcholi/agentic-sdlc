@@ -103,8 +103,8 @@ class GitHub:
             args += ["--remove-label", ",".join(remove)]
         try:
             self._run(*args)
-        except TrackerError:
-            if not add:
+        except TrackerError as error:
+            if not add or "not found" not in str(error):
                 raise
             # A project set up by an older plugin lacks the newer labels: create them, then retry once.
             self.ensure_labels()

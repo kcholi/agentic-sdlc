@@ -244,3 +244,15 @@ def test_a_fence_closes_only_on_its_own_kind():
 
 def test_the_design_template_holds_no_open_decision():
     assert accept.open_decisions((ROOT / "templates" / "design.md").read_text()) == []
+
+
+def test_a_comment_opener_in_code_or_mid_line_hides_nothing():
+    assert accept.open_decisions("Use `<!--` for notes.\n[NEEDS DECISION] a or b\n") == [2]
+    assert accept.open_decisions("An arrow <!-- in prose\n[NEEDS DECISION] a or b\n") == [2]
+    assert accept.has_review("Use `<!--` here.\n\n## Review\n\nReviewer: NO FINDINGS, 2026-11-19\n")
+
+
+def test_only_a_real_fence_opens_code():
+    assert accept.open_decisions("```js `x`\n[NEEDS DECISION] a\n") == [2]
+    assert accept.open_decisions("    ```\n[NEEDS DECISION] a\n") == [2]
+    assert accept.open_decisions("   ```\n[NEEDS DECISION] a\n```\n") == []

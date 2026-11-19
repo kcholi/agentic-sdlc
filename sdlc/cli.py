@@ -428,7 +428,7 @@ def cmd_retier(args: argparse.Namespace) -> int:
     data = status.load(found.folder)
     tiers.retier(data, args.tier, args.reason, lower=args.lower)
     status.save(found.folder, data)
-    owed = [] if status.design_accepted(data) else tiers.artifacts_for(args.tier)
+    owed = tiers.owed(data, args.tier)
     print(f"tier: {args.tier}")
     print(f"stage: {data['stage']}")
     print(f"owed: {', '.join(owed) or 'nothing'}")

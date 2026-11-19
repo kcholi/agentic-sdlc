@@ -165,3 +165,11 @@ def test_retier_to_the_same_tier_is_refused():
 def test_retier_needs_a_reason():
     with pytest.raises(tiers.TierError, match="reason"):
         tiers.retier(started(1, "design"), 2, " ")
+
+
+@pytest.mark.parametrize(
+    ("tier", "accepted", "owed"),
+    [(0, [], []), (1, [], ["design"]), (2, ["design"], []), (2, ["plan"], [])],
+)
+def test_what_a_ticket_owes(tier, accepted, owed):
+    assert tiers.owed(started(tier, "build", accepted=accepted), tier) == owed

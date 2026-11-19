@@ -60,7 +60,7 @@ Departure: R3: <what changed and why>
 Departure: <what changed and why, when no R is affected>
 ```
 
-A departure that leaves every R as written needs no stop: record it and carry on. A departure that **changes an R** stops the build. Tell the author with the question dialog. On their word, edit `design.md` to match as part of the batch, so it goes into the batch's commit. Then, right after `sdlc batch green` (step 4), run `sdlc accept design` to record the changed design. Don't accept it in the middle of a batch: an acceptance commit above the red commit stops the batch from being folded.
+A departure that leaves every R as written needs no stop: record it and carry on. A departure that **changes an R** stops the build. Tell the author with the question dialog. On their word, edit `design.md` to match as part of the batch, so it goes into the batch's commit. Then, right after `sdlc batch green` (step 4), run `sdlc accept design` to record the changed design. Don't accept it in the middle of a batch: an acceptance commit above the red commit stops the batch from being folded. Until then, the gate hook and `sdlc next` say that `design.md` changed and ask for it to be accepted again. That is expected: finish the batch first.
 
 If the work turns out bigger or riskier than the ticket's tier allows, for example it must touch a schema, stop and tell the author to re-triage with `/sdlc:triage`.
 

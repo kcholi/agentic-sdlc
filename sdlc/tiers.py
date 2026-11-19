@@ -97,6 +97,11 @@ def apply_rules(rubric_tier: int, changed: list[str], needs_adr: bool, cfg: dict
     return Result(tier, reasons)
 
 
+def owed(data: dict[str, Any], tier: int) -> list[str]:
+    """The documents the ticket must still accept at this tier. A legacy accepted plan counts."""
+    return [] if status.design_accepted(data) else artifacts_for(tier)
+
+
 def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False) -> None:
     """Change a started ticket's tier, and move its stage to where the new tier's work begins."""
     _check(tier, "the tier")
@@ -112,7 +117,7 @@ def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False) ->
 
     stages = stages_for(tier)
     stage = data["stage"] if data["stage"] in stages else next_stage(tier, data["stage"])
-    missing = None if status.design_accepted(data) else next(iter(artifacts_for(tier)), None)
+    missing = next(iter(owed(data, tier)), None)
     if missing and status.STAGES.index(missing) < status.STAGES.index(stage):
         stage = missing
     data["stage"] = stage
