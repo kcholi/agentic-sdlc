@@ -126,7 +126,8 @@ def check_commit(
     return [f"{lead}: {problem}" for problem in problems]
 
 
-BASE_REFS = ("refs/heads/main", "refs/heads/master")
+BASE_BRANCHES = ("main", "master")
+BASE_REFS = tuple(f"refs/heads/{name}" for name in BASE_BRANCHES)
 
 
 def base_refs(root: Path, *pushed: str) -> list[str]:
@@ -134,8 +135,17 @@ def base_refs(root: Path, *pushed: str) -> list[str]:
 
     `pushed` holds the refs a push touches, local and remote: a base branch among them is left out.
     """
-    out = []
-    for ref in BASE_REFS:
-        if ref not in pushed and _git(root, "rev-parse", "--verify", "--quiet", ref):
-            out.append(ref)
-    return out
+    found = set(_git(root, "for-each-ref", "--format=%(refname)", *BASE_REFS).splitlines())
+    return [ref for ref in BASE_REFS if ref in found and ref not in pushed]
+
+
+def unpushed(root: Path, tip: str, *pushed: str, old_tip: str | None = None) -> list[str]:
+    """The commits reachable from `tip` that the remote isn't known to have, oldest first.
+
+    Known: every remote-tracking ref, each local base branch that isn't among `pushed`, and
+    `old_tip`, the remote's old tip, which may be missing locally. A zero sha counts as no old tip.
+    """
+    known = ["--remotes", *base_refs(root, *pushed)]
+    if old_tip and old_tip != ZERO:
+        known += ["--ignore-missing", old_tip]
+    return commits_in(root, tip, "--not", *known)

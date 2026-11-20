@@ -220,10 +220,13 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
                     "Start it with /sdlc:triage, or push it under a name that begins with "
                     "its ticket id"
                 )
-        if not local_ref.startswith("refs/heads/"):
+        if local_ref == "HEAD":
+            # Git passes the local ref as typed: `HEAD:main` is a push of the current branch.
+            local_ref = lookup.current_ref(root) or local_ref
+        local_name = local_ref.removeprefix("refs/heads/") if local_ref.startswith("refs/heads/") else None
+        if local_name is None and remote_name is None:
             continue
-        local_name = local_ref[len("refs/heads/") :]
-        ticket = lookup.ticket_from_branch(local_name, cfg["ticket_pattern"])
+        ticket = lookup.ticket_from_branch(local_name, cfg["ticket_pattern"]) if local_name else None
         if cfg["require_ticket"] and remote_name is not None:
             remote_ticket = lookup.ticket_from_branch(remote_name, cfg["ticket_pattern"])
             if ticket and remote_ticket and ticket != remote_ticket:
@@ -238,10 +241,7 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
         if remote_ref in commits.BASE_REFS:
             # A push to a base branch is judged as a push of that branch: its commits are for many tickets.
             ticket = None
-        known = ["--remotes", *commits.base_refs(root, local_ref, remote_ref)]
-        if remote_sha != commits.ZERO:
-            known += ["--ignore-missing", remote_sha]
-        shas = commits.commits_in(root, local_sha, "--not", *known)
+        shas = commits.unpushed(root, local_sha, local_ref, remote_ref, old_tip=remote_sha)
         for sha in shas:
             problems += commits.check_commit(root, sha, ticket, cfg)
     code = _report(problems)

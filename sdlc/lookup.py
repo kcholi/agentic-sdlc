@@ -37,6 +37,11 @@ def current_branch(cwd: Path) -> str | None:
     return _git(Path(cwd), "rev-parse", "--abbrev-ref", "HEAD")
 
 
+def current_ref(cwd: Path) -> str | None:
+    """HEAD's full branch ref, such as `refs/heads/main`, or None when detached or outside a repo."""
+    return _git(Path(cwd), "symbolic-ref", "-q", "HEAD") or None
+
+
 def repo_root(cwd: Path) -> Path | None:
     """The top of the checkout that holds cwd. In a worktree, the worktree's own top."""
     top = _git(Path(cwd), "rev-parse", "--show-toplevel")
