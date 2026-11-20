@@ -35,7 +35,7 @@ Issue #34, which also covers #35. As of 2026-11-20.
   - **The 5-second timeout on `symbolic-ref`:** it reads one file, and the gate uses the same helper on every edit.
   - **Repeated `git log` calls in `working_run`:** older than this branch, and only a speed cost.
   - **The `_current` wrapper in `build.py`:** a style nit.
-- **Left for a new issue:** the re-review found the same tag-name bug in `lookup.current_branch`. The edit gate, `commit-msg`, `commit-check`, `tidy` and the worktree code all call it. On a branch with a tag of the same name, they find no ticket. The bug is older than this branch and outside the design. It isn't filed yet: the author is asked to file it.
+- **Left for #46:** the re-review found the same tag-name bug in `lookup.current_branch`. The edit gate, `commit-msg`, `commit-check`, `tidy` and the worktree code all call it. On a branch with a tag of the same name, they find no ticket. The bug is older than this branch and outside the design. It is filed as #46.
 
 ## Evidence
 
