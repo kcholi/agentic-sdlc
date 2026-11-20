@@ -1,0 +1,368 @@
+"""`sdlc review` records the patch id of the branch's diff, and `sdlc ship` refuses without it (#41)."""
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from sdlc import status
+from tests.conftest import git
+
+ROOT = Path(__file__).resolve().parent.parent
+SDLC = ROOT / "bin" / "sdlc"
+FOLDER = "docs/features/34-x"
+DIFF_FLAGS = ["--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+              "--src-prefix=a/", "--dst-prefix=b/"]  # fmt: skip
+
+
+def sdlc(*args: str, cwd: Path):
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
+
+
+def ok(*args: str, cwd: Path) -> str:
+    result = sdlc(*args, cwd=cwd)
+    assert result.returncode == 0, result.stderr + result.stdout
+    return result.stdout
+
+
+def settings(repo: Path) -> None:
+    """The project's settings, committed on the current branch, so a ticket's branch doesn't hold them."""
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "sdlc.yaml").write_text("gates:\n  - true\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "chore: settings")
+
+
+def ticket(repo: Path, tier: int = 2, stage: str = "review", orphan: bool = False) -> Path:
+    """Branch 34-x with its folder and status committed. Only the folder differs from the base."""
+    git(repo, "switch", "-q", "--orphan" if orphan else "-c", "34-x")
+    folder = repo / FOLDER
+    folder.mkdir(parents=True)
+    data = status.new(issue="34", slug="x", tier=tier, reasons=[])
+    status.set_stage(data, stage)
+    status.save(folder, data)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "docs: triage\n\nRefs: #34")
+    return folder
+
+
+def change(repo: Path, name: str, content: bytes | str = "x\n", message: str = "feat: a change") -> None:
+    path = repo / name
+    if isinstance(content, bytes):
+        path.write_bytes(content)
+    else:
+        path.write_text(content)
+    git(repo, "add", name)
+    git(repo, "commit", "-q", "-m", f"{message}\n\nRefs: #34")
+
+
+def recorded(folder: Path) -> str | None:
+    return status.load(folder)["reviewed_patch"]
+
+
+def expected_id(repo: Path, base: str) -> str:
+    merge_base = git(repo, "merge-base", "HEAD", base)
+    diff = subprocess.run(
+        ["git", "diff", *DIFF_FLAGS, merge_base, "HEAD", "--", ".", f":(exclude){FOLDER}"],
+        cwd=repo, capture_output=True, check=True,
+    )  # fmt: skip
+    out = subprocess.run(["git", "patch-id", "--stable"], cwd=repo, input=diff.stdout,
+                         capture_output=True, check=True)  # fmt: skip
+    return out.stdout.decode().split()[0]
+
+
+@pytest.fixture
+def reviewing(repo: Path) -> Path:
+    """A T2 ticket at review whose branch changes `src.py`, a binary `a.bin` and `z.txt`."""
+    settings(repo)
+    folder = ticket(repo)
+    (repo / "a.bin").write_bytes(b"\x00\x01binary")
+    (repo / "z.txt").write_text("last\n")
+    change(repo, "src.py", "print('hi')\n")
+    git(repo, "add", "a.bin", "z.txt")
+    git(repo, "commit", "-q", "-m", "feat: more\n\nRefs: #34")
+    return folder
+
+
+# R1
+
+
+def test_review_records_the_patch_id_without_committing(reviewing: Path):
+    repo = reviewing.parents[2]
+    head = git(repo, "rev-parse", "HEAD")
+    out = ok("review", cwd=repo)
+    patch = recorded(reviewing)
+    assert patch == expected_id(repo, "refs/heads/main")
+    assert f"reviewed: {patch}" in out
+    assert "base: refs/heads/main" in out
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert git(repo, "status", "--porcelain") == f"M {FOLDER}/status.yaml"
+
+
+# R2
+
+
+def test_review_id_leaves_out_the_ticket_folder(reviewing: Path):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    first = recorded(reviewing)
+    (reviewing / "summary.md").write_text("# Summary\n")
+    git(repo, "add", FOLDER)
+    git(repo, "commit", "-q", "-m", "docs: summary\n\nRefs: #34")
+    ok("review", cwd=repo)
+    assert recorded(reviewing) == first
+
+
+# R3
+
+
+def _new_commit(repo: Path) -> None:
+    change(repo, "other.py", "y\n")
+
+
+def _amend(repo: Path) -> None:
+    (repo / "src.py").write_text("print('bye')\n")
+    git(repo, "commit", "-q", "-a", "--amend", "--no-edit")
+
+
+def _binary(repo: Path) -> None:
+    change(repo, "a.bin", b"\x00\x02binary")
+
+
+def _mode(repo: Path) -> None:
+    (repo / "src.py").chmod(0o755)
+    git(repo, "add", "src.py")
+    git(repo, "commit", "-q", "-m", "chore: executable\n\nRefs: #34")
+
+
+def _text_after_binary(repo: Path) -> None:
+    change(repo, "z.txt", "last, changed\n")
+
+
+@pytest.mark.parametrize(
+    "alter", [_new_commit, _amend, _binary, _mode, _text_after_binary],
+    ids=["new-commit", "amended", "binary", "mode-only", "text-after-binary"],
+)  # fmt: skip
+def test_review_id_changes_with_the_diff(reviewing: Path, alter):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    first = recorded(reviewing)
+    git(repo, "checkout", "-q", "--", FOLDER)
+    alter(repo)
+    ok("review", cwd=repo)
+    assert recorded(reviewing) != first
+
+
+# R4
+
+
+def test_review_id_is_the_same_after_a_clean_rebase(reviewing: Path):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    first = recorded(reviewing)
+    git(repo, "checkout", "-q", "--", FOLDER)
+    git(repo, "switch", "-q", "main")
+    change(repo, "elsewhere.txt", "main moved\n", message="chore: elsewhere")
+    git(repo, "switch", "-q", "34-x")
+    git(repo, "rebase", "-q", "main")
+    ok("review", cwd=repo)
+    assert recorded(reviewing) == first
+
+
+# R5
+
+
+def test_review_diffs_against_origin_main_when_it_exists(repo: Path):
+    settings(repo)
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    change(repo, "local-only.txt", "not pushed\n", message="chore: local only")
+    ticket(repo)
+    change(repo, "src.py")
+    out = ok("review", cwd=repo)
+    assert "base: refs/remotes/origin/main" in out
+    patch = recorded(repo / FOLDER)
+    assert patch == expected_id(repo, "refs/remotes/origin/main")
+    assert patch != expected_id(repo, "refs/heads/main")
+
+
+# R14
+
+
+def test_review_falls_back_to_origin_head(repo: Path):
+    git(repo, "branch", "-q", "-m", "main", "trunk")
+    settings(repo)
+    git(repo, "update-ref", "refs/remotes/origin/trunk", "HEAD")
+    git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
+    ticket(repo)
+    change(repo, "src.py")
+    out = ok("review", cwd=repo)
+    assert "base: refs/remotes/origin/HEAD" in out
+    assert recorded(repo / FOLDER) == expected_id(repo, "refs/remotes/origin/HEAD")
+
+
+# R6
+
+
+def _refused(folder: Path, result) -> None:
+    assert result.returncode == 1
+    assert recorded(folder) is None
+    repo = folder.parents[2]
+    assert git(repo, "status", "--porcelain") == ""
+
+
+def test_review_refuses_outside_the_review_stage(repo: Path):
+    settings(repo)
+    folder = ticket(repo, stage="build")
+    change(repo, "src.py")
+    result = sdlc("review", cwd=repo)
+    _refused(folder, result)
+    assert "review" in result.stderr
+    assert "build" in result.stderr
+
+
+def test_review_refuses_an_empty_diff(repo: Path):
+    settings(repo)
+    folder = ticket(repo)
+    result = sdlc("review", cwd=repo)
+    _refused(folder, result)
+    assert "no changes outside its folder" in result.stderr
+
+
+def test_review_refuses_without_a_base_branch(repo: Path):
+    git(repo, "branch", "-q", "-m", "main", "trunk")
+    settings(repo)
+    folder = ticket(repo)
+    change(repo, "src.py")
+    result = sdlc("review", cwd=repo)
+    _refused(folder, result)
+    assert "no base branch" in result.stderr
+    assert "git remote set-head origin --auto" in result.stderr
+
+
+def test_review_refuses_without_shared_history(repo: Path):
+    settings(repo)
+    folder = ticket(repo, orphan=True)
+    change(repo, "src.py")
+    result = sdlc("review", cwd=repo)
+    _refused(folder, result)
+    assert "history" in result.stderr
+    assert "main" in result.stderr
+
+
+# R13
+
+
+@pytest.fixture
+def broken_diff(tmp_path: Path):
+    """Put a `git` first on PATH that fails `git diff` and passes everything else on."""
+    real = shutil.which("git")
+    bin_dir = tmp_path / "broken-git"
+    bin_dir.mkdir()
+    script = bin_dir / "git"
+    script.write_text(
+        "#!/bin/sh\n"
+        'for arg in "$@"; do\n'
+        '  if [ "$arg" = diff ]; then echo "fatal: bad object" >&2; exit 128; fi\n'
+        "done\n"
+        f'exec "{real}" "$@"\n'
+    )
+    script.chmod(0o755)
+    return {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+
+
+def test_review_and_ship_refuse_when_git_diff_fails(reviewing: Path, gh, broken_diff):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    (reviewing / "summary.md").write_text("# Summary\n")
+    head = git(repo, "rev-parse", "HEAD")
+    for command in (["review"], ["ship", "--no-push"]):
+        result = subprocess.run([sys.executable, str(SDLC), *command], cwd=repo, capture_output=True,
+                                text=True, env=broken_diff)  # fmt: skip
+        assert result.returncode == 1, command
+        assert "shipped" not in result.stdout
+    assert status.load(reviewing)["stage"] == "review"
+    assert git(repo, "rev-parse", "HEAD") == head
+
+
+# R7
+
+
+@pytest.mark.parametrize("tier", [1, 2])
+def test_ship_refuses_without_a_recorded_review(repo: Path, gh, tier):
+    settings(repo)
+    folder = ticket(repo, tier=tier)
+    change(repo, "src.py")
+    (folder / "summary.md").write_text("# Summary\n")
+    head = git(repo, "rev-parse", "HEAD")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "sdlc review" in result.stderr
+    if tier == 1:
+        assert "/code-review medium" in result.stderr
+        assert "/security-review" not in result.stderr
+    else:
+        assert "/code-review high" in result.stderr
+        assert "/security-review" in result.stderr
+    assert status.load(folder)["stage"] == "review"
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert gh() == []
+
+
+# R8
+
+
+def test_ship_refuses_a_review_of_another_diff(reviewing: Path, gh):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    change(repo, "late.py", "after the review\n")
+    (reviewing / "summary.md").write_text("# Summary\n")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "changed" in result.stderr
+    assert "sdlc review" in result.stderr
+    assert status.load(reviewing)["stage"] == "review"
+    assert gh() == []
+
+
+# R9
+
+
+def test_ship_passes_after_a_clean_rebase(reviewing: Path, gh):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    (reviewing / "summary.md").write_text("# Summary\n")
+    git(repo, "stash", "-q", "-u")
+    git(repo, "switch", "-q", "main")
+    change(repo, "elsewhere.txt", "main moved\n", message="chore: elsewhere")
+    git(repo, "switch", "-q", "34-x")
+    git(repo, "rebase", "-q", "main")
+    git(repo, "stash", "pop", "-q")
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "stage: done" in out
+    assert status.load(reviewing)["stage"] == "done"
+
+
+# R10
+
+
+def test_ship_at_tier_zero_needs_no_review_for_a_code_change(repo: Path, gh):
+    settings(repo)
+    folder = ticket(repo, tier=0)
+    change(repo, "src.py")
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "stage: done" in out
+    assert recorded(folder) is None
+
+
+# R11
+
+
+def test_ship_needs_no_review_when_only_the_folder_changed(repo: Path, gh):
+    settings(repo)
+    folder = ticket(repo)
+    (folder / "summary.md").write_text("# Summary\n")
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "stage: done" in out

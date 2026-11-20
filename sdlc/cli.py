@@ -17,6 +17,7 @@ from sdlc import (
     gate,
     githooks,
     lookup,
+    review,
     session,
     status,
     tiers,
@@ -36,6 +37,7 @@ ERRORS = (
     githooks.HooksError,
     accept.AcceptError,
     build.BuildError,
+    review.ReviewError,
 )
 
 
@@ -390,6 +392,8 @@ def cmd_ship(args: argparse.Namespace) -> int:
         raise UsageError(f"{names} changed since it was accepted. Accept it again first.")
     if build.has_working_commits(root):
         raise UsageError("the branch still has a working commit. Fold it with `sdlc tidy`.")
+    if data["tier"] != 0:
+        _check_review(root, folder, data)
     for note in build.run_gates(root, cfg):
         print(note, file=sys.stderr)
 
@@ -418,6 +422,40 @@ def cmd_ship(args: argparse.Namespace) -> int:
     else:
         print("shipped: the gates pass, and the PR is ready for the author")
     print(f"stage: {data['stage']}")
+    return 0
+
+
+REVIEWS = {1: "`/code-review medium`", 2: "`/code-review high`, then `/security-review`,"}
+
+
+def _check_review(root: Path, folder: Path, data: dict) -> None:
+    """Refuse unless the recorded review covers the branch's current diff. An empty one needs none."""
+    current = review.patch_id(root, folder)
+    if current is None:
+        return
+    if not data.get("reviewed_patch"):
+        raise UsageError(
+            f"the code review isn't recorded. Run {REVIEWS[data['tier']]} on the branch's diff, then `sdlc review`."
+        )
+    if data["reviewed_patch"] != current:
+        raise UsageError(
+            "the diff changed since the code review was recorded. Review the change, then run `sdlc review` again."
+        )
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    root, folder = _ticket_folder()
+    data = status.load(folder)
+    if data["stage"] != "review":
+        raise UsageError(f"the code review is recorded at the review stage, and the ticket is at `{data['stage']}`")
+    ref = review.base(root)
+    patch = review.patch_id(root, folder, ref)
+    if patch is None:
+        raise UsageError("the branch has no changes outside its folder to review")
+    data["reviewed_patch"] = patch
+    status.save(folder, data)
+    print(f"reviewed: {patch}")
+    print(f"base: {ref}")
     return 0
 
 
@@ -516,6 +554,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--message", required=True)
 
     add("next", cmd_next, "which skill carries the ticket on from its current stage")
+
+    add("review", cmd_review, "record that the code review covered the branch's current diff")
 
     sub = add("ship", cmd_ship, "close the review stage: gates, summary, PR ready")
     sub.add_argument("--pr-body", help="a file with the PR's description")

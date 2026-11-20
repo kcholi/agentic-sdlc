@@ -5,7 +5,7 @@ tier_reasons: ["blast radius 2: ship's refusal and a new command to record the r
 stage: build
 accepted:
   design: {hash: 4addecdbff773f93, date: 2026-11-20}
-build: {}
+build: {batch: 1, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null
