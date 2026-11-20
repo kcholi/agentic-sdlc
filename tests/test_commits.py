@@ -787,3 +787,12 @@ def test_pre_push_of_head_finds_the_branch_when_a_tag_has_its_name(repo: Path):
     result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/34-x"))
     assert result.returncode == 1
     assert commits.WRONG_TICKET in result.stderr
+
+
+def test_pre_push_of_head_under_another_ticket_is_refused_when_a_tag_has_its_name(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    git(repo, "tag", "34-x")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/12-y"))
+    assert result.returncode == 1
+    assert "is being pushed as `12-y`" in result.stderr
