@@ -366,3 +366,14 @@ def test_ship_needs_no_review_when_only_the_folder_changed(repo: Path, gh):
     (folder / "summary.md").write_text("# Summary\n")
     out = ok("ship", "--no-push", cwd=repo)
     assert "stage: done" in out
+
+
+# R12
+
+
+def test_the_ship_skill_records_the_review():
+    text = (ROOT / "skills" / "ship" / "SKILL.md").read_text()
+    section = text.split("## 1a.")[1].split("\n## ")[0]
+    assert "sdlc review" in section
+    refusals = text.split("## 4.")[1].split("\n## ")[0]
+    assert "isn't recorded" in refusals or "not recorded" in refusals
