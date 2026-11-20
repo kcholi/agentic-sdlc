@@ -220,10 +220,15 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
                     "Start it with /sdlc:triage, or push it under a name that begins with "
                     "its ticket id"
                 )
-        if not local_ref.startswith("refs/heads/"):
+        if local_ref == "HEAD":
+            # Git passes the local ref as typed: `HEAD:main` is a push of the current branch.
+            branch = lookup.current_branch(root)
+            if branch and branch != "HEAD":
+                local_ref = f"refs/heads/{branch}"
+        if remote_name is None and not local_ref.startswith("refs/heads/"):
             continue
-        local_name = local_ref[len("refs/heads/") :]
-        ticket = lookup.ticket_from_branch(local_name, cfg["ticket_pattern"])
+        local_name = local_ref[len("refs/heads/") :] if local_ref.startswith("refs/heads/") else None
+        ticket = lookup.ticket_from_branch(local_name, cfg["ticket_pattern"]) if local_name else None
         if cfg["require_ticket"] and remote_name is not None:
             remote_ticket = lookup.ticket_from_branch(remote_name, cfg["ticket_pattern"])
             if ticket and remote_ticket and ticket != remote_ticket:

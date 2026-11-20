@@ -674,3 +674,108 @@ def test_base_refs_ignores_a_branch_below_a_base_name(repo: Path, base: str):
     git(repo, "branch", "-q", "-D", f"{base}/x")
     git(repo, "branch", "-q", base)
     assert commits.base_refs(repo) == [f"refs/heads/{base}"]
+
+
+def test_pre_push_of_head_to_main_judges_local_mains_unpushed_commits(repo: Path):
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, "main", old)
+    commit(repo, "not conventional", "m.txt")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/main", old))
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+
+
+def test_pre_push_of_head_to_main_passes_commits_for_any_ticket(repo: Path):
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, "main", old)
+    commit(repo, "feat: other\n\nRefs: #12", "m.txt")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/main", old))
+    assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_of_head_judges_footers_against_the_branchs_ticket(repo: Path):
+    head = branch_with_commit(repo, "34-x", "feat: misfiled\n\nRefs: #12")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/34-x"))
+    assert result.returncode == 1
+    assert commits.WRONG_TICKET in result.stderr
+    assert "#34" in result.stderr
+
+
+def test_pre_push_of_head_under_another_ticket_is_refused(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "34-x", "feat: a thing\n\nRefs: #34")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/12-y"))
+    assert result.returncode == 1
+    for text in ("34-x", "12-y", "#34", "#12"):
+        assert text in result.stderr
+
+
+@pytest.mark.parametrize("local", ["sha", "detached"])
+@pytest.mark.parametrize(
+    ("message", "problem"),
+    [
+        ("not conventional\n\nRefs: #11", "conventional"),
+        ("feat: a thing\n\nWorking: wip\nRefs: #11", "working commit"),
+        ("feat: a thing\n\nRefs: #12", commits.WRONG_TICKET),
+    ],
+)
+def test_pre_push_judges_the_commits_of_a_sha_or_detached_head(repo: Path, local, message, problem):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "11-x", message)
+    name = head
+    if local == "detached":
+        git(repo, "switch", "-q", "--detach")
+        name = "HEAD"
+    result = sdlc("pre-push", cwd=repo, stdin=push_line(name, head, "refs/heads/11-x"))
+    assert result.returncode == 1
+    assert problem in result.stderr
+
+
+def test_pre_push_of_a_sha_to_main_refuses_a_bad_form(repo: Path):
+    head = branch_with_commit(repo, "34-x", "not conventional")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line(head, head, "refs/heads/main"))
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+
+
+def test_pre_push_of_a_sha_to_main_asks_for_no_ticket(repo: Path):
+    settings(repo, "require_ticket: true\nexempt_branches: [main]\n")
+    head = branch_with_commit(repo, "34-x", "feat: other\n\nRefs: #12")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line(head, head, "refs/heads/main"))
+    assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_of_a_sha_with_the_setting_off_does_not_judge_footers(repo: Path):
+    head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #12")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line(head, head, "refs/heads/11-x"))
+    assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_does_not_judge_tag_pushes_or_deletions(repo: Path):
+    head = branch_with_commit(repo, "11-x", "not conventional")
+    git(repo, "tag", "v1")
+    lines = [
+        push_line("refs/tags/v1", head, "refs/tags/v1"),
+        push_line(head, head, "refs/tags/v2"),
+        f"(delete) {ZERO} refs/heads/11-x {head}\n",
+    ]
+    for line in lines:
+        result = sdlc("pre-push", cwd=repo, stdin=line)
+        assert result.returncode == 0, line + result.stderr
+
+
+def test_pre_push_judges_a_tag_pushed_to_a_branch(repo: Path):
+    head = branch_with_commit(repo, "11-x", "not conventional\n\nRefs: #11")
+    git(repo, "tag", "v1")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/tags/v1", head, "refs/heads/11-x"))
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
+
+
+def test_pre_push_judges_a_branch_pushed_to_a_non_branch_ref(repo: Path):
+    head = branch_with_commit(repo, "11-x", "not conventional\n\nRefs: #11")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head, "refs/for/main"))
+    assert result.returncode == 1
+    assert "not conventional" in result.stderr
