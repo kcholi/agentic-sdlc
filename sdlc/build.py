@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from sdlc import commits, status
+from sdlc import commits, lookup, status
 
 TAIL = 3000
 
@@ -71,10 +71,6 @@ def red(root: Path, folder: Path, batch: int, tests: list[str], paths: list[str]
         raise BuildError(f"the red commit failed: {made.stderr.strip()}")
 
 
-def _pushed(root: Path, sha: str) -> bool:
-    return bool(_out(root, "branch", "-r", "--contains", sha))
-
-
 def _message(root: Path, sha: str) -> str:
     return _out(root, "log", "-1", "--format=%B", sha)
 
@@ -88,7 +84,7 @@ def working_run(root: Path) -> tuple[int, str | None]:
     shas.reverse()
     count = 0
     for sha in shas:
-        if not commits.is_working(_message(root, sha)) or _pushed(root, sha):
+        if not commits.is_working(_message(root, sha)):
             break
         count += 1
     rest = shas[count:]
@@ -101,7 +97,7 @@ def working_run(root: Path) -> tuple[int, str | None]:
 
 def _current(root: Path) -> list[str]:
     """HEAD's branch ref, such as `refs/heads/main`, or nothing when HEAD is detached."""
-    current = _out(root, "symbolic-ref", "-q", "HEAD")
+    current = lookup.current_ref(root)
     return [current] if current else []
 
 

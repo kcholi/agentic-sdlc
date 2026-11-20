@@ -779,3 +779,11 @@ def test_pre_push_judges_a_branch_pushed_to_a_non_branch_ref(repo: Path):
     result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/11-x", head, "refs/for/main"))
     assert result.returncode == 1
     assert "not conventional" in result.stderr
+
+
+def test_pre_push_of_head_finds_the_branch_when_a_tag_has_its_name(repo: Path):
+    head = branch_with_commit(repo, "34-x", "feat: misfiled\n\nRefs: #12")
+    git(repo, "tag", "34-x")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/34-x"))
+    assert result.returncode == 1
+    assert commits.WRONG_TICKET in result.stderr
