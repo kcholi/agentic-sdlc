@@ -1,0 +1,10 @@
+issue: "34"
+slug: unpushed-commits
+tier: 2
+tier_reasons: ["blast radius 2: the pre-push hook will refuse pushes it lets through today (HEAD:main, detached HEAD)", "newness 1: a refactor with no behaviour change (#34) plus a correction (#35)", "reversibility 1: a revert undoes it", "covers #35 as well: both change how the pre-push hook finds and judges unpushed commits", "`sdlc/commits.py` is a protected path: at least T2"]
+stage: design
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
