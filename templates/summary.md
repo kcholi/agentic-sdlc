@@ -6,14 +6,15 @@ Issue #<number>. As of <date>.
 
 <!-- By batch, one or two lines each. -->
 
-## What changed from the plan
+## What changed from the design
 
-<!-- Every departure, with its reason. "Nothing" is a valid answer. -->
+<!-- Every departure, with its reason, from the `Departure:` lines in the commits. "Nothing" is
+a valid answer. -->
 
 ## Flags
 
-<!-- Schema changes, breaking changes, bypasses of the gate, and grill branches that were
-deferred. Each one named. "None" is a valid answer. -->
+<!-- Schema changes, breaking changes, bypasses of the gate, and review findings that were
+declined. Each one named. "None" is a valid answer. -->
 
 ## Evidence
 

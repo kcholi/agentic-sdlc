@@ -50,6 +50,15 @@ args = sys.argv[1:]
 if os.environ.get("FAKE_GH_FAIL"):
     sys.stderr.write("gh: could not reach github.com\\n")
     sys.exit(1)
+if os.environ.get("FAKE_GH_EDIT_ERROR") and args[:2] == ["issue", "edit"]:
+    sys.stderr.write(os.environ["FAKE_GH_EDIT_ERROR"] + "\\n")
+    sys.exit(1)
+if os.environ.get("FAKE_GH_MISSING_LABELS") and args[:2] == ["issue", "edit"]:
+    with open(log) as handle:
+        made = any(json.loads(line)[:2] == ["label", "create"] for line in handle)
+    if not made:
+        sys.stderr.write("could not add label: 'stage:design' not found\\n")
+        sys.exit(1)
 if args[:2] == ["issue", "create"]:
     print("https://github.com/acme/app/issues/34")
 elif args[:2] == ["issue", "view"] and "FAKE_GH_ISSUE_RAW" in os.environ:

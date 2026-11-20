@@ -8,7 +8,7 @@ allowed-tools: Bash(sdlc bypass:*)
 
 # Bypass the gate for this session
 
-The author has asked to edit source files before this ticket's plan is accepted. The reason they gave:
+The author has asked to edit source files before this ticket's design is accepted. The reason they gave:
 
 > $ARGUMENTS
 

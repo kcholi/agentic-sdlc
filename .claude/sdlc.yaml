@@ -11,11 +11,11 @@ ticket_pattern: '\d+'
 # Where each ticket's folder goes: <features_dir>/<ticket>-<slug>/
 features_dir: docs/features
 
-# Paths that may be edited before a ticket's plan is accepted.
+# Paths that may be edited before a ticket's design is accepted.
 open_paths: [docs/**]
 
 # Paths that raise a ticket to at least tier 2.
-protected_paths: ["sdlc/**", "githooks/**", ".github/workflows/**"]
+protected_paths: ["hooks/**", ".github/workflows/**", "sdlc/gate.py", "sdlc/bypass.py", "sdlc/lookup.py", "sdlc/paths.py", "sdlc/config.py", "sdlc/yamlish.py", "sdlc/status.py", "sdlc/commits.py", "sdlc/githooks.py"]
 
 # Where the tests are.
 test_globs: ["tests/**"]
@@ -26,10 +26,9 @@ gates:
   - uv run pytest -q
 
 # Rules that raise a ticket's tier. They never lower it.
-#   - {paths: ["src/schemas/**"], min_tier: 3}
-#   - {needs_adr: true, min_tier: 3}
-tier_rules:
-  - {paths: ["skills/**", "agents/**", "hooks/**", "templates/**", ".claude-plugin/**"], min_tier: 2}
+#   - {paths: ["src/schemas/**"], min_tier: 2}
+#   - {needs_adr: true, min_tier: 2}
+tier_rules: []
 
 # A commit that touches one of these must be marked breaking (`feat!:` or `BREAKING CHANGE:`).
 breaking_paths: ["skills/**", "agents/**", "hooks/**", "templates/**", ".claude-plugin/**"]
@@ -51,5 +50,5 @@ mutation:
   #   - {tool: mutmut, paths: ["src/**/*.py"]}
   tools: []
 
-# A model per agent, by alias: {naive-reader: haiku}. Empty keeps the plugin's defaults.
+# A model per agent, by alias: {reviewer: opus}. Empty keeps the plugin's defaults.
 models: {}

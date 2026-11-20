@@ -15,11 +15,10 @@ PROTECTED_MIN = 2
 
 _STAGES = {
     0: ["triage", "build", "review", "done"],
-    1: ["triage", "plan", "build", "review", "done"],
-    2: ["triage", "intent", "spec", "plan", "grill-plan", "build", "review", "done"],
-    3: list(status.STAGES),
+    1: list(status.STAGES),
+    2: list(status.STAGES),
 }
-_ARTIFACTS = {0: [], 1: ["plan"], 2: ["intent", "spec", "plan"], 3: ["intent", "spec", "plan"]}
+_ARTIFACTS = {0: [], 1: ["design"], 2: ["design"]}
 
 
 class TierError(ValueError):
@@ -32,9 +31,15 @@ class Result:
     raised_by: list[str] = field(default_factory=list)
 
 
-def _check(tier: Any, what: str) -> None:
-    if isinstance(tier, bool) or not isinstance(tier, int) or not 0 <= tier <= 3:
-        raise TierError(f"{what} must be a whole number from 0 to 3, not {tier!r}")
+def _check(tier: Any, what: str, top: int = status.MAX_TIER) -> None:
+    if isinstance(tier, bool) or not isinstance(tier, int) or not 0 <= tier <= top:
+        raise TierError(f"{what} must be a whole number from 0 to {top}, not {tier!r}")
+
+
+def _rule_min(rule: dict[str, Any]) -> int:
+    """A rule's minimum tier. A legacy `min_tier: 3` is read as the top tier."""
+    _check(rule["min_tier"], "a rule's `min_tier`", top=status.LEGACY_TIER)
+    return min(rule["min_tier"], status.MAX_TIER)
 
 
 def stages_for(tier: int) -> list[str]:
@@ -75,22 +80,26 @@ def apply_rules(rubric_tier: int, changed: list[str], needs_adr: bool, cfg: dict
     for rule in cfg["tier_rules"]:
         if not isinstance(rule, dict) or "min_tier" not in rule:
             raise TierError(f"a tier rule needs `min_tier`: {rule!r}")
-        _check(rule["min_tier"], "a rule's `min_tier`")
+        minimum = _rule_min(rule)
         if "paths" not in rule and not rule.get("needs_adr"):
             raise TierError(f"a tier rule needs `paths` or `needs_adr: true`: {rule!r}")
         for pattern in rule.get("paths") or []:
             hit = next((path for path in changed if globs.matches(path, pattern)), None)
             if hit:
-                minimum = rule["min_tier"]
                 raise_to(minimum, f"`{hit}` matches `{pattern}`: at least T{minimum}")
         if rule.get("needs_adr") and needs_adr:
-            raise_to(rule["min_tier"], f"needs an ADR: at least T{rule['min_tier']}")
+            raise_to(minimum, f"needs an ADR: at least T{minimum}")
 
     for pattern in cfg["protected_paths"]:
         hit = next((path for path in changed if globs.matches(path, pattern)), None)
         if hit:
             raise_to(PROTECTED_MIN, f"`{hit}` is a protected path (`{pattern}`): at least T2")
     return Result(tier, reasons)
+
+
+def owed(data: dict[str, Any], tier: int) -> list[str]:
+    """The documents the ticket must still accept at this tier. A legacy accepted plan counts."""
+    return [] if status.design_accepted(data) else artifacts_for(tier)
 
 
 def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False) -> None:
@@ -108,7 +117,7 @@ def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False) ->
 
     stages = stages_for(tier)
     stage = data["stage"] if data["stage"] in stages else next_stage(tier, data["stage"])
-    missing = next((a for a in artifacts_for(tier) if a not in data["accepted"]), None)
+    missing = next(iter(owed(data, tier)), None)
     if missing and status.STAGES.index(missing) < status.STAGES.index(stage):
         stage = missing
     data["stage"] = stage

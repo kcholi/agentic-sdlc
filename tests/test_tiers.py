@@ -18,28 +18,28 @@ BRICKS = dict(
 )
 
 
-@pytest.mark.parametrize("rubric", [0, 1, 2, 3])
-def test_a_schema_path_gives_tier_three_from_any_start(rubric):
+@pytest.mark.parametrize("rubric", [0, 1, 2])
+def test_rule_min_tier_three_raises_to_two(rubric):
     result = tiers.apply_rules(rubric, ["packages/engine/src/brickgen/schemas/part.py"], False, cfg(**BRICKS))
-    assert result.tier == 3
+    assert result.tier == 2
     named = any("packages/**/schemas/**" in reason for reason in result.raised_by)
-    assert named is (rubric < 3)
+    assert named is (rubric < 2)
 
 
-@pytest.mark.parametrize(("rubric", "expected"), [(0, 2), (1, 2), (2, 2), (3, 3)])
+@pytest.mark.parametrize(("rubric", "expected"), [(0, 2), (1, 2), (2, 2)])
 def test_a_protected_path_gives_at_least_tier_two(rubric, expected):
     result = tiers.apply_rules(rubric, ["config/parts.yaml"], False, cfg(**BRICKS))
     assert result.tier == expected
     assert bool(result.raised_by) is (rubric < 2)
 
 
-def test_needing_an_adr_gives_tier_three():
+def test_needing_an_adr_gives_tier_two():
     result = tiers.apply_rules(1, [], True, cfg(**BRICKS))
-    assert result.tier == 3
+    assert result.tier == 2
     assert any("ADR" in reason for reason in result.raised_by)
 
 
-@pytest.mark.parametrize("rubric", [0, 1, 2, 3])
+@pytest.mark.parametrize("rubric", [0, 1, 2])
 def test_no_matching_rule_leaves_the_rubrics_tier(rubric):
     result = tiers.apply_rules(rubric, ["packages/viewer/src/app.ts"], False, cfg(**BRICKS))
     assert result.tier == rubric
@@ -48,7 +48,7 @@ def test_no_matching_rule_leaves_the_rubrics_tier(rubric):
 
 def test_a_rule_never_lowers_the_tier():
     rules = cfg(tier_rules=[{"paths": ["docs/**"], "min_tier": 1}])
-    assert tiers.apply_rules(3, ["docs/a.md"], False, rules).tier == 3
+    assert tiers.apply_rules(2, ["docs/a.md"], False, rules).tier == 2
 
 
 def test_a_project_with_no_rules_keeps_the_rubric():
@@ -64,8 +64,8 @@ def test_a_malformed_rule_is_refused(rule):
         tiers.apply_rules(1, ["a/b"], False, cfg(tier_rules=[rule]))
 
 
-@pytest.mark.parametrize("rubric", [-1, 4, "2"])
-def test_a_rubric_tier_outside_zero_to_three_is_refused(rubric):
+@pytest.mark.parametrize("rubric", [-1, 3, 4, "2"])
+def test_tier_three_is_refused(rubric):
     with pytest.raises(tiers.TierError):
         tiers.apply_rules(rubric, [], False, cfg())
 
@@ -74,25 +74,11 @@ def test_a_rubric_tier_outside_zero_to_three_is_refused(rubric):
     ("tier", "stages"),
     [
         (0, ["triage", "build", "review", "done"]),
-        (1, ["triage", "plan", "build", "review", "done"]),
-        (2, ["triage", "intent", "spec", "plan", "grill-plan", "build", "review", "done"]),
-        (
-            3,
-            [
-                "triage",
-                "intent",
-                "spec",
-                "grill-spec",
-                "plan",
-                "grill-plan",
-                "build",
-                "review",
-                "done",
-            ],
-        ),
+        (1, ["triage", "design", "build", "review", "done"]),
+        (2, ["triage", "design", "build", "review", "done"]),
     ],
 )
-def test_each_tier_has_its_stages(tier, stages):
+def test_stages_per_tier(tier, stages):
     assert tiers.stages_for(tier) == stages
 
 
@@ -100,12 +86,9 @@ def test_each_tier_has_its_stages(tier, stages):
     ("tier", "stage", "following"),
     [
         (0, "triage", "build"),
-        (1, "triage", "plan"),
-        (1, "plan", "build"),
-        (2, "spec", "plan"),
-        (2, "plan", "grill-plan"),
-        (3, "spec", "grill-spec"),
-        (3, "grill-plan", "build"),
+        (1, "triage", "design"),
+        (1, "design", "build"),
+        (2, "design", "build"),
         (2, "review", "done"),
         (2, "done", None),
     ],
@@ -115,14 +98,10 @@ def test_the_next_stage_follows_the_tier(tier, stage, following):
 
 
 def test_a_stage_the_tier_skips_moves_on_to_the_next_one_it_has():
-    assert tiers.next_stage(1, "intent") == "plan"
-    assert tiers.next_stage(0, "spec") == "build"
+    assert tiers.next_stage(0, "design") == "build"
 
 
-@pytest.mark.parametrize(
-    ("tier", "artifacts"),
-    [(0, []), (1, ["plan"]), (2, ["intent", "spec", "plan"]), (3, ["intent", "spec", "plan"])],
-)
+@pytest.mark.parametrize(("tier", "artifacts"), [(0, []), (1, ["design"]), (2, ["design"])])
 def test_each_tier_has_its_mandatory_artifacts(tier, artifacts):
     assert tiers.artifacts_for(tier) == artifacts
 
@@ -137,40 +116,60 @@ def started(tier: int, stage: str, accepted=()):
     return data
 
 
-def test_raising_a_tier_in_build_goes_back_to_the_first_missing_document():
-    data = started(1, "build", accepted=["plan"])
-    tiers.retier(data, 2, "it grew a new behaviour")
-    assert data["tier"] == 2
-    assert data["stage"] == "intent"
-    assert data["tier_reasons"] == ["first", "re-triaged from T1 to T2: it grew a new behaviour"]
+def test_raising_a_tier_zero_ticket_in_build_goes_back_to_design():
+    data = started(0, "build")
+    tiers.retier(data, 1, "it grew a new behaviour")
+    assert data["tier"] == 1
+    assert data["stage"] == "design"
+    assert data["tier_reasons"] == ["first", "re-triaged from T0 to T1: it grew a new behaviour"]
 
 
-def test_raising_from_two_to_three_with_everything_accepted_grills_the_spec():
-    data = started(2, "build", accepted=["intent", "spec", "plan"])
-    tiers.retier(data, 3, "it touches a schema")
+def test_raising_with_the_design_accepted_stays_in_build():
+    data = started(1, "build", accepted=["design"])
+    tiers.retier(data, 2, "it touches a format")
+    assert data["stage"] == "build"
+
+
+@pytest.mark.parametrize(("tier", "to", "lower"), [(1, 2, False), (2, 1, True)])
+def test_retier_keeps_legacy_ticket_at_build(tier, to, lower):
+    data = started(tier, "build", accepted=["plan"])
+    tiers.retier(data, to, "changed", lower=lower)
     assert data["stage"] == "build"
 
 
 def test_raising_early_keeps_an_earlier_stage():
-    data = started(2, "intent")
-    tiers.retier(data, 3, "needs an ADR")
-    assert data["stage"] == "intent"
+    data = started(1, "design")
+    tiers.retier(data, 2, "bigger")
+    assert data["stage"] == "design"
 
 
 def test_lowering_needs_the_authors_word():
-    data = started(2, "spec", accepted=["intent"])
+    data = started(2, "design")
     with pytest.raises(tiers.TierError, match="lower"):
         tiers.retier(data, 1, "smaller than thought")
     tiers.retier(data, 1, "smaller than thought", lower=True)
     assert data["tier"] == 1
-    assert data["stage"] == "plan"
+    assert data["stage"] == "design"
+
+
+def test_retier_to_tier_three_is_refused():
+    with pytest.raises(tiers.TierError):
+        tiers.retier(started(2, "design"), 3, "huge")
 
 
 def test_retier_to_the_same_tier_is_refused():
     with pytest.raises(tiers.TierError, match="already"):
-        tiers.retier(started(2, "spec"), 2, "no change")
+        tiers.retier(started(2, "design"), 2, "no change")
 
 
 def test_retier_needs_a_reason():
     with pytest.raises(tiers.TierError, match="reason"):
-        tiers.retier(started(1, "plan"), 2, " ")
+        tiers.retier(started(1, "design"), 2, " ")
+
+
+@pytest.mark.parametrize(
+    ("tier", "accepted", "owed"),
+    [(0, [], []), (1, [], ["design"]), (2, ["design"], []), (2, ["plan"], [])],
+)
+def test_what_a_ticket_owes(tier, accepted, owed):
+    assert tiers.owed(started(tier, "build", accepted=accepted), tier) == owed

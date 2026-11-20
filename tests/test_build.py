@@ -115,7 +115,7 @@ def test_red_needs_a_test_and_a_path(feature: Path):
 def test_red_is_refused_outside_the_build_stage(feature: Path):
     repo = building(feature)
     data = status.load(feature)
-    status.set_stage(data, "plan")
+    status.set_stage(data, "design")
     status.save(feature, data)
     result = sdlc("batch", "red", "--batch", "1", "--test", RED, "--path", "tests", cwd=repo)
     assert result.returncode == 1
@@ -283,18 +283,15 @@ def test_tidy_with_no_working_commits_and_a_clean_tree_is_refused(feature: Path)
 @pytest.mark.parametrize(
     ("stage", "skill"),
     [
-        ("intent", "brainstorm"),
-        ("spec", "brainstorm"),
-        ("plan", "brainstorm"),
-        ("grill-spec", "grill"),
-        ("grill-plan", "grill"),
+        ("triage", "triage"),
+        ("design", "design"),
         ("build", "build"),
         ("review", "ship"),
     ],
 )
-def test_next_names_the_skill_for_the_stage(feature: Path, gh, stage, skill):
+def test_next_names_design_skill(feature: Path, gh, stage, skill):
     repo = feature.parents[2]
-    data = status.new(issue="34", slug="build-mode", tier=3, reasons=[])
+    data = status.new(issue="34", slug="build-mode", tier=2, reasons=[])
     status.set_stage(data, stage)
     status.save(feature, data)
     out = ok("next", cwd=repo)
@@ -316,22 +313,22 @@ def test_next_off_a_ticket_branch_points_at_triage(repo: Path):
 
 def test_next_puts_a_stage_the_tier_lacks_right(feature: Path, gh):
     repo = feature.parents[2]
-    data = status.new(issue="34", slug="build-mode", tier=1, reasons=[])
-    status.set_stage(data, "spec")
+    data = status.new(issue="34", slug="build-mode", tier=0, reasons=[])
+    status.set_stage(data, "design")
     status.save(feature, data)
     out = ok("next", cwd=repo)
-    assert "stage: plan" in out
-    assert status.load(feature)["stage"] == "plan"
+    assert "stage: build" in out
+    assert status.load(feature)["stage"] == "build"
 
 
 def test_next_rewrites_labels_that_disagree_with_the_file(feature: Path, gh):
     repo = feature.parents[2]
     data = status.new(issue="34", slug="build-mode", tier=2, reasons=[])
-    status.set_stage(data, "spec")
+    status.set_stage(data, "design")
     status.save(feature, data)
     ok("next", cwd=repo)
     edit = [call for call in gh() if call[:2] == ["issue", "edit"]][0]
-    assert edit[edit.index("--add-label") + 1] == "tier:2,stage:spec"
+    assert edit[edit.index("--add-label") + 1] == "tier:2,stage:design"
     assert edit[edit.index("--remove-label") + 1] == "tier:1,stage:review"
 
 
@@ -380,7 +377,7 @@ def test_ship_refuses_a_failing_gate(feature: Path, gh):
     assert gh() == []
 
 
-@pytest.mark.parametrize("tier", [1, 2, 3])
+@pytest.mark.parametrize("tier", [1, 2])
 def test_ship_needs_the_summary(feature: Path, gh, tier):
     repo = at_review(feature, tier=tier)
     result = sdlc("ship", "--no-push", cwd=repo)
@@ -436,6 +433,6 @@ def test_ship_goes_on_when_github_is_unreachable(feature: Path, monkeypatch, tmp
 
 
 def test_every_stage_of_every_tier_leads_somewhere():
-    for tier in range(4):
+    for tier in range(status.MAX_TIER + 1):
         for stage in tiers.stages_for(tier):
             assert stage in status.STAGES

@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Start work on a GitHub issue the sdlc way. Gives the issue a tier, which decides the documents it needs, then makes its branch, feature folder and draft PR. Use when the author wants to start a feature, fix or chore, names an issue number to work on, or asks what tier something is.
+description: Start work on a GitHub issue the sdlc way. Gives the issue a tier (0, 1 or 2), which decides whether it needs a design and a review, then makes its branch, feature folder and draft PR. Use when the author wants to start a feature, fix or chore, names an issue number to work on, or asks what tier something is.
 argument-hint: <issue number, or a description of the work>
 ---
 
@@ -28,7 +28,7 @@ If a branch for this issue exists but has no folder (a tier-0 branch made before
 
 **A project that requires a ticket.** When `.claude/sdlc.yaml` has `require_ticket: true`, a source edit or a push on a branch with no ticket is refused, and the message points here. Triage is the way out: it makes the branch `<issue>-<slug>`. `sdlc start` also refuses a number that is not an open issue. Only the author, not Claude, opens the gate early, with `/sdlc:bypass <reason>`.
 
-**Does this continue a ticket that is already open?** A later batch of a feature, its closing step, a follow-up the plan already listed: these belong to that ticket. Don't give them a tier of their own. Tell the author which ticket it belongs to, and that the work goes on there with `/sdlc:next`. If the open ticket's plan doesn't cover it, the plan changes, in that ticket.
+**Does this continue a ticket that is already open?** A later batch of a feature, its closing step, a follow-up the design already listed: these belong to that ticket. Don't give them a tier of their own. Tell the author which ticket it belongs to, and that the work goes on there with `/sdlc:next`. If the open ticket's design doesn't cover it, the design changes, in that ticket.
 
 ## 3. Learn enough to judge
 
@@ -36,7 +36,13 @@ Read what the issue touches: the code it names, the ADRs in the project's docs, 
 
 ## 4. Score the rubric
 
-Score each of the first three from 0 to 3. The rubric's tier is the highest of the three.
+Score each of the first three from 0 to 3. The rubric's tier is the highest of the three, with a 3 read as tier 2: there are three tiers.
+
+| Tier | Document | Before the build |
+| --- | --- | --- |
+| T0 | None: the issue and the PR | Nothing |
+| T1 | A short `design.md` | Nothing |
+| T2 | A full `design.md` | One fresh-context review of it |
 
 | Score | Blast radius | Newness | Reversibility |
 | --- | --- | --- | --- |
@@ -61,10 +67,10 @@ Worked examples:
 | Add a batch of entries to a data catalog that a lint already checks | 1 | 1 | 1 | T1 |
 | Change how one package picks a part, with new tests | 2 | 2 | 1 | T2 |
 | Add an option to an existing command | 2 | 2 | 1 | T2 |
-| Widen a field in a schema that other packages read | 3 | 2 | 3 | T3 |
-| Add a new server surface | 3 | 3 | 3 | T3 |
+| Widen a field in a schema that other packages read | 3 | 2 | 3 | T2 |
+| Add a new server surface | 3 | 3 | 3 | T2 |
 
-When two scores are close, take the higher. A tier that is too high costs an hour of writing. A tier that is too low costs a surprise.
+When two scores are close, take the higher. A tier that is too high costs a review pass. A tier that is too low costs a surprise.
 
 ## 5. Apply the project's hard rules
 
@@ -74,6 +80,8 @@ Run this, with one `--path` for each path from section 3, and `--needs-adr` if a
 sdlc tier --rubric <N> --path <path> --path <path> [--needs-adr]
 ```
 
+`<N>` is the rubric's tier from section 4: 0, 1 or 2, never 3.
+
 It prints the tier after the rules, each rule that raised it, and the artifacts and stages that the tier needs. The rules can raise your rubric's tier. They never lower it.
 
 ## 6. Confirm with the author, then start
@@ -82,7 +90,7 @@ Show the author, briefly:
 
 - the three scores with one reason each;
 - any hard rule that raised the tier;
-- the tier, and what it means here: which documents are mandatory and which stages follow.
+- the tier, and what it means here: whether a design is needed, and whether it is reviewed.
 
 Ask them to confirm or to choose another tier. Use the question dialog, with the proposed tier first.
 
@@ -120,4 +128,4 @@ sdlc retier --tier <T> --reason "<why it changed>"            # raising
 sdlc retier --tier <T> --reason "<why it changed>" --lower    # lowering: only when the author asks
 ```
 
-Raising makes the documents that the new tier needs mandatory, and moves the stage back to the first one that is missing. Commit `status.yaml` with `docs: re-triage as tier <T>`, run `sdlc labels sync`, and tell the author what is now owed.
+Raising from tier 0 makes the design mandatory and moves the stage back to `design`. Raising from 1 to 2 keeps the stage: if the design is already accepted, tell the author it had no review pass, and offer one. Commit `status.yaml` with `docs: re-triage as tier <T>`, run `sdlc labels sync`, and tell the author what is now owed.

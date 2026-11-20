@@ -93,14 +93,14 @@ def test_status_on_a_tier_zero_branch_gives_tier_and_stage(repo: Path):
     assert "no ticket folder" not in out
 
 
-def test_the_last_batch_at_tier_zero_moves_it_to_review_without_a_plan(repo: Path, gh):
+def test_the_last_batch_at_tier_zero_moves_it_to_review_without_a_design(repo: Path, gh):
     folder = tier_zero(repo)
     before = count(repo)
     (repo / "fixed.txt").write_text("fixed\n")
     ok("batch", "green", "--batch", "1", "--message", "docs: fix a typo", "--last", cwd=repo)
     assert status.load(folder)["stage"] == "review"
     assert count(repo) == before + 1
-    assert not (folder / "plan.md").exists()
+    assert not (folder / "design.md").exists()
 
 
 def test_ship_at_tier_zero_needs_no_summary(repo: Path, gh, tmp_path_factory):
@@ -156,14 +156,14 @@ def test_ship_at_tier_zero_refuses_a_failing_gate(repo: Path, gh):
     assert gh() == []
 
 
-def test_retier_raises_a_tier_zero_ticket_to_plan(repo: Path):
+def test_retier_raises_a_tier_zero_ticket_to_design(repo: Path):
     folder = tier_zero(repo)
     out = ok("retier", "--tier", "1", "--reason", "it grew", cwd=repo)
-    assert "stage: plan" in out
-    assert "owed: plan" in out
+    assert "stage: design" in out
+    assert "owed: design" in out
     data = status.load(folder)
     assert data["tier"] == 1
-    assert data["stage"] == "plan"
+    assert data["stage"] == "design"
 
 
 def test_next_on_a_numbered_branch_with_no_folder_points_at_triage(repo: Path):

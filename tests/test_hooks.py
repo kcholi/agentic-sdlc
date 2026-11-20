@@ -34,7 +34,7 @@ def edit_event(cwd: Path, file_path: str | None, tool: str = "Edit", session: st
 
 def at_spec(feature: Path) -> Path:
     data = status.load(feature)
-    status.set_stage(data, "spec")
+    status.set_stage(data, "design")
     status.save(feature, data)
     return feature.parents[2]
 
@@ -51,7 +51,7 @@ def test_the_gate_hook_blocks_with_exit_code_two_and_a_reason(feature: Path):
     repo = at_spec(feature)
     result = run(GATE, stdin=edit_event(repo, str(repo / "src" / "app.py")))
     assert result.returncode == 2
-    assert "plan is accepted" in result.stderr
+    assert "design is accepted" in result.stderr
     assert result.stdout == ""
 
 
@@ -215,22 +215,18 @@ def test_the_gate_command_reports_like_the_hook(feature: Path):
     repo = at_spec(feature)
     blocked = run(SDLC, "gate", "--file", "src/app.py", cwd=repo)
     assert blocked.returncode == 2
-    assert "plan is accepted" in blocked.stderr
+    assert "design is accepted" in blocked.stderr
     assert run(SDLC, "gate", "--file", "docs/notes.md", cwd=repo).returncode == 0
 
 
 def test_session_start_prints_the_state(feature: Path):
     repo = at_spec(feature)
-    data = status.load(feature)
-    data["grill"] = {"spec": {"round": 1, "open": 2, "deferred": 0, "not_run": []}}
-    status.save(feature, data)
     result = run(SESSION_START, stdin=json.dumps({"cwd": str(repo), "source": "startup"}))
     assert result.returncode == 0
     assert "#34" in result.stdout
     assert "build-mode" in result.stdout
     assert "tier 2" in result.stdout
-    assert "stage spec" in result.stdout
-    assert "2 open" in result.stdout
+    assert "stage design" in result.stdout
 
 
 def test_session_start_says_nothing_off_a_ticket_branch(repo: Path):
@@ -313,3 +309,10 @@ def test_the_bypass_skill_is_author_only_and_passes_the_session():
     assert "disable-model-invocation: true" in front
     assert "${CLAUDE_SESSION_ID}" in text
     assert "sdlc bypass" in text
+
+
+def test_session_line_has_no_grill_count(feature: Path):
+    repo = at_spec(feature)
+    result = run(SESSION_START, stdin=json.dumps({"cwd": str(repo), "source": "startup"}))
+    assert result.returncode == 0
+    assert "grill" not in result.stdout

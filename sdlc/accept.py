@@ -1,20 +1,28 @@
-"""Accept an artifact: one commit that holds the artifact, its content hash and a footer.
+"""Accept the design: one commit that holds the document, its content hash and a footer.
 
 The commit is found later by its `Accepted:` footer, whatever SHA a rebase has given it.
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
-from sdlc import commits, grill, status, tiers
+from sdlc import commits, status, tiers
 
-GRILL_OF = {"spec": "grill-spec", "plan": "grill-plan"}
+MARKER = "[NEEDS DECISION]"
+REVIEW_HEADING = "## Review"
+REVIEWER_LINE = "Reviewer:"
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_COMMENT_END = "-->"
+_CLOSED_COMMENT = re.compile(r"<!--.*?-->")
+_BLOCK_COMMENT = re.compile(r"^ {0,3}<!--")
+_CODE_SPAN = re.compile(r"(`+).*?\1")
 
 
 class AcceptError(RuntimeError):
-    """The artifact can't be accepted, or the stage can't move, as things stand."""
+    """The document can't be accepted as things stand."""
 
 
 def _git(root: Path, *args: str) -> str:
@@ -25,84 +33,127 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
-def grill_stage(tier: int, artifact: str) -> str | None:
-    """The stage in which this artifact is grilled at this tier, if it is."""
-    stage = GRILL_OF.get(artifact)
-    return stage if stage in tiers.stages_for(tier) else None
-
-
 def _commit(root: Path, folder: Path, names: list[str], message: str, ticket: str) -> None:
     paths = [str(folder / name) for name in names if (folder / name).exists()]
     _git(root, "add", "--", *paths)
     _git(root, "commit", "-q", "-m", commits.add_refs(message, ticket), "--", *paths)
 
 
+def _opens_fence(line: str) -> str | None:
+    """The fence a line opens, as CommonMark reads it: up to three spaces of indent, and a
+    backtick fence's info string holds no backtick."""
+    found = _FENCE.match(line)
+    if not found:
+        return None
+    fence = found.group(1)
+    if fence[0] == "`" and "`" in line[found.end() :]:
+        return None
+    return fence
+
+
+def _closes_fence(line: str, fence: str) -> bool:
+    found = _FENCE.match(line)
+    return (
+        bool(found)
+        and found.group(1)[0] == fence[0]
+        and len(found.group(1)) >= len(fence)
+        and not line.strip(f"{fence[0]} \t")
+    )
+
+
+def _prose_lines(text: str) -> list[tuple[int, str]]:
+    """Each line outside fenced code, numbered from 1, without its inline code and HTML comments.
+
+    A fence closes only on the same character, at least as long, as the one that opened it.
+    Code spans are removed before comments, so a `<!--` in code opens nothing. A comment that
+    spans lines starts only at the start of a line; an unclosed `<!--` inside a line is text.
+    """
+    out: list[tuple[int, str]] = []
+    fence: str | None = None
+    commented = False
+    for number, line in enumerate(text.splitlines(), 1):
+        if fence is not None:
+            if _closes_fence(line, fence):
+                fence = None
+            continue
+        if commented:
+            end = line.find(_COMMENT_END)
+            if end < 0:
+                continue
+            commented, line = False, line[end + len(_COMMENT_END) :]
+        elif _opens_fence(line):
+            fence = _opens_fence(line)
+            continue
+        line = _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
+        if _BLOCK_COMMENT.match(line):
+            commented, line = True, ""
+        out.append((number, line))
+    return out
+
+
+def open_decisions(text: str) -> list[int]:
+    """The line numbers that still hold the open-decision marker outside code."""
+    return [number for number, line in _prose_lines(text) if MARKER in line]
+
+
+def has_review(text: str) -> bool:
+    """Whether a `## Review` section holds a line that starts `Reviewer:`."""
+    inside = False
+    for _, line in _prose_lines(text):
+        if line.startswith("## "):
+            inside = line.strip() == REVIEW_HEADING
+        elif inside and line.strip().startswith(REVIEWER_LINE):
+            return True
+    return False
+
+
+def _check_text(path: Path, tier: int, artifact: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    lines = open_decisions(text)
+    if lines:
+        where = ", ".join(f"line {number}" for number in lines)
+        raise AcceptError(
+            f"{path.name} still holds {MARKER} at {where}. Settle each decision with the author, "
+            "or write it as deferred, then accept."
+        )
+    if artifact == "design" and tier >= 2 and not has_review(text):
+        raise AcceptError(
+            f"a tier {tier} design is reviewed before it is accepted, and {path.name} has no "
+            f"`{REVIEW_HEADING}` section with a `{REVIEWER_LINE}` line. Run the reviewer pass "
+            "with /sdlc:design first."
+        )
+
+
 def accept(root: Path, folder: Path, artifact: str, date: str) -> dict:
     """Record the acceptance and commit it. Returns the status as saved."""
     data = status.load(folder)
     tier = data["tier"]
-    if artifact not in tiers.artifacts_for(tier):
-        raise AcceptError(f"a tier {tier} ticket has no {artifact} to accept")
+    again = status.is_accepted(data, artifact)
+    if artifact == "design" and artifact not in tiers.artifacts_for(tier):
+        raise AcceptError(f"a tier {tier} ticket has no design to accept")
+    if artifact != "design" and not again:
+        raise AcceptError(
+            f"`{artifact}` is a document from before the design stage, and this ticket hasn't "
+            f"accepted one. Accept the design instead: `sdlc accept design`."
+        )
     path = Path(folder) / f"{artifact}.md"
     if not path.is_file():
         raise AcceptError(f"{path.name} isn't in {folder.name}/ yet")
 
-    again = status.is_accepted(data, artifact)
     if again:
         if artifact not in status.mismatches(data, folder):
             raise AcceptError(f"{path.name} is accepted and hasn't changed since")
-    else:
-        own = grill_stage(tier, artifact) or artifact
-        if data["stage"] != own:
-            hint = ""
-            if data["stage"] == artifact:
-                hint = f" It is grilled first: `sdlc advance` moves it to `{own}`."
-            raise AcceptError(
-                f"the {artifact} is accepted at stage `{own}`, and the ticket is at `{data['stage']}`.{hint}"
-            )
+    elif data["stage"] != "design":
+        raise AcceptError(f"the design is accepted at stage `design`, and the ticket is at `{data['stage']}`")
+    _check_text(path, tier, artifact)
 
-    if not again and grill_stage(tier, artifact):
-        try:
-            reasons = grill.blocking(grill.load(folder, grill_stage(tier, artifact)))
-        except grill.GrillError as error:
-            reasons = [str(error)]
-        if reasons:
-            raise AcceptError(
-                f"the {artifact} can't be accepted until its grill is settled:\n  - "
-                + "\n  - ".join(reasons)
-                + "\nCarry on with /sdlc:grill."
-            )
-
-    record = None
-    if data["stage"].startswith("grill-"):
-        record = grill.record_path(folder, data["stage"]).name
     status.record_acceptance(data, folder, artifact, date)
     if not again:
         status.set_stage(data, tiers.next_stage(tier, data["stage"]))
     status.save(folder, data)
-    verb = "accept the" if not again else "accept the changed"
+    verb = "accept the changed" if again else "accept the"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
-    names = [f"{artifact}.md", status.FILE] + ([record] if record else [])
-    _commit(root, folder, names, message, data["issue"])
-    return data
-
-
-def advance(root: Path, folder: Path) -> dict:
-    """Move a finished draft on to its grill, committing the draft. Nothing is accepted."""
-    data = status.load(folder)
-    artifact = data["stage"]
-    target = grill_stage(data["tier"], artifact) if artifact in GRILL_OF else None
-    if target is None:
-        raise AcceptError(
-            f"stage `{data['stage']}` at tier {data['tier']} has no grill after it. "
-            "Accept its artifact with `sdlc accept`, or carry on with /sdlc:next."
-        )
-    if not (Path(folder) / f"{artifact}.md").is_file():
-        raise AcceptError(f"{artifact}.md isn't in {folder.name}/ yet")
-    status.set_stage(data, target)
-    status.save(folder, data)
-    message = f"docs({artifact}): draft for the grill\n"
-    _commit(root, folder, [f"{artifact}.md", status.FILE], message, data["issue"])
+    _commit(root, folder, [path.name, status.FILE], message, data["issue"])
     return data
 
 

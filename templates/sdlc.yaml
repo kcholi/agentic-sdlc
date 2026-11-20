@@ -11,7 +11,7 @@ ticket_pattern: '\d+'
 # Where each ticket's folder goes: <features_dir>/<ticket>-<slug>/
 features_dir: docs/features
 
-# Paths that may be edited before a ticket's plan is accepted.
+# Paths that may be edited before a ticket's design is accepted.
 open_paths: [docs/**]
 
 # Paths that raise a ticket to at least tier 2.
@@ -24,8 +24,8 @@ test_globs: ["**/tests/**"]
 gates: []
 
 # Rules that raise a ticket's tier. They never lower it.
-#   - {paths: ["src/schemas/**"], min_tier: 3}
-#   - {needs_adr: true, min_tier: 3}
+#   - {paths: ["src/schemas/**"], min_tier: 2}
+#   - {needs_adr: true, min_tier: 2}
 tier_rules: []
 
 # Require every branch to start from a ticket. A branch has one when its name begins with a
@@ -59,5 +59,5 @@ mutation:
   #   - {tool: mutmut, paths: ["src/**/*.py"]}
   tools: []
 
-# A model per agent, by alias: {naive-reader: haiku}. Empty keeps the plugin's defaults.
+# A model per agent, by alias: {reviewer: opus}. Empty keeps the plugin's defaults.
 models: {}

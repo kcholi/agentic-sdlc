@@ -31,19 +31,20 @@ def test_reading_an_issue_gives_title_body_state_and_labels(gh, tmp_path: Path):
     assert issue.labels == ["tier:1", "stage:triage", "bug"]
 
 
-def test_ensuring_labels_creates_every_tier_and_stage(gh, tmp_path: Path):
+def test_labels_are_tiers_zero_to_two_and_new_stages(gh, tmp_path: Path):
     tracker.get(cfg(), tmp_path).ensure_labels()
     names = [call[2] for call in gh() if call[:2] == ["label", "create"]]
-    assert names[:4] == ["tier:0", "tier:1", "tier:2", "tier:3"]
-    assert "stage:grill-plan" in names
-    assert "stage:done" in names
+    assert names == [
+        "tier:0", "tier:1", "tier:2",
+        "stage:triage", "stage:design", "stage:build", "stage:review", "stage:done",
+    ]  # fmt: skip
     assert all("--force" in call for call in gh())
 
 
 def test_setting_tier_and_stage_replaces_the_old_labels_and_keeps_others(gh, tmp_path: Path):
-    tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="spec")
+    tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="design")
     edit = [call for call in gh() if call[:2] == ["issue", "edit"]][0]
-    assert edit[edit.index("--add-label") + 1] == "tier:2,stage:spec"
+    assert edit[edit.index("--add-label") + 1] == "tier:2,stage:design"
     assert edit[edit.index("--remove-label") + 1] == "tier:1,stage:triage"
     assert "bug" not in " ".join(edit)
 
@@ -110,3 +111,21 @@ def test_an_unreadable_issue_reply_is_a_tracker_error(gh, tmp_path, monkeypatch,
         tracker.get(cfg(), tmp_path).get_issue("34")
     if mentions:
         assert mentions in str(caught.value)
+
+
+def test_setting_labels_creates_missing_ones_and_retries_once(gh, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_MISSING_LABELS", "1")
+    tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="design")
+    kinds = [call[:2] for call in gh()]
+    edits = [n for n, kind in enumerate(kinds) if kind == ["issue", "edit"]]
+    creates = [n for n, kind in enumerate(kinds) if kind == ["label", "create"]]
+    assert len(edits) == 2
+    assert edits[0] < creates[0] and creates[-1] < edits[1]
+    assert "stage:design" in [call[2] for call in gh() if call[:2] == ["label", "create"]]
+
+
+def test_a_label_edit_that_fails_for_another_reason_is_not_retried(gh, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_EDIT_ERROR", "HTTP 403: Resource not accessible by integration")
+    with pytest.raises(tracker.TrackerError, match="403"):
+        tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="design")
+    assert not [call for call in gh() if call[:2] == ["label", "create"]]

@@ -1,6 +1,6 @@
 """May this file be edited now?
 
-The gate blocks a source edit on a ticket's branch until the ticket's plan is accepted. It fails
+The gate blocks a source edit on a ticket's branch until the ticket's design is accepted. It fails
 open: a broken settings or status file gives a warning, never a block, so a bad file can't stop
 work.
 """
@@ -88,7 +88,7 @@ def decide(cwd: Path, file_path: Path, session_id: str | None) -> Decision:
 
     message = (
         f"sdlc gate: issue #{data['issue']} is tier {data['tier']} at stage `{data['stage']}`. "
-        f"Source edits open once the plan is accepted, and `{relative}` is outside "
+        f"Source edits open once the design is accepted, and `{relative}` is outside "
         f"`{features}/` and the open paths {cfg['open_paths']}. "
         "Run /sdlc:next to carry on with the current stage. "
         "Only the author can open the gate early, with /sdlc:bypass <reason>."

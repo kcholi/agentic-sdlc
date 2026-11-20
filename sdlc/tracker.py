@@ -16,10 +16,9 @@ from sdlc import status
 
 GH = "gh"
 TIER_LABELS = {
-    "tier:0": ("ededed", "No documents: an issue and a PR"),
-    "tier:1": ("c5def5", "A short plan"),
-    "tier:2": ("5319e7", "Intent, spec, plan and one grill"),
-    "tier:3": ("b60205", "Intent, spec, plan, an ADR and two grills"),
+    "tier:0": ("ededed", "No document: an issue and a PR"),
+    "tier:1": ("c5def5", "A short design.md"),
+    "tier:2": ("5319e7", "A full design.md and one review pass"),
 }
 STAGE_COLOR = "0e8a16"
 
@@ -102,7 +101,14 @@ class GitHub:
             args += ["--add-label", ",".join(add)]
         if remove:
             args += ["--remove-label", ",".join(remove)]
-        self._run(*args)
+        try:
+            self._run(*args)
+        except TrackerError as error:
+            if not add or "not found" not in str(error):
+                raise
+            # A project set up by an older plugin lacks the newer labels: create them, then retry once.
+            self.ensure_labels()
+            self._run(*args)
 
     def create_draft_pr(self, branch: str, base: str, title: str, issue: str) -> str:
         body = f"Closes #{issue}\n\nOpened by `/sdlc:triage`. `/sdlc:ship` fills this in."
