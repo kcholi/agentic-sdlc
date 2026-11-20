@@ -639,3 +639,38 @@ def test_installed_hooks_serve_a_worktree_too(feature: Path, tmp_path: Path):
     git(tree, "add", "b.txt")
     git(tree, "commit", "-q", "-m", "feat: from the worktree")
     assert "Refs: #34" in git(tree, "log", "-1", "--format=%B")
+
+
+def test_unpushed_leaves_out_what_a_remote_has(repo: Path):
+    a = branch_with_commit(repo, "34-x", "feat: a\n\nRefs: #34")
+    remote(repo, "34-x", a)
+    b = commit(repo, "feat: b\n\nRefs: #34", "b.txt")
+    c = commit(repo, "feat: c\n\nRefs: #34", "c.txt")
+    assert commits.unpushed(repo, "HEAD", "refs/heads/34-x") == [b, c]
+
+
+def test_unpushed_leaves_out_a_local_base_unless_it_is_pushed(repo: Path):
+    remote(repo, "main", git(repo, "rev-parse", "HEAD"))
+    m = commit(repo, "feat: on main", "m.txt")
+    b = branch_with_commit(repo, "34-x", "feat: b\n\nRefs: #34")
+    assert commits.unpushed(repo, "HEAD", "refs/heads/34-x") == [b]
+    assert commits.unpushed(repo, "HEAD", "refs/heads/34-x", "refs/heads/main") == [m, b]
+
+
+def test_unpushed_leaves_out_the_old_tip_and_tolerates_a_missing_or_zero_one(repo: Path):
+    remote(repo, "main", git(repo, "rev-parse", "HEAD"))
+    a = branch_with_commit(repo, "34-x", "feat: a\n\nRefs: #34")
+    b = commit(repo, "feat: b\n\nRefs: #34", "b.txt")
+    assert commits.unpushed(repo, b, "refs/heads/34-x", old_tip=a) == [b]
+    assert commits.unpushed(repo, b, "refs/heads/34-x", old_tip="1234567890" * 4) == [a, b]
+    assert commits.unpushed(repo, b, "refs/heads/34-x", old_tip=commits.ZERO) == [a, b]
+
+
+@pytest.mark.parametrize("base", ["main", "master"])
+def test_base_refs_ignores_a_branch_below_a_base_name(repo: Path, base: str):
+    git(repo, "branch", "-q", "-m", "main", "trunk")
+    git(repo, "branch", "-q", f"{base}/x")
+    assert commits.base_refs(repo) == []
+    git(repo, "branch", "-q", "-D", f"{base}/x")
+    git(repo, "branch", "-q", base)
+    assert commits.base_refs(repo) == [f"refs/heads/{base}"]

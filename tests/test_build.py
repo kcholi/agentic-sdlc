@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sdlc import status, tiers
+from sdlc import build, status, tiers
 from tests.conftest import git
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -209,6 +209,24 @@ def working(repo: Path, name: str) -> None:
     (repo / name).write_text(name)
     git(repo, "add", name)
     git(repo, "commit", "-q", "-m", f"test: wip {name}\n\nWorking: wip\nRefs: #34")
+
+
+def test_working_commits_on_main_count_as_unpushed(repo: Path):
+    git(repo, "update-ref", "refs/remotes/origin/main", git(repo, "rev-parse", "HEAD"))
+    working(repo, "a.txt")
+    assert build.has_working_commits(repo)
+    assert build.working_run(repo) == (1, None)
+
+
+def test_a_local_mains_working_commit_is_not_the_branchs(repo: Path):
+    git(repo, "update-ref", "refs/remotes/origin/main", git(repo, "rev-parse", "HEAD"))
+    working(repo, "m.txt")
+    git(repo, "switch", "-q", "-c", "34-x")
+    (repo / "b.txt").write_text("b")
+    git(repo, "add", "b.txt")
+    git(repo, "commit", "-q", "-m", "feat: b\n\nRefs: #34")
+    assert not build.has_working_commits(repo)
+    assert build.working_run(repo) == (0, None)
 
 
 def test_tidy_folds_several_working_commits(feature: Path):

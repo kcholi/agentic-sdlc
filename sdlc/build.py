@@ -84,7 +84,7 @@ def working_run(root: Path) -> tuple[int, str | None]:
 
     The block is a commit that isn't a working commit but has an unpushed working commit below it.
     """
-    shas = commits.commits_in(root, "HEAD", "--not", "--remotes", *_bases(root))
+    shas = commits.unpushed(root, "HEAD", *_current(root))
     shas.reverse()
     count = 0
     for sha in shas:
@@ -99,13 +99,14 @@ def working_run(root: Path) -> tuple[int, str | None]:
     return count, None
 
 
-def _bases(root: Path) -> list[str]:
+def _current(root: Path) -> list[str]:
+    """HEAD's branch ref, such as `refs/heads/main`, or nothing when HEAD is detached."""
     current = _out(root, "symbolic-ref", "-q", "HEAD")
-    return commits.base_refs(root, current)
+    return [current] if current else []
 
 
 def has_working_commits(root: Path) -> bool:
-    shas = commits.commits_in(root, "HEAD", "--not", "--remotes", *_bases(root))
+    shas = commits.unpushed(root, "HEAD", *_current(root))
     return any(commits.is_working(_message(root, sha)) for sha in shas)
 
 

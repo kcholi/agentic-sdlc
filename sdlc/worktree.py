@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sdlc import lookup, status
+from sdlc import commits, lookup, status
 
 FETCH_TIMEOUT = 30
 
@@ -101,7 +101,7 @@ def create_branch(root: Path, branch: str, base: str) -> None:
 
 def default_base(root: Path) -> str:
     """The branch that new work starts from: main or master if there is one, else the current."""
-    for name in ("main", "master"):
+    for name in commits.BASE_BRANCHES:
         if branch_exists(root, name):
             return name
     return lookup.current_branch(root) or "HEAD"
@@ -114,7 +114,7 @@ def start_point(root: Path) -> tuple[str, str | None]:
     there, it is the local default branch; if the fetch fails, the same plus a warning.
     """
     name = default_base(root)
-    if name not in ("main", "master") or _git(root, "remote", "get-url", "origin").returncode != 0:
+    if name not in commits.BASE_BRANCHES or _git(root, "remote", "get-url", "origin").returncode != 0:
         return name, None
     refspec = f"+refs/heads/{name}:refs/remotes/origin/{name}"
     try:

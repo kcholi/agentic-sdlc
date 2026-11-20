@@ -238,10 +238,7 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
         if remote_ref in commits.BASE_REFS:
             # A push to a base branch is judged as a push of that branch: its commits are for many tickets.
             ticket = None
-        known = ["--remotes", *commits.base_refs(root, local_ref, remote_ref)]
-        if remote_sha != commits.ZERO:
-            known += ["--ignore-missing", remote_sha]
-        shas = commits.commits_in(root, local_sha, "--not", *known)
+        shas = commits.unpushed(root, local_sha, local_ref, remote_ref, old_tip=remote_sha)
         for sha in shas:
             problems += commits.check_commit(root, sha, ticket, cfg)
     code = _report(problems)
