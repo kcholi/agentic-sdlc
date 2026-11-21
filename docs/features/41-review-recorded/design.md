@@ -90,7 +90,7 @@ The commit is in the ticket's folder, so it doesn't change the id it records.
 **How it fails.**
 
 - **No base:** no `main` or `master`, locally or on `origin`, and no `origin/HEAD`. `review` and `ship` (at T1 and T2) both refuse with "no base branch to diff against: main, master or origin/HEAD. If the remote has another default branch, run `git remote set-head origin --auto`." This is noted under Risk.
-- **No shared history with the base**, such as an orphan branch: `git merge-base` exits 1 with nothing on stderr, and both refuse, naming the base. Any other failure of `git merge-base`, such as a shallow clone missing the history, refuses with git's own message.
+- **No shared history with the base**, such as an orphan branch: `git merge-base` exits 1 with nothing on stderr, and both refuse, naming the base and suggesting `git fetch --unshallow`, since a shallow clone looks the same. Any other failure of `git merge-base` refuses with git's own message. A git older than 2.39, without `patch-id --verbatim`, is refused by name.
 - **`git diff` or `git patch-id` fails, or `git patch-id` prints other than one line for a non-empty diff:** a `ReviewError`, and both refuse. The check never passes silently.
 
 ## Decisions
@@ -117,7 +117,7 @@ The commit is in the ticket's folder, so it doesn't change the id it records.
 - **R12.** The ship skill tells the session to run `sdlc review` after the last review round.
 - **R13.** When `git diff` fails, `sdlc review` and `sdlc ship` (at T1 and T2) refuse. Neither reads the failure as an empty diff.
 - **R14.** The base `origin/HEAD` is used when there is no `main` or `master`. Example: the remote's default branch is `trunk`, and `origin/HEAD` points at `origin/trunk`.
-- **R15.** The user's diff settings don't change the id: `diff.context`, `diff.algorithm` and `diff.noprefix`, set between `sdlc review` and `sdlc ship`, leave it as it was.
+- **R15.** The user's diff settings don't change the id: `diff.context`, `diff.algorithm`, `diff.noprefix`, `diff.suppressBlankEmpty` and `core.quotePath`, set between `sdlc review` and `sdlc ship`, leave it as it was.
 
 ## Plan
 
