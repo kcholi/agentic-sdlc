@@ -15,7 +15,8 @@ from sdlc import commits
 TIMEOUT = 30
 DIFF_FLAGS = (
     "--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-    "--src-prefix=a/", "--dst-prefix=b/",
+    "--src-prefix=a/", "--dst-prefix=b/", "--unified=3", "--diff-algorithm=myers",
+    "--no-indent-heuristic", "--inter-hunk-context=0", "--submodule=short",
 )  # fmt: skip
 NO_BASE = (
     "no base branch to diff against: main, master or origin/HEAD. If the remote has another "
@@ -56,6 +57,20 @@ def _failed(what: str, result: subprocess.CompletedProcess[bytes]) -> ReviewErro
     return ReviewError(f"{what} failed: {detail}")
 
 
+def _outside(root: Path, folder: Path) -> list[str]:
+    """The pathspec for everything but the ticket's folder."""
+    exclude = Path(folder).resolve().relative_to(Path(root).resolve()).as_posix()
+    return ["--", ".", f":(exclude){exclude}"]
+
+
+def uncommitted(root: Path, folder: Path) -> list[str]:
+    """The paths outside the ticket's folder with uncommitted changes, untracked ones included."""
+    listed = _run(root, "status", "--porcelain", "--untracked-files=all", *_outside(root, folder))
+    if listed.returncode != 0:
+        raise _failed("`git status`", listed)
+    return [line[3:] for line in listed.stdout.decode().splitlines() if line.strip()]
+
+
 def patch_id(root: Path, folder: Path, ref: str | None = None) -> str | None:
     """The patch id of the branch's diff against its base, leaving out `folder`.
 
@@ -63,16 +78,18 @@ def patch_id(root: Path, folder: Path, ref: str | None = None) -> str | None:
     """
     ref = ref or base(root)
     merged = _run(root, "merge-base", "HEAD", ref)
-    if merged.returncode != 0:
+    if merged.returncode == 1 and not merged.stderr.strip():
         raise ReviewError(f"the branch shares no history with {ref}")
+    if merged.returncode != 0:
+        raise _failed(f"`git merge-base HEAD {ref}`", merged)
     merge_base = merged.stdout.decode().strip()
-    exclude = Path(folder).resolve().relative_to(Path(root).resolve()).as_posix()
-    diff = _run(root, "diff", *DIFF_FLAGS, merge_base, "HEAD", "--", ".", f":(exclude){exclude}")
+    diff = _run(root, "diff", *DIFF_FLAGS, merge_base, "HEAD", *_outside(root, folder))
     if diff.returncode != 0:
         raise _failed("`git diff`", diff)
     if not diff.stdout.strip():
         return None
-    ids = _run(root, "patch-id", "--stable", stdin=diff.stdout)
+    # --verbatim keeps whitespace: --stable strips it, and indentation can change what code does.
+    ids = _run(root, "patch-id", "--verbatim", stdin=diff.stdout)
     if ids.returncode != 0:
         raise _failed("`git patch-id`", ids)
     lines = ids.stdout.decode().splitlines()

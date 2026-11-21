@@ -31,7 +31,7 @@ The real bugs are found here, in the code, not in the design. At tiers 1 and 2:
    sdlc review
    ```
 
-   It records the patch id of the branch's diff against its base, leaving out the ticket's folder, in `status.yaml`. `sdlc ship` checks it. A commit after this, outside the folder, makes the record stale: review that change, then run `sdlc review` again. A branch that changes only its own folder has nothing to review, and the command says so.
+   It records the patch id of the branch's diff against its base, leaving out the ticket's folder, in `status.yaml`, and commits it. `sdlc ship` checks it. It refuses while changes outside the folder are uncommitted: commit the fixes first. A commit after this, outside the folder, makes the record stale: review that change, then run `sdlc review` again. A branch that changes only its own folder has nothing to review, and the command says so.
 
 Keep each declined finding and its reason for the summary and the PR. At tier 0, skip this section unless the author asks.
 

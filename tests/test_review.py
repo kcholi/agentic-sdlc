@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SDLC = ROOT / "bin" / "sdlc"
 FOLDER = "docs/features/34-x"
 DIFF_FLAGS = ["--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-              "--src-prefix=a/", "--dst-prefix=b/"]  # fmt: skip
+              "--src-prefix=a/", "--dst-prefix=b/", "--unified=3", "--diff-algorithm=myers",
+              "--no-indent-heuristic", "--inter-hunk-context=0", "--submodule=short"]  # fmt: skip
 
 
 def sdlc(*args: str, cwd: Path):
@@ -69,7 +70,7 @@ def expected_id(repo: Path, base: str) -> str:
         ["git", "diff", *DIFF_FLAGS, merge_base, "HEAD", "--", ".", f":(exclude){FOLDER}"],
         cwd=repo, capture_output=True, check=True,
     )  # fmt: skip
-    out = subprocess.run(["git", "patch-id", "--stable"], cwd=repo, input=diff.stdout,
+    out = subprocess.run(["git", "patch-id", "--verbatim"], cwd=repo, input=diff.stdout,
                          capture_output=True, check=True)  # fmt: skip
     return out.stdout.decode().split()[0]
 
@@ -90,7 +91,7 @@ def reviewing(repo: Path) -> Path:
 # R1
 
 
-def test_review_records_the_patch_id_without_committing(reviewing: Path):
+def test_review_records_and_commits_the_patch_id(reviewing: Path):
     repo = reviewing.parents[2]
     head = git(repo, "rev-parse", "HEAD")
     out = ok("review", cwd=repo)
@@ -98,8 +99,10 @@ def test_review_records_the_patch_id_without_committing(reviewing: Path):
     assert patch == expected_id(repo, "refs/heads/main")
     assert f"reviewed: {patch}" in out
     assert "base: refs/heads/main" in out
-    assert git(repo, "rev-parse", "HEAD") == head
-    assert git(repo, "status", "--porcelain") == f"M {FOLDER}/status.yaml"
+    assert git(repo, "rev-parse", "HEAD~1") == head
+    assert git(repo, "log", "-1", "--format=%s") == "docs: record the code review"
+    assert git(repo, "show", "--name-only", "--format=", "HEAD") == f"{FOLDER}/status.yaml"
+    assert git(repo, "status", "--porcelain") == ""
 
 
 # R2
@@ -142,9 +145,13 @@ def _text_after_binary(repo: Path) -> None:
     change(repo, "z.txt", "last, changed\n")
 
 
+def _indentation(repo: Path) -> None:
+    change(repo, "src.py", "    print('hi')\n")
+
+
 @pytest.mark.parametrize(
-    "alter", [_new_commit, _amend, _binary, _mode, _text_after_binary],
-    ids=["new-commit", "amended", "binary", "mode-only", "text-after-binary"],
+    "alter", [_new_commit, _amend, _binary, _mode, _text_after_binary, _indentation],
+    ids=["new-commit", "amended", "binary", "mode-only", "text-after-binary", "indentation"],
 )  # fmt: skip
 def test_review_id_changes_with_the_diff(reviewing: Path, alter):
     repo = reviewing.parents[2]
@@ -250,6 +257,37 @@ def test_review_refuses_without_shared_history(repo: Path):
     _refused(folder, result)
     assert "history" in result.stderr
     assert "main" in result.stderr
+
+
+@pytest.mark.parametrize("dirty", ["untracked", "modified"])
+def test_review_refuses_uncommitted_changes(reviewing: Path, dirty):
+    repo = reviewing.parents[2]
+    if dirty == "untracked":
+        (repo / "fix.py").write_text("not committed\n")
+        name = "fix.py"
+    else:
+        (repo / "src.py").write_text("print('fixed')\n")
+        name = "src.py"
+    (reviewing / "summary.md").write_text("# Summary\n")
+    result = sdlc("review", cwd=repo)
+    assert result.returncode == 1
+    assert name in result.stderr
+    assert "commit" in result.stderr
+    assert "summary.md" not in result.stderr
+    assert recorded(reviewing) is None
+
+
+# R15
+
+
+def test_review_id_ignores_the_users_diff_settings(reviewing: Path, gh):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    for key, value in (("diff.context", "10"), ("diff.algorithm", "histogram"), ("diff.noprefix", "true")):
+        git(repo, "config", key, value)
+    (reviewing / "summary.md").write_text("# Summary\n")
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "stage: done" in out
 
 
 # R13
@@ -377,3 +415,12 @@ def test_the_ship_skill_records_the_review():
     assert "sdlc review" in section
     refusals = text.split("## 4.")[1].split("\n## ")[0]
     assert "isn't recorded" in refusals or "not recorded" in refusals
+
+
+def test_review_again_on_the_same_diff_makes_no_commit(reviewing: Path):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    head = git(repo, "rev-parse", "HEAD")
+    out = ok("review", cwd=repo)
+    assert "already recorded" in out
+    assert git(repo, "rev-parse", "HEAD") == head
