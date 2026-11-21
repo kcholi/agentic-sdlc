@@ -448,17 +448,17 @@ def cmd_review(args: argparse.Namespace) -> int:
     data = status.load(folder)
     if data["stage"] != "review":
         raise UsageError(f"the code review is recorded at the review stage, and the ticket is at `{data['stage']}`")
-    ref = review.base(root)
-    patch = review.patch_id(root, folder, ref)
-    if patch is None:
-        raise UsageError("the branch has no changes outside its folder to review")
     dirty = review.uncommitted(root, folder)
     if dirty:
         raise UsageError(
             f"commit the changes outside the ticket's folder first: {', '.join(dirty)}. "
             "The review covers the committed diff."
         )
-    if data.get("reviewed_patch") == patch:
+    ref = review.base(root)
+    patch = review.patch_id(root, folder, ref)
+    if patch is None:
+        raise UsageError("the branch has no changes outside its folder to review")
+    if data.get("reviewed_patch") == patch and review.is_committed(root, folder / status.FILE):
         print("already recorded: the diff hasn't changed since the last `sdlc review`")
     else:
         data["reviewed_patch"] = patch

@@ -28,9 +28,13 @@ class ReviewError(ValueError):
     """The review can't be recorded or checked: no base branch, or no shared history with it."""
 
 
+# Settings that `git diff` reads and no flag overrides, pinned so a user's config can't move the id.
+PINNED = ("-c", "diff.suppressBlankEmpty=false", "-c", "core.quotePath=true")
+
+
 def _run(root: Path, *args: str, stdin: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
     try:
-        return subprocess.run(["git", *args], cwd=root, input=stdin, capture_output=True,
+        return subprocess.run(["git", *PINNED, *args], cwd=root, input=stdin, capture_output=True,
                               check=False, timeout=TIMEOUT)  # fmt: skip
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ReviewError(f"`git {args[0]}` couldn't run: {error}") from error
@@ -63,12 +67,29 @@ def _outside(root: Path, folder: Path) -> list[str]:
     return ["--", ".", f":(exclude){exclude}"]
 
 
-def uncommitted(root: Path, folder: Path) -> list[str]:
-    """The paths outside the ticket's folder with uncommitted changes, untracked ones included."""
-    listed = _run(root, "status", "--porcelain", "--untracked-files=all", *_outside(root, folder))
+def _changed(root: Path, *pathspec: str) -> list[str]:
+    listed = _run(root, "status", "--porcelain", "-z", "--untracked-files=all", *pathspec)
     if listed.returncode != 0:
         raise _failed("`git status`", listed)
-    return [line[3:] for line in listed.stdout.decode().splitlines() if line.strip()]
+    entries = iter(listed.stdout.decode(errors="replace").split("\0"))
+    paths = []
+    for entry in entries:
+        if not entry:
+            continue
+        paths.append(entry[3:])
+        if entry[0] in "RC":
+            next(entries, None)  # a rename or copy's old path follows its new one
+    return paths
+
+
+def uncommitted(root: Path, folder: Path) -> list[str]:
+    """The paths outside the ticket's folder with uncommitted changes: staged, unstaged or untracked."""
+    return _changed(root, *_outside(root, folder))
+
+
+def is_committed(root: Path, path: Path) -> bool:
+    """Whether the file has no uncommitted changes."""
+    return not _changed(root, "--", Path(path).resolve().relative_to(Path(root).resolve()).as_posix())
 
 
 def patch_id(root: Path, folder: Path, ref: str | None = None) -> str | None:
@@ -79,7 +100,10 @@ def patch_id(root: Path, folder: Path, ref: str | None = None) -> str | None:
     ref = ref or base(root)
     merged = _run(root, "merge-base", "HEAD", ref)
     if merged.returncode == 1 and not merged.stderr.strip():
-        raise ReviewError(f"the branch shares no history with {ref}")
+        raise ReviewError(
+            f"the branch shares no history with {ref}. In a shallow clone, fetch the history "
+            "first: `git fetch --unshallow`."
+        )
     if merged.returncode != 0:
         raise _failed(f"`git merge-base HEAD {ref}`", merged)
     merge_base = merged.stdout.decode().strip()
@@ -90,6 +114,8 @@ def patch_id(root: Path, folder: Path, ref: str | None = None) -> str | None:
         return None
     # --verbatim keeps whitespace: --stable strips it, and indentation can change what code does.
     ids = _run(root, "patch-id", "--verbatim", stdin=diff.stdout)
+    if ids.returncode != 0 and b"verbatim" in ids.stderr:
+        raise ReviewError("`git patch-id --verbatim` needs git 2.39 or later")
     if ids.returncode != 0:
         raise _failed("`git patch-id`", ids)
     lines = ids.stdout.decode().splitlines()

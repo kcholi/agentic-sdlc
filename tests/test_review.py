@@ -77,13 +77,15 @@ def expected_id(repo: Path, base: str) -> str:
 
 @pytest.fixture
 def reviewing(repo: Path) -> Path:
-    """A T2 ticket at review whose branch changes `src.py`, a binary `a.bin` and `z.txt`."""
+    """A T2 ticket at review whose branch changes `src.py`, a binary `a.bin`, `z.txt` (with a
+    blank line) and `é.txt`, whose name git quotes by default."""
     settings(repo)
     folder = ticket(repo)
     (repo / "a.bin").write_bytes(b"\x00\x01binary")
-    (repo / "z.txt").write_text("last\n")
+    (repo / "z.txt").write_text("first\n\nlast\n")
+    (repo / "é.txt").write_text("accent\n")
     change(repo, "src.py", "print('hi')\n")
-    git(repo, "add", "a.bin", "z.txt")
+    git(repo, "add", "a.bin", "z.txt", "é.txt")
     git(repo, "commit", "-q", "-m", "feat: more\n\nRefs: #34")
     return folder
 
@@ -142,7 +144,7 @@ def _mode(repo: Path) -> None:
 
 
 def _text_after_binary(repo: Path) -> None:
-    change(repo, "z.txt", "last, changed\n")
+    change(repo, "z.txt", "first\n\nlast, changed\n")
 
 
 def _indentation(repo: Path) -> None:
@@ -259,15 +261,20 @@ def test_review_refuses_without_shared_history(repo: Path):
     assert "main" in result.stderr
 
 
-@pytest.mark.parametrize("dirty", ["untracked", "modified"])
+@pytest.mark.parametrize("dirty", ["untracked", "modified", "staged", "spaced name"])
 def test_review_refuses_uncommitted_changes(reviewing: Path, dirty):
     repo = reviewing.parents[2]
     if dirty == "untracked":
         (repo / "fix.py").write_text("not committed\n")
         name = "fix.py"
+    elif dirty == "spaced name":
+        (repo / "a fix.py").write_text("not committed\n")
+        name = ": a fix.py."
     else:
         (repo / "src.py").write_text("print('fixed')\n")
         name = "src.py"
+        if dirty == "staged":
+            git(repo, "add", "src.py")
     (reviewing / "summary.md").write_text("# Summary\n")
     result = sdlc("review", cwd=repo)
     assert result.returncode == 1
@@ -283,7 +290,11 @@ def test_review_refuses_uncommitted_changes(reviewing: Path, dirty):
 def test_review_id_ignores_the_users_diff_settings(reviewing: Path, gh):
     repo = reviewing.parents[2]
     ok("review", cwd=repo)
-    for key, value in (("diff.context", "10"), ("diff.algorithm", "histogram"), ("diff.noprefix", "true")):
+    settings = (
+        ("diff.context", "10"), ("diff.algorithm", "histogram"), ("diff.noprefix", "true"),
+        ("diff.suppressBlankEmpty", "true"), ("core.quotePath", "false"),
+    )  # fmt: skip
+    for key, value in settings:
         git(repo, "config", key, value)
     (reviewing / "summary.md").write_text("# Summary\n")
     out = ok("ship", "--no-push", cwd=repo)
@@ -424,3 +435,21 @@ def test_review_again_on_the_same_diff_makes_no_commit(reviewing: Path):
     out = ok("review", cwd=repo)
     assert "already recorded" in out
     assert git(repo, "rev-parse", "HEAD") == head
+
+
+def test_review_commits_the_record_after_a_commit_that_failed(reviewing: Path, tmp_path: Path):
+    repo = reviewing.parents[2]
+    hooks = tmp_path / "no-hooks"
+    hooks.mkdir(exist_ok=True)
+    hook = hooks / "pre-commit"
+    hook.write_text("#!/bin/sh\necho refused by a hook >&2\nexit 1\n")
+    hook.chmod(0o755)
+    head = git(repo, "rev-parse", "HEAD")
+    result = sdlc("review", cwd=repo)
+    assert result.returncode == 1
+    assert git(repo, "rev-parse", "HEAD") == head
+    hook.unlink()
+    out = ok("review", cwd=repo)
+    assert "already recorded" not in out
+    assert git(repo, "log", "-1", "--format=%s") == "docs: record the code review"
+    assert git(repo, "status", "--porcelain") == ""
