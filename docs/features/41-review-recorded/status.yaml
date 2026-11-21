@@ -1,0 +1,11 @@
+issue: "41"
+slug: review-recorded
+tier: 2
+tier_reasons: ["blast radius 2: ship's refusal and a new command to record the review are visible to every ticket", "newness 2: new behaviour inside the existing design (docs/design.md already describes it)", "reversibility 1: a revert undoes it; reviewed_patch already exists in status.yaml", "`sdlc/status.py` is a protected path: at least T2"]
+stage: done
+accepted:
+  design: {hash: 6e3265f86d1c46e4, date: 2026-11-21}
+build: {batch: 2, phase: green, failed: []}
+bypasses: []
+reviewed_patch: b3157395e3004f9fe5bf2c0fe06c07ec420372aa
+brief_url: null

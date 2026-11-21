@@ -25,6 +25,13 @@ The real bugs are found here, in the code, not in the design. At tiers 1 and 2:
 1. Check each finding against the code. Fix the ones that are right, as a commit in the conventional form. Decline the rest, each with its evidence.
 2. If any fix changed code, run **one** re-review of the fix diff only (`git diff <the commit before the fixes>..HEAD`), at the same effort. Fixes introduce bugs of their own, and this round finds them.
 3. Stop there. Run another round only if the re-review finds a blocker.
+4. Record the review, once the last round's fixes are committed:
+
+   ```sh
+   sdlc review
+   ```
+
+   It records the patch id of the branch's diff against its base, leaving out the ticket's folder, in `status.yaml`, and commits it. `sdlc ship` checks it. It refuses while changes outside the folder are uncommitted: commit the fixes first. A commit after this, outside the folder, makes the record stale: review that change, then run `sdlc review` again. A branch that changes only its own folder has nothing to review, and the command says so.
 
 Keep each declined finding and its reason for the summary and the PR. At tier 0, skip this section unless the author asks.
 
@@ -57,7 +64,14 @@ Write it to a file outside the repo's tracked files, such as `.sdlc/pr-body.md`.
 sdlc ship --pr-body .sdlc/pr-body.md
 ```
 
-It refuses, and says why, when a gate fails, when an accepted document has changed since it was accepted, or when the branch still holds a working commit. Fix the cause and run it again.
+It refuses, and says why, when:
+
+- a gate fails;
+- an accepted document has changed since it was accepted;
+- the branch still holds a working commit;
+- at tiers 1 and 2, the code review isn't recorded, or the diff changed since it was. Run section 1a's review on what changed, then `sdlc review`.
+
+Fix the cause and run it again.
 
 When it passes, it commits the summary, pushes, sets the PR's description, marks the PR ready and sets the ticket to done. If GitHub can't be reached it says so: the commit is made, and the PR can be marked ready by hand.
 

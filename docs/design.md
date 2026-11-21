@@ -27,7 +27,7 @@ The first version ran each ticket through an interview, three documents (intent,
 | --- | --- | --- |
 | 1 | Core chain | `init`, `triage` and tiers, the gate hook, the session-start hook, tidied conventional commits with their git hooks, and the first documents chain. Done |
 | — | The lean process (#40) | One `design.md`, one review pass at T2, tiers 0 to 2, departures in commits |
-| — | Review recorded (#41) | `ship` records the code review's patch id and refuses until the current diff is reviewed |
+| — | Review recorded (#41) | `sdlc review` records the code review's patch id, and `ship` refuses until the current diff is reviewed. Done |
 
 The old milestones 2 to 4 (build guardrails, a five-pass review stage, evals) were dropped with #40. Their useful parts are #41 and #24. Anything else comes back as a single issue when it is needed.
 
@@ -98,7 +98,7 @@ The trail must survive a rebase onto the main branch, which gives every commit o
 | --- | --- | --- |
 | That the design was accepted, and in what form | Its content hash and the date, in `status.yaml` | The hash depends only on the file's text. It is written in the same commit as the document |
 | Which commit accepted it, and where the build departed from it | Footer and body lines in the commit message: `Accepted: design`, `Departure: R3: …` | A rebase keeps messages. `git log --grep` finds them under whatever SHA they have now |
-| What the code review covered | The patch id of the branch's diff against the main branch | It is the same after a clean rebase, and changes when the diff does |
+| What the code review covered | The patch id of the branch's diff against the main branch, leaving out the ticket's folder | It is the same after a clean rebase, and changes when the diff does |
 
 The content hash also shows an edit that was never accepted: if `design.md` no longer matches its recorded hash, the gate hook warns and `ship` refuses, until it is accepted again.
 
@@ -287,7 +287,7 @@ The max and ultra levels run only when the author asks.
 
 **Findings.** A finding is fixed, or declined with its evidence. The declined ones are listed in the summary and the PR. A bug that the PR didn't introduce isn't fixed in this PR: it becomes an issue of its own.
 
-**What review covers** (#41). `status.yaml` records the patch id of the branch's diff against the main branch, as it was reviewed. If the diff changes, by a new commit or by a rebase that had to resolve conflicts, the id changes and the review is stale. A clean rebase leaves the id as it was. `ship` refuses while the review is missing or stale.
+**What review covers** (#41). After the last round, `sdlc review` records in `status.yaml` the patch id of the branch's diff against the main branch, as it was reviewed. The base is `origin/main`, else `main`, then the same for `master`, else `origin/HEAD`. The diff leaves out the ticket's folder, which `sdlc` writes after the review. If the diff changes, by a new commit or by a rebase that had to resolve conflicts, the id changes and the review is stale. A clean rebase leaves the id as it was. At T1 and T2, `ship` refuses while the review is missing or stale. A branch that changes only its folder needs none, and so does T0.
 
 **Review policy.** The local `/code-review` reads `CLAUDE.md` and doesn't read `REVIEW.md`. Only the managed Code Review service on GitHub reads `REVIEW.md`, from the base branch. So the rules are split by who must see them:
 
