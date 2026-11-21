@@ -34,11 +34,14 @@ What is left is the record and the refusal. `docs/design.md` already describes i
 class ReviewError(ValueError):
     """The review can't be recorded or checked: no base branch, or no shared history with it."""
 
+
 def base(root: Path) -> str:
     """The base branch's ref, as above. Raises ReviewError when none of them exists."""
 
-def patch_id(root: Path, folder: Path) -> str | None:
-    """The patch id of the branch's diff against its base, leaving out `folder`.
+
+def patch_id(root: Path, folder: Path, ref: str | None = None) -> str | None:
+    """The patch id of the branch's diff against its base `ref` (found with `base` when not
+    given), leaving out `folder`.
 
     None when that diff is empty.
     """
@@ -47,10 +50,12 @@ def patch_id(root: Path, folder: Path) -> str | None:
 `patch_id` runs:
 
 - `git merge-base HEAD <base>`;
-- then `git diff --binary --no-color --no-ext-diff --no-textconv --no-renames --src-prefix=a/ --dst-prefix=b/ <merge base> HEAD -- . ':(exclude)<folder>'`, with `<folder>` relative to the repo's root;
-- the output goes through `git patch-id --stable`, and the id is its first field. It must print exactly one line.
+- then `git diff --binary --no-color --no-ext-diff --no-textconv --no-renames --src-prefix=a/ --dst-prefix=b/ --unified=3 --diff-algorithm=myers --no-indent-heuristic --inter-hunk-context=0 --submodule=short <merge base> HEAD -- . ':(exclude)<folder>'`, with `<folder>` relative to the repo's root;
+- the output goes through `git patch-id --verbatim`, and the id is its first field. It must print exactly one line.
 
-`--binary` puts a binary file's content in the diff, so a change to it counts whatever the git version does with binary hunks. The other flags keep the user's diff settings, prefixes included, out of the id.
+`--binary` puts a binary file's content in the diff, so a change to it counts whatever the git version does with binary hunks. `--verbatim` (git 2.39 and later) keeps whitespace in the id: `--stable` strips it, so a change of indentation alone, which changes what Python or YAML means, would keep the id. The other flags keep the user's diff settings, prefixes, context and algorithm included, out of the id.
+
+The 3 lines of context stay in the id on purpose. A clean rebase onto a base that changed lines near the branch's changes therefore changes the id, and `ship` asks for the review again. That fails safe. Without context, a line inserted in another place would keep the id.
 
 **Git's exit codes count.** A non-zero exit from `git merge-base`, `git diff` or `git patch-id` raises `ReviewError`. Only a `git diff` that succeeds and prints nothing means an empty diff. `review.py` doesn't use `commits._git` or `build._out`, which drop the exit code.
 
@@ -58,14 +63,15 @@ def patch_id(root: Path, folder: Path) -> str | None:
 
 - It refuses unless the ticket is at the `review` stage.
 - It refuses an empty diff: "the branch has no changes outside its folder to review".
-- Otherwise it writes the id to `reviewed_patch` in `status.yaml` and prints:
+- It refuses while there are uncommitted changes outside the ticket's folder, staged, unstaged or untracked, as `git status --porcelain` lists them. It names them and says to commit them first: the review covers the committed diff.
+- Otherwise it writes the id to `reviewed_patch` in `status.yaml`, commits `status.yaml` alone as `docs: record the code review`, and prints:
 
   ```
   reviewed: <patch id>
   base: <base ref>
   ```
 
-It doesn't commit. `ship`'s commit carries `status.yaml`, as it does a bypass.
+The commit is in the ticket's folder, so it doesn't change the id it records.
 
 **`sdlc ship`.** At tiers 1 and 2, after the check for working commits and before the gates, `ship` computes the current patch id:
 
@@ -84,25 +90,25 @@ It doesn't commit. `ship`'s commit carries `status.yaml`, as it does a bypass.
 **How it fails.**
 
 - **No base:** no `main` or `master`, locally or on `origin`, and no `origin/HEAD`. `review` and `ship` (at T1 and T2) both refuse with "no base branch to diff against: main, master or origin/HEAD. If the remote has another default branch, run `git remote set-head origin --auto`." This is noted under Risk.
-- **No shared history with the base**, such as an orphan branch: `git merge-base` fails, and both refuse, naming the base.
+- **No shared history with the base**, such as an orphan branch: `git merge-base` exits 1 with nothing on stderr, and both refuse, naming the base. Any other failure of `git merge-base`, such as a shallow clone missing the history, refuses with git's own message.
 - **`git diff` or `git patch-id` fails, or `git patch-id` prints other than one line for a non-empty diff:** a `ReviewError`, and both refuse. The check never passes silently.
 
 ## Decisions
 
 - **D1.** Leave out the ticket's folder rather than only `summary.md` and `status.yaml`. Everything in the folder is either written by `sdlc` or has its own hash, and naming two files would break the day a third is added.
-- **D2.** `sdlc review` writes `status.yaml` and doesn't commit, rather than making its own commit. `ship`'s commit already carries `status.yaml`, and an extra commit per round would clutter the branch. A bypass is recorded the same way.
+- **D2.** `sdlc review` commits the record, rather than leaving `status.yaml` changed for `ship`'s commit. Left uncommitted, it blocks a rebase after the review, `git checkout -- .` drops it without a word, and `git commit -a` mixes it into a code commit. An extra commit per round is the cost. Changed after the code review, at the author's word.
 - **D3.** Prefer `origin/<name>` over the local branch. The alternative, local first, gives a wrong diff when local `main` has commits that aren't on the remote, and the PR is compared against the remote.
 - **D4.** An empty diff outside the folder needs no review, rather than making `ship` refuse forever. A ticket that only changes its own folder has no code for `/code-review` to read.
 - **D5.** A new module, `sdlc/review.py`, rather than adding to `commits.py`. `commits.py` is a protected path for the gate. The review check is part of `ship`, not of the gate.
 
 ## Behaviour
 
-- **R1.** `sdlc review` at the `review` stage writes `reviewed_patch` to `status.yaml` and prints `reviewed: <id>` and `base: <ref>`. It makes no commit.
+- **R1.** `sdlc review` at the `review` stage writes `reviewed_patch` to `status.yaml` and prints `reviewed: <id>` and `base: <ref>`. It commits `status.yaml` alone, as `docs: record the code review`. Run again on a diff that hasn't changed, it prints `already recorded` and makes no commit (`test_review_again_on_the_same_diff_makes_no_commit`).
 - **R2.** The id leaves out the ticket's folder. Changing `summary.md` or `status.yaml`, or recording the review, doesn't change it.
-- **R3.** The id changes when the diff outside the folder changes: a new commit, an amended commit, a changed binary file, a mode-only change (`chmod +x`), and a binary change followed by a text change in the same diff.
+- **R3.** The id changes when the diff outside the folder changes: a new commit, an amended commit, a changed binary file, a mode-only change (`chmod +x`), a binary change followed by a text change in the same diff, and a change of indentation alone.
 - **R4.** The id is the same after a clean rebase onto a base that has moved, where the base's new commits touch other files.
 - **R5.** The base is `origin/main` when it exists, else `main`, then `origin/master`, else `master`, else `origin/HEAD`. Example: local `main` is one commit ahead of `origin/main`, and the branch is made from local `main`. The diff then includes local `main`'s commit.
-- **R6.** `sdlc review` refuses outside the `review` stage. It refuses on an empty diff outside the folder, when there is no base branch, and when the branch shares no history with the base. Each refusal exits 1 and leaves `status.yaml` unchanged.
+- **R6.** `sdlc review` refuses outside the `review` stage. It refuses on an empty diff outside the folder, when there is no base branch, when the branch shares no history with the base, and while there are uncommitted changes outside the folder, which it names. Each refusal exits 1 and leaves `status.yaml` unchanged.
 - **R7.** `sdlc ship` at tiers 1 and 2 refuses when `reviewed_patch` is empty. The message names `sdlc review` and the effort: `/code-review medium` at T1, and `/code-review high` and `/security-review` at T2. It leaves the stage at `review`, makes no commit and doesn't contact GitHub.
 - **R8.** `sdlc ship` refuses when `reviewed_patch` differs from the current id: a commit made after the review. The message says the diff changed and names `sdlc review`.
 - **R9.** `sdlc ship` passes the review check when `reviewed_patch` matches, including after `summary.md` is written and after a clean rebase.
@@ -111,6 +117,7 @@ It doesn't commit. `ship`'s commit carries `status.yaml`, as it does a bypass.
 - **R12.** The ship skill tells the session to run `sdlc review` after the last review round.
 - **R13.** When `git diff` fails, `sdlc review` and `sdlc ship` (at T1 and T2) refuse. Neither reads the failure as an empty diff.
 - **R14.** The base `origin/HEAD` is used when there is no `main` or `master`. Example: the remote's default branch is `trunk`, and `origin/HEAD` points at `origin/trunk`.
+- **R15.** The user's diff settings don't change the id: `diff.context`, `diff.algorithm` and `diff.noprefix`, set between `sdlc review` and `sdlc ship`, leave it as it was.
 
 ## Plan
 
@@ -123,7 +130,7 @@ It doesn't commit. `ship`'s commit carries `status.yaml`, as it does a bypass.
   - `tests/test_review.py` (new);
   - `tests/test_build.py`.
 - **Red tests**, in `tests/test_review.py`:
-  - `test_review_records_the_patch_id_without_committing` (R1)
+  - `test_review_records_and_commits_the_patch_id` (R1)
   - `test_review_id_leaves_out_the_ticket_folder` (R2)
   - `test_review_id_changes_with_the_diff`, parametrized over a new commit, an amended commit, a changed binary file, a mode-only change, and a binary then a text change (R3)
   - `test_review_id_is_the_same_after_a_clean_rebase` (R4)
@@ -166,3 +173,5 @@ Two things the checks don't cover:
 ## Review
 
 Reviewer: 8 findings (0 blockers, 4 majors, 4 nits), 2026-11-20
+
+After the build, `/code-review high` led to changes in R1, R3, R6, D2 and the new R15, at the author's word: the record is committed, a dirty tree is refused, whitespace counts, and the user's diff settings are pinned. Their tests: `test_review_refuses_uncommitted_changes` (R6), the `indentation` case of `test_review_id_changes_with_the_diff` (R3), and `test_review_id_ignores_the_users_diff_settings` (R15).
