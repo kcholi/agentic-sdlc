@@ -109,6 +109,8 @@ def gh(tmp_path: Path, monkeypatch):
 FAKE_HOOK_TOOL = r"""#!/bin/sh
 echo "$(basename "$0") $*" >> "$FAKE_TOOL_LOG"
 if [ -n "$FAKE_TOOL_FAIL" ]; then echo "boom from $(basename "$0")" >&2; exit 1; fi
+# What the tool would see as the repo's files, for tests of the intent-to-add marks.
+if [ -n "$FAKE_TOOL_FILES" ]; then git ls-files >> "$FAKE_TOOL_FILES"; fi
 # Stands in for the project's checks: each line of .fake-checks runs at the pre-push stage.
 case "$*" in *"--hook-stage pre-push"*)
   if [ -f .fake-checks ]; then

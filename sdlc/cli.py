@@ -283,10 +283,11 @@ def cmd_hooks(args: argparse.Namespace) -> int:
     checks = list(args.check or [])
     legacy = config.load(root).get("legacy_gates", [])
     moving = not checks and bool(legacy) and not (root / githooks.CONFIG).is_file()
-    report = githooks.install(root, legacy if moving else checks)
-    print(report)
-    if moving and "config: written" in report:
-        print("checks: taken from `gates` in .claude/sdlc.yaml; remove the key now")
+    try:
+        print(githooks.install(root, legacy if moving else checks))
+    finally:
+        if moving and (root / githooks.CONFIG).is_file():
+            print("checks: taken from `gates` in .claude/sdlc.yaml; remove the key now")
     return 0
 
 

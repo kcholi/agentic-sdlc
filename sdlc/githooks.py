@@ -214,10 +214,10 @@ def _set_rev(path: Path) -> bool:
     return True
 
 
-def _not_applied(checks: list[str]) -> list[str]:
+def _not_applied(checks: list[str], owner: str) -> list[str]:
     if not checks:
         return []
-    return ["The checks were not applied, since this config isn't sdlc's: add them yourself: " + "; ".join(checks)]
+    return [f"The checks were not applied, since {owner}: add them yourself: " + "; ".join(checks)]
 
 
 def _remove_old_first(folder: Path, old: list[str]) -> list[str]:
@@ -236,7 +236,7 @@ def find_tool() -> str | None:
 
 def own_hooks_only(text: str) -> bool:
     """Whether a config names no hooks besides sdlc's own two."""
-    ids = re.findall(r"""^\s*(?:-\s*)?id:\s*["']?([^\s"'#]+)""", text, re.MULTILINE)
+    ids = re.findall(r"""(?:^|[{,\s])id:\s*["']?([^\s"',}#]+)""", text, re.MULTILINE)
     return set(ids) <= set(IDS)
 
 
@@ -256,13 +256,16 @@ def install(root: Path, checks: list[str]) -> str:
             _repo_block(),
             *_remove_old_first(folder, old),
             "Then run `prek install --allow-missing-config` (or `pre-commit install --allow-missing-config`).",
-            *_not_applied(checks),
+            *_not_applied(checks, "this config isn't sdlc's"),
         ]
         return "\n".join(lines)
     other = other_setup(top)
     if other and not path.is_file():
         snippet = LEFTHOOK if other == "lefthook" else HUSKY
-        note = "".join(f"\n{line}" for line in [*_remove_old_first(folder, old), *_not_applied(checks)])
+        note = "".join(
+            f"\n{line}"
+            for line in [*_remove_old_first(folder, old), *_not_applied(checks, f"{other} runs this project's hooks")]
+        )
         return f"{other}: yours, unchanged. Add these lines:\n\n{snippet}\n{ON_PATH}{note}"
 
     if path.is_file() and checks:

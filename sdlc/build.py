@@ -58,12 +58,14 @@ def run_checks(root: Path) -> list[str]:
             "the checks run through prek or pre-commit, and neither is on the PATH. "
             "Install prek (`uv tool install prek`)."
         )
+    if githooks.own_hooks_only(config_path.read_text(encoding="utf-8")):
+        return ["sdlc: .pre-commit-config.yaml has no checks besides sdlc's own, so none were run."]
     # --all-files lists tracked files only: mark the untracked files intent-to-add for the run, so hooks
-    # that take names see a batch's new files, and take the marks off again after it.
-    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout.split("\0")
-    untracked = [path for path in untracked if path]
+    # that take names see a batch's new files, and take the marks off again after it. The paths go to git
+    # on stdin, so a large set can't overflow the argument list.
+    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout
     if untracked:
-        _git(root, "add", "--intent-to-add", "--", *untracked)
+        _pathspec(root, untracked, "add", "--intent-to-add")
     try:
         for stage in STAGES:
             ran = subprocess.run([tool, "run", "--all-files", "--hook-stage", stage], cwd=root,
@@ -73,10 +75,14 @@ def run_checks(root: Path) -> list[str]:
                 raise BuildError(f"the {stage} checks failed (`{tool} run --hook-stage {stage}`):\n{output}")
     finally:
         if untracked:
-            _git(root, "reset", "-q", "--", *untracked)
-    if githooks.own_hooks_only(config_path.read_text(encoding="utf-8")):
-        return ["sdlc: .pre-commit-config.yaml has no checks besides sdlc's own, so none were run."]
+            _pathspec(root, untracked, "reset", "-q")
     return []
+
+
+def _pathspec(root: Path, paths: str, *command: str) -> None:
+    """Run `git <command>` on NUL-separated paths given on stdin."""
+    subprocess.run(["git", *command, "--pathspec-from-file=-", "--pathspec-file-nul"], cwd=root, input=paths,
+                   capture_output=True, text=True, check=False)  # fmt: skip
 
 
 def _require_stage(data: dict, stage: str, what: str) -> None:

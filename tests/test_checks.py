@@ -48,13 +48,16 @@ def test_gates_in_the_settings_is_ignored_with_a_warning(repo: Path, with_config
 
 
 @pytest.mark.parametrize("tool", ["prek", "pre-commit"])
-def test_run_checks_runs_both_stages_with_the_tool(repo: Path, hook_tool, tool):
+def test_run_checks_runs_both_stages_with_the_tool(repo: Path, hook_tool, tool, monkeypatch, tmp_path: Path):
     log = hook_tool("pre-commit") if tool == "pre-commit" else hook_tool("prek", "pre-commit")
+    seen = tmp_path / "seen-files"
+    monkeypatch.setenv("FAKE_TOOL_FILES", str(seen))
     hook_config(repo)
     (repo / "new.py").write_text("x = 1\n")
     assert build.run_checks(repo) == []
     assert log.read_text().splitlines() == [run.format(t=tool) for run in RUNS]
-    assert git(repo, "ls-files", "new.py") == ""  # the intent-to-add mark is taken off after the run
+    assert "new.py" in seen.read_text().splitlines()  # the tool saw the new file during the run
+    assert git(repo, "ls-files", "new.py") == ""  # and the intent-to-add mark is taken off after it
 
 
 # R3
@@ -74,10 +77,11 @@ def test_a_failing_stage_stops_the_checks(repo: Path, hook_tool, monkeypatch):
 # R4
 
 
-def test_run_checks_needs_a_tool_and_a_config(repo: Path, hook_tool):
+def test_run_checks_needs_a_tool_and_a_config(repo: Path, hook_tool, monkeypatch):
     hook_tool()
     hook_config(repo)
-    if githooks.find_tool() is None:  # a system-wide pre-commit in /usr/bin would be found
+    with monkeypatch.context() as patched:  # a system-wide pre-commit in /usr/bin would be found
+        patched.setattr(githooks, "find_tool", lambda: None)
         with pytest.raises(build.BuildError, match="prek"):
             build.run_checks(repo)
 

@@ -485,3 +485,24 @@ def test_a_leftover_gates_list_is_not_said_to_move_when_nothing_is_written(repo:
 def test_own_hooks_only_sees_an_id_that_is_not_the_first_key():
     text = githooks.render([]) + "  - repo: local\n    hooks:\n      - name: tests\n        id: tests\n"
     assert not githooks.own_hooks_only(text)
+
+
+def test_the_not_applied_note_for_lefthook_names_lefthook(repo: Path, tools):
+    tools("prek")
+    (repo / "lefthook.yml").write_text("pre-commit: {}\n")
+    report = githooks.install(repo, ["npm test"])
+    assert "since lefthook runs this project's hooks" in report
+
+
+def test_own_hooks_only_sees_a_flow_style_id():
+    text = githooks.render([]) + "  - repo: local\n    hooks: [{id: lint, name: lint, entry: x, language: system}]\n"
+    assert not githooks.own_hooks_only(text)
+
+
+def test_the_moved_gates_are_named_even_when_no_tool_is_found(repo: Path, tools):
+    tools()
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "sdlc.yaml").write_text("gates:\n  - pnpm test\n")
+    result = run_sdlc("hooks", "install", cwd=repo)
+    assert result.returncode == 1
+    assert "remove the key now" in result.stdout
