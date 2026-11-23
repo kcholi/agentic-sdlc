@@ -379,7 +379,8 @@ def test_auto_accept_refuses_a_protected_file_in_disguise(feature: Path, files):
         "- **Files:** `src/a.py`\n- `src/*.py`",
         "- **Files:** `src/a.py`\n- **New:** `src/b.py`",
         "<!--\n- **Files:** `src/b.py`\n-->\n- **Files:** `src/a.py`",
-        "- **Files:** `src/a.py`\n\n<!-- ends with `-->`\n\n### Batch 2\n\n- **Files:** `outside/a.py`\n\n<!-- x -->",
+        "- **Files:** `src/a.py`\n- **Tests:** `t`\n\n<!-- `-->`\n\n"
+        "### Batch 2\n\n- **Files:** `outside/a.py`\n- **Tests:** `t`\n\n<!-- x -->",
         "- **Files:** `src/a.py`\n- x\n  ```\n### Batch 2\n\n- **Files:** `outside/a.py`\n\n  ```",
         "- **Files:** `src/a.py`\n\n```\n### Batch 2\n\n- **Files:** `linked/a.py`",
         "- **Files:** `src/a.py`\n\n<!-->\n\n### Batch 2\n\n- **Files:** `linked/a.py`\n\n<!-- x -->",
@@ -451,6 +452,8 @@ def test_recording_a_three_needs_no_lower(feature: Path):
         ("_hooks/x_", "hooks/**", True),
         ("git\\_hooks.py", "git_hooks.py", True),
         ("anything", "", False),
+        ("process.env.FOO", ".env", False),
+        ("`.env`", ".env", True),
         ("hooks/gate.py", "hooks/", True),
     ],
 )
@@ -483,3 +486,15 @@ def test_an_interrupt_after_the_commit_keeps_the_acceptance(feature: Path, monke
         accept.accept(repo, feature, "design", date="2026-11-23")
     assert status.load(feature)["stage"] == "build"
     assert git(repo, "status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        "Edits b.py\n\n<!--\n- **Files:** `src/a.py`\n-->",
+        "- **Files:** `src/a.py`\n- **Tests:** `t`\n\n<!-->\n\n[NEEDS DECISION] which?\n\n<!-- x -->",
+    ],
+)
+def test_auto_accept_refuses_what_only_hidden_text_satisfies(feature: Path, files):
+    ready(feature, REVIEW + design_text(files, review=""))
+    refused(feature, "design.md" if "NEEDS" in files else "files")

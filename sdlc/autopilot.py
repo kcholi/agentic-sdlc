@@ -84,9 +84,17 @@ def _entries(lines: list[str]) -> tuple[list[list[str]], int, bool]:
 def files(text: str) -> tuple[list[str], list[str]]:
     """The paths that the design's batches list, and why they can't be read for certain.
 
-    Lines in comments and code fences count too, so nothing can be hidden from this.
+    They are read twice, and both must be certain: once with the lines in comments and code fences,
+    so nothing is hidden from this, and once without, so a hidden entry can't stand in for a real one.
     """
-    entries, batches, matched = _entries(text.splitlines())
+    visible = [line for _, line in accept.source_lines(text)]
+    every, problems = _read(text.splitlines())
+    shown, more = _read(visible)
+    return list(dict.fromkeys(every + shown)), list(dict.fromkeys(problems + more))
+
+
+def _read(lines: list[str]) -> tuple[list[str], list[str]]:
+    entries, batches, matched = _entries(lines)
     if not batches:
         return [], ["the design has no `### Batch` heading to read files from"]
     problems = []
@@ -99,7 +107,7 @@ def files(text: str) -> tuple[list[str], list[str]]:
         if not spans or body.rstrip().endswith(",") or _SPAN.sub("", body).replace(",", "").strip():
             problems.append("the files can't be read: a `**Files:**` entry holds only paths in backticks and commas")
         out += spans
-    return out, list(dict.fromkeys(problems))
+    return out, problems
 
 
 def _forms(text: str) -> list[str]:
@@ -122,7 +130,7 @@ def mentions(text: str, pattern: str) -> bool:
         out += [re.escape(glob[end : part.start()]), _GLOB_FOR[part.group()]]
         end = part.end()
     out.append(re.escape(glob[end:]))
-    before = "(?<![a-z0-9])" if glob[0].isalnum() else ""
+    before = "(?<![a-z0-9])" if glob[0] not in "*?" else ""
     after = "(?![a-z0-9])" if glob[-1].isalnum() else ""
     found = re.compile(before + "".join(out) + after)
     return any(found.search(form) for form in _forms(text))
@@ -149,6 +157,8 @@ def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]
     text = (Path(folder) / "design.md").read_text(encoding="utf-8")
     if not accept.has_review(text):
         reasons.append(f"design.md has no `{accept.REVIEW_HEADING}` section with a `{accept.REVIEWER_LINE}` line")
+    if accept.MARKER in text:
+        reasons.append(f"design.md holds {accept.MARKER}")
     listed, problems = files(text)
     for pattern in cfg["protected_paths"]:
         if mentions(text, pattern):
@@ -163,6 +173,8 @@ def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]
         target = _resolved(Path(root), path) if plain else None
         if target is None or (Path(root) / path).is_dir():
             reasons.append(f"the files list `{name}`, which isn't a plain path to one file in the repo")
-        elif any(paths.matches_any(form.lower(), protected) for form in (path, target)):
-            reasons.append(f"`{path}` is, or leads to, a protected path: `{target}`")
+        elif paths.matches_any(path.lower(), protected):
+            reasons.append(f"`{path}` is a protected path")
+        elif paths.matches_any(target.lower(), protected):
+            reasons.append(f"`{path}` leads to a protected path, `{target}`")
     return reasons

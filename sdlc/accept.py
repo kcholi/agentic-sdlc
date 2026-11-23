@@ -69,8 +69,8 @@ def _closes_fence(line: str, fence: str) -> bool:
     )
 
 
-def _prose_lines(text: str) -> list[tuple[int, str]]:
-    """Each line outside fenced code, numbered from 1, without its inline code and HTML comments.
+def source_lines(text: str) -> list[tuple[int, str]]:
+    """Each line outside fenced code and comment blocks, numbered from 1, with its inline code.
 
     A fence closes only on the same character, at least as long, as the one that opened it.
     Code spans are removed before comments, so a `<!--` in code opens nothing. A comment that
@@ -92,11 +92,19 @@ def _prose_lines(text: str) -> list[tuple[int, str]]:
         elif _opens_fence(line):
             fence = _opens_fence(line)
             continue
-        line = _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
-        if _BLOCK_COMMENT.match(line):
+        if _BLOCK_COMMENT.match(_without_code(line)):
             commented, line = True, ""
         out.append((number, line))
     return out
+
+
+def _without_code(line: str) -> str:
+    return _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
+
+
+def _prose_lines(text: str) -> list[tuple[int, str]]:
+    """The source lines without their inline code and HTML comments."""
+    return [(number, _without_code(line)) for number, line in source_lines(text)]
 
 
 def open_decisions(text: str) -> list[int]:
@@ -177,14 +185,14 @@ def accept(
         status.set_stage(data, tiers.next_stage(tier, data["stage"]))
     before = (Path(folder) / status.FILE).read_bytes()
     head = _head(root)
-    status.save(folder, data)
     verb = "accept the changed" if changed else "accept the"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
     try:
+        status.save(folder, data)
         _commit(root, folder, [path.name, status.FILE], message, data["issue"])
     except BaseException:
         # Else the gate would be open with no acceptance commit, and accepting again refused.
-        if _head(root) != head:  # interrupted after the commit was made
+        if _head(root) not in ("", head):  # interrupted after the commit was made
             raise
         (Path(folder) / status.FILE).write_bytes(before)
         names = [str(Path(folder) / name) for name in (path.name, status.FILE)]
