@@ -1,0 +1,16 @@
+# sdlc's git hooks, for a project's .pre-commit-config.yaml (prek or pre-commit).
+# Under these tools the pre-push hook sees only the first ref of a push: see docs/features/24-hook-manifest/design.md.
+- id: sdlc-commit-msg
+  name: sdlc commit message
+  description: Add the ticket's Refs footer, then check the conventional form.
+  entry: bin/sdlc commit-msg
+  language: script
+  stages: [commit-msg]
+- id: sdlc-pre-push
+  name: sdlc pre-push
+  description: Refuse working commits, malformed commits and branches without a ticket.
+  entry: bin/sdlc pre-push
+  language: script
+  stages: [pre-push]
+  pass_filenames: false
+  always_run: true

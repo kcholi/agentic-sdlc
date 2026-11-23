@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import os
 import re
 import sys
 from pathlib import Path
@@ -202,11 +203,33 @@ FETCH_HINT = (
 )
 
 
+def _push_lines(root: Path) -> list[str]:
+    """Git's pre-push lines: from stdin, or, when it is empty, from the variables that prek and
+    pre-commit set instead. They pass no stdin, and only the first ref that has new commits."""
+    lines = [line for line in sys.stdin.read().splitlines() if line.strip()]
+    if lines:
+        return lines
+    local = os.environ.get("PRE_COMMIT_LOCAL_BRANCH")
+    remote = os.environ.get("PRE_COMMIT_REMOTE_BRANCH")
+    if not (local and remote):
+        # Not a push: `pre-commit run --hook-stage pre-push` names no branches. CI checks a PR's
+        # commits with `sdlc commit-check --range` instead.
+        return []
+    sha = os.environ.get("PRE_COMMIT_TO_REF") or commits._git(
+        root, "rev-parse", "-q", "--verify", f"{local}^{{commit}}"
+    )
+    if not sha:
+        raise UsageError(f"the pushed ref `{local}` doesn't resolve to a commit, so the push can't be checked")
+    # FROM_REF is the remote's old tip when the remote has the branch, and otherwise the parent of the
+    # first new commit. Either way, the remote has everything it reaches, so it serves as the old tip.
+    return [f"{local} {sha} {remote} {os.environ.get('PRE_COMMIT_FROM_REF') or commits.ZERO}"]
+
+
 def cmd_pre_push(args: argparse.Namespace) -> int:
     root = _root()
     cfg = config.load(root)
     problems = []
-    for line in sys.stdin.read().splitlines():
+    for line in _push_lines(root):
         parts = line.split()
         if len(parts) != 4:
             continue

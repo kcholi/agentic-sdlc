@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from sdlc import commits, config
-from tests.conftest import git
+from tests.conftest import clean_env, git
 
 ROOT = Path(__file__).resolve().parent.parent
 SDLC = ROOT / "bin" / "sdlc"
@@ -17,8 +17,12 @@ def cfg(**over):
     return out
 
 
-def sdlc(*args: str, cwd: Path, stdin: str = ""):
-    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True, text=True)
+def sdlc(*args: str, cwd: Path, stdin: str = "", env: dict[str, str] | None = None):
+    """Run sdlc. Inherited `PRE_COMMIT_*` variables are dropped, so a test run from a pre-push hook
+    doesn't judge the push that ran it; `env` adds the test's own."""
+    clean = clean_env()
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True,
+                          text=True, env={**clean, **(env or {})})  # fmt: skip
 
 
 @pytest.mark.parametrize(
@@ -796,3 +800,90 @@ def test_pre_push_of_head_under_another_ticket_is_refused_when_a_tag_has_its_nam
     result = sdlc("pre-push", cwd=repo, stdin=push_line("HEAD", head, "refs/heads/12-y"))
     assert result.returncode == 1
     assert "is being pushed as `12-y`" in result.stderr
+
+
+# #24: under prek and pre-commit, the hook gets no stdin, only PRE_COMMIT_* variables for one ref.
+
+
+def tool_env(local: str, remote: str, to_ref: str | None = None, from_ref: str | None = None) -> dict[str, str]:
+    env = {"PRE_COMMIT": "1", "PRE_COMMIT_LOCAL_BRANCH": local, "PRE_COMMIT_REMOTE_BRANCH": remote,
+           "PRE_COMMIT_REMOTE_NAME": "origin"}  # fmt: skip
+    if to_ref:
+        env["PRE_COMMIT_TO_REF"] = to_ref
+    if from_ref:
+        env["PRE_COMMIT_FROM_REF"] = from_ref
+    return env
+
+
+@pytest.mark.parametrize("problem", ["working commit", "bad form", "no ticket"])
+def test_pre_push_from_the_environment_judges_the_push(repo: Path, problem):
+    settings(repo, "require_ticket: true\n")
+    base = git(repo, "rev-parse", "main")
+    if problem == "no ticket":
+        name, head = "fix-wheels", branch_with_commit(repo, "fix-wheels")
+        expected = "/sdlc:triage"
+    elif problem == "bad form":
+        name, head = "11-x", branch_with_commit(repo, "11-x", "not conventional")
+        expected = "conventional"
+    else:
+        name = "11-x"
+        branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
+        head = commit(repo, "test: red\n\nWorking: red\nRefs: #11")
+        expected = "working commit"
+    ref = f"refs/heads/{name}"
+    result = sdlc("pre-push", cwd=repo, env=tool_env(ref, ref, head, base))
+    assert result.returncode == 1
+    assert expected in result.stderr
+
+
+def test_pre_push_from_the_environment_without_from_ref(feature: Path):
+    repo = feature.parents[2]
+    old = commit(repo, "an old bad message that a remote has")
+    git(repo, "update-ref", "refs/remotes/origin/34-build-mode", old)
+    head = commit(repo, "feat: a thing\n\nRefs: #34")
+    ref = "refs/heads/34-build-mode"
+    assert sdlc("pre-push", cwd=repo, env=tool_env(ref, ref, head)).returncode == 0
+    bad = commit(repo, "not conventional either")
+    result = sdlc("pre-push", cwd=repo, env=tool_env(ref, ref, bad))
+    assert result.returncode == 1
+    assert "not conventional either" in result.stderr
+
+
+def test_pre_push_from_the_environment_without_to_ref(feature: Path):
+    repo = feature.parents[2]
+    commit(repo, "test: red\n\nWorking: red\nRefs: #34")
+    ref = "refs/heads/34-build-mode"
+    result = sdlc("pre-push", cwd=repo, env=tool_env(ref, ref))
+    assert result.returncode == 1
+    assert "working commit" in result.stderr
+
+
+def test_pre_push_from_the_environment_refuses_a_ref_that_does_not_resolve(feature: Path):
+    repo = feature.parents[2]
+    result = sdlc("pre-push", cwd=repo, env=tool_env("refs/heads/no-such-branch", "refs/heads/34-build-mode"))
+    assert result.returncode == 1
+    assert "no-such-branch" in result.stderr
+
+
+def test_pre_push_from_the_environment_resolves_head(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "11-x", "feat: a thing\n\nRefs: #11")
+    result = sdlc("pre-push", cwd=repo, env=tool_env("HEAD", "refs/heads/12-y", head))
+    assert result.returncode == 1
+    assert "11-x" in result.stderr
+    assert "12-y" in result.stderr
+
+
+def test_pre_push_prefers_stdin_to_the_environment(feature: Path):
+    repo = feature.parents[2]
+    good = commit(repo, "feat: a thing\n\nRefs: #34")
+    bad = commit(repo, "test: red\n\nWorking: red\nRefs: #34")
+    ref = "refs/heads/34-build-mode"
+    line = push_line(ref, good, ref)
+    assert sdlc("pre-push", cwd=repo, stdin=line, env=tool_env(ref, ref, bad)).returncode == 0
+
+
+def test_pre_push_with_nothing_judges_nothing(feature: Path):
+    repo = feature.parents[2]
+    commit(repo, "test: red\n\nWorking: red\nRefs: #34")
+    assert sdlc("pre-push", cwd=repo).returncode == 0

@@ -1,0 +1,11 @@
+issue: "24"
+slug: hook-manifest
+tier: 2
+tier_reasons: ["blast radius 3: other projects' hook configs will name these hook ids, a published interface", "newness 3: a new surface, and a decision on how pre-push gets its refs when the tool doesn't pass stdin", "reversibility 3: once projects reference the hook ids, removing them breaks them", "scope: part 1 of 3; #49 (install through the config) and #50 (drop gates) were split out, and the CI format check was done by #23"]
+stage: done
+accepted:
+  design: {hash: 06515a9e6c0f7d46, date: 2026-11-23}
+build: {batch: 2, phase: green, failed: []}
+bypasses: []
+reviewed_patch: 0f78da2b8518a38870007fb246bfdfc1f1a56f03
+brief_url: null
