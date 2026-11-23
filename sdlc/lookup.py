@@ -37,9 +37,11 @@ def current_branch(cwd: Path) -> str | None:
 
     Not `rev-parse --abbrev-ref`: it prints `heads/34-x` when a tag is also named `34-x`.
     """
-    if _git(Path(cwd), "rev-parse", "-q", "--verify", "HEAD") is None:
+    ref = current_ref(cwd) or "HEAD"
+    # The full ref where there is one: a tag named `HEAD` would stand in for a branch with no commits.
+    if _git(Path(cwd), "rev-parse", "-q", "--verify", ref) is None:
         return None
-    return (current_ref(cwd) or "HEAD").removeprefix("refs/heads/")
+    return ref.removeprefix("refs/heads/")
 
 
 def current_ref(cwd: Path) -> str | None:

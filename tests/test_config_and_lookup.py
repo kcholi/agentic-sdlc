@@ -135,6 +135,12 @@ def test_a_detached_head_and_a_branch_with_no_commits(repo: Path, tmp_path: Path
     assert lookup.current_branch(fresh) is None
 
 
+def test_a_tag_named_head_does_not_stand_in_for_a_branch_with_no_commits(repo: Path):
+    git(repo, "update-ref", "refs/tags/HEAD", "HEAD")
+    git(repo, "symbolic-ref", "HEAD", "refs/heads/34-build-mode")
+    assert lookup.current_branch(repo) is None
+
+
 def test_locate_ties_branch_to_folder(feature: Path):
     repo = feature.parents[2]
     found = lookup.locate(repo)

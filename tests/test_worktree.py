@@ -370,10 +370,23 @@ def test_start_from_a_tag_still_works(repo: Path):
     assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "refs/tags/v1") != tip
 
 
-def test_start_does_not_take_a_local_branch_for_origin_main(tmp_path: Path, repo: Path):
-    stale_clone(tmp_path, repo)
+@pytest.mark.parametrize("mode", ["never", "always"])
+def test_start_does_not_take_a_local_branch_for_origin_main(tmp_path: Path, repo: Path, mode):
+    stale_clone(tmp_path, repo, settings=f"worktrees:\n  mode: {mode}\n")
     git(repo, "branch", "origin/main")
-    assert start(repo).returncode != 0
+    result = start(repo)
+    assert result.returncode != 0
+    assert "ambiguous" in result.stderr
+    assert made_nothing(repo)
+
+
+def test_start_does_not_take_a_branch_named_head_for_a_detached_head(repo: Path):
+    git(repo, "update-ref", "refs/heads/HEAD", "HEAD")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "chore: newer")
+    git(repo, "switch", "-q", "--detach")
+    result = start(repo, "--base", "HEAD")
+    assert result.returncode != 0
+    assert "ambiguous" in result.stderr
     assert made_nothing(repo)
 
 

@@ -64,18 +64,23 @@ def path_for(root: Path, cfg: dict[str, Any], branch: str) -> Path:
     return Path(os.path.normpath(main / parent)) / branch
 
 
+def _ref_exists(root: Path, ref: str) -> bool:
+    return _git(root, "rev-parse", "--verify", "--quiet", ref).returncode == 0
+
+
 def branch_exists(root: Path, branch: str) -> bool:
-    return _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0
+    return _ref_exists(root, f"refs/heads/{branch}")
 
 
 def _start_ref(root: Path, base: str) -> str:
     """What to give git for a base: the branch in full, as a tag may share its name.
 
     A name that is also a remote-tracking branch, such as `origin/main`, is left as it is, so a local
-    branch of that name never stands in for it.
+    branch of that name never stands in for it. Nor does a branch named `HEAD` for a detached `HEAD`.
     """
-    remote = _git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/{base}").returncode == 0
-    return f"refs/heads/{base}" if branch_exists(root, base) and not remote else base
+    if base == "HEAD" or not branch_exists(root, base) or _ref_exists(root, f"refs/remotes/{base}"):
+        return base
+    return f"refs/heads/{base}"
 
 
 def create(root: Path, cfg: dict[str, Any], branch: str, base: str) -> Path:
