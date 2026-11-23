@@ -411,13 +411,18 @@ def test_ship_refuses_an_untracked_pr_body_in_the_repo(feature: Path, gh):
     assert gh() == []
 
 
-def test_ship_refuses_a_pr_body_it_cannot_read(feature: Path, gh):
+@pytest.mark.parametrize("content", [None, b"\xff\xfeb\x00"], ids=["missing", "not utf-8"])
+def test_ship_refuses_a_pr_body_it_cannot_read(feature: Path, gh, tmp_path_factory, content):
     repo = at_review(feature)
+    body = tmp_path_factory.mktemp("body") / "pr-body.md"
+    if content is not None:
+        body.write_bytes(content)
     (feature / "summary.md").write_text("# Summary\n")
     head = git(repo, "rev-parse", "HEAD")
-    result = sdlc("ship", "--pr-body", "missing.md", "--no-push", cwd=repo)
+    result = sdlc("ship", "--pr-body", str(body), "--no-push", cwd=repo)
     assert result.returncode == 1
-    assert "missing.md" in result.stderr
+    assert "pr-body.md" in result.stderr
+    assert "can't be read" in result.stderr
     assert "Traceback" not in result.stderr
     assert status.load(feature)["stage"] == "review"
     assert git(repo, "rev-parse", "HEAD") == head

@@ -16,7 +16,8 @@ SDLC = ROOT / "bin" / "sdlc"
 FOLDER = "docs/features/34-x"
 DIFF_FLAGS = ["--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
               "--src-prefix=a/", "--dst-prefix=b/", "--unified=3", "--diff-algorithm=myers",
-              "--no-indent-heuristic", "--inter-hunk-context=0", "--submodule=short"]  # fmt: skip
+              "--no-indent-heuristic", "--inter-hunk-context=0", "--submodule=short",
+              "--ignore-submodules=none"]  # fmt: skip
 
 
 def sdlc(*args: str, cwd: Path):
@@ -589,17 +590,55 @@ def test_uncommitted_lists_a_worktree_rename_once(repo: Path):
     assert review.uncommitted(repo, repo / FOLDER) == ["new.py"]
 
 
-def test_uncommitted_lists_a_submodule_that_settings_hide(repo: Path, tmp_path: Path):
+def hidden_submodule(repo: Path, tmp_path: Path) -> Path:
+    """A committed submodule `sub`, whose changes the settings hide."""
     sub = tmp_path / "sub-origin"
     sub.mkdir()
     git(sub, "init", "-q")
     (sub / "lib.py").write_text("x = 1\n")
     git(sub, "add", ".")
-    git(sub, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "-m", "chore: lib")
+    commit_in(sub)
     git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub), "sub")
     git(repo, "commit", "-q", "-m", "chore: a submodule")
     git(repo, "config", "diff.ignoreSubmodules", "all")
     git(repo, "config", "submodule.sub.ignore", "all")
+    return repo / "sub"
+
+
+def commit_in(sub: Path) -> None:
+    git(sub, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-qam", "chore: lib")
+
+
+def test_uncommitted_lists_a_submodule_that_settings_hide(repo: Path, tmp_path: Path):
+    sub = hidden_submodule(repo, tmp_path)
     assert review.uncommitted(repo, repo / FOLDER) == []
-    (repo / "sub" / "lib.py").write_text("x = 2\n")
-    assert review.uncommitted(repo, repo / FOLDER) == ["sub"]
+    (sub / "lib.py").write_text("x = 2\n")
+    assert review.uncommitted(repo, repo / FOLDER) == ["sub"]  # modified content
+    commit_in(sub)
+    assert review.uncommitted(repo, repo / FOLDER) == ["sub"]  # a moved commit
+
+
+def test_uncommitted_leaves_out_a_submodules_untracked_files(repo: Path, tmp_path: Path):
+    """The superproject can neither commit nor ignore them."""
+    sub = hidden_submodule(repo, tmp_path)
+    (sub / "build.out").write_text("artifact\n")
+    assert review.uncommitted(repo, repo / FOLDER) == []
+
+
+def test_ship_refuses_a_hidden_submodule_bump_after_the_review(repo: Path, gh, tmp_path: Path):
+    settings(repo)
+    sub = hidden_submodule(repo, tmp_path)
+    folder = ticket(repo)
+    change(repo, "src.py")
+    ok("review", cwd=repo)
+    (folder / "summary.md").write_text("# Summary\n")
+    (sub / "lib.py").write_text("x = 2\n")
+    commit_in(sub)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert ": sub. " in result.stderr
+    git(repo, "add", "sub")
+    git(repo, "commit", "-q", "-m", "feat: bump\n\nRefs: #34")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1, result.stdout
+    assert "the diff changed since the code review" in result.stderr
