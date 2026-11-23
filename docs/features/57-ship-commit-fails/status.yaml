@@ -1,0 +1,12 @@
+issue: "57"
+slug: ship-commit-fails
+tier: 1
+tier_reasons: ["blast radius 1: only the error path in cmd_ship, behind the same command", "newness 1: corrects existing behaviour, as accept and build.green already do", "reversibility 1: a revert undoes it"]
+scores: [1, 1, 1]
+autopilot: true
+stage: design
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
