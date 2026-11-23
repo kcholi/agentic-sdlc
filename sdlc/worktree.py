@@ -68,13 +68,23 @@ def branch_exists(root: Path, branch: str) -> bool:
     return _git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0
 
 
+def _start_ref(root: Path, base: str) -> str:
+    """What to give git for a base: the branch in full, as a tag may share its name.
+
+    A name that is also a remote-tracking branch, such as `origin/main`, is left as it is, so a local
+    branch of that name never stands in for it.
+    """
+    remote = _git(root, "rev-parse", "--verify", "--quiet", f"refs/remotes/{base}").returncode == 0
+    return f"refs/heads/{base}" if branch_exists(root, base) and not remote else base
+
+
 def create(root: Path, cfg: dict[str, Any], branch: str, base: str) -> Path:
     """Make the branch in a new worktree and run the project's setup commands there."""
     if branch_exists(root, branch):
         raise WorktreeError(f"the branch `{branch}` already exists")
     path = path_for(root, cfg, branch)
     path.parent.mkdir(parents=True, exist_ok=True)
-    added = _git(root, "worktree", "add", "-q", "--no-track", "-b", branch, str(path), base)
+    added = _git(root, "worktree", "add", "-q", "--no-track", "-b", branch, str(path), _start_ref(root, base))
     if added.returncode != 0:
         raise WorktreeError(f"`git worktree add` failed: {added.stderr.strip()}")
     main = main_root(root)
@@ -94,9 +104,10 @@ def create(root: Path, cfg: dict[str, Any], branch: str, base: str) -> Path:
 def create_branch(root: Path, branch: str, base: str) -> None:
     if branch_exists(root, branch):
         raise WorktreeError(f"the branch `{branch}` already exists")
-    switched = _git(root, "switch", "-q", "--no-track", "-c", branch, base)
+    start = _start_ref(root, base)
+    switched = _git(root, "switch", "-q", "--no-track", "-c", branch, start)
     if switched.returncode != 0:
-        raise WorktreeError(f"`git switch --no-track -c {branch} {base}` failed: {switched.stderr.strip()}")
+        raise WorktreeError(f"`git switch --no-track -c {branch} {start}` failed: {switched.stderr.strip()}")
 
 
 def default_base(root: Path) -> str:

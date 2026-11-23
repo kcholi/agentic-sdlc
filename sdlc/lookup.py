@@ -33,8 +33,13 @@ def _git(cwd: Path, *args: str) -> str | None:
 
 
 def current_branch(cwd: Path) -> str | None:
-    """The branch's name, `HEAD` when detached, or None outside a repo."""
-    return _git(Path(cwd), "rev-parse", "--abbrev-ref", "HEAD")
+    """The branch's name, `HEAD` when detached, or None outside a repo or with no commits.
+
+    Not `rev-parse --abbrev-ref`: it prints `heads/34-x` when a tag is also named `34-x`.
+    """
+    if _git(Path(cwd), "rev-parse", "-q", "--verify", "HEAD") is None:
+        return None
+    return (current_ref(cwd) or "HEAD").removeprefix("refs/heads/")
 
 
 def current_ref(cwd: Path) -> str | None:

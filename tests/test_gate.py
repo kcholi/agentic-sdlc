@@ -65,6 +65,13 @@ def test_tier_zero_is_never_blocked(feature: Path, stage):
     assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
 
 
+def test_a_tag_with_the_branchs_name_does_not_open_the_gate(feature: Path):
+    repo = feature.parents[2]
+    put(feature, 2, "design")
+    git(repo, "tag", "34-build-mode")
+    assert gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+
+
 def test_the_feature_folder_is_always_open(feature: Path):
     repo = feature.parents[2]
     put(feature, 2, "design")

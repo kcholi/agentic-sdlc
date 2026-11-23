@@ -499,7 +499,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
     branch = lookup.current_branch(root)
     if not args.no_push:
         made = accept._head(root)  # before the push: a hook or another session may move HEAD during it
-        pushed = build._git(root, "push", "-q", "-u", "origin", branch)
+        pushed = build._git(root, "push", "-q", "-u", "origin", f"refs/heads/{branch}")
         if pushed.returncode != 0:
             # A pre-push hook's report is on stdout, and git's own error on stderr.
             failure = "\n".join(text for text in (pushed.stdout.strip(), pushed.stderr.strip()) if text)

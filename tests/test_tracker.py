@@ -1,8 +1,14 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from sdlc import config, tracker
+from tests.conftest import git
+
+ROOT = Path(__file__).resolve().parent.parent
+SDLC = ROOT / "bin" / "sdlc"
 
 
 def cfg(**over):
@@ -68,6 +74,20 @@ def test_a_draft_pr_links_the_issue(gh, tmp_path: Path):
 def test_a_pr_is_merged_only_when_github_says_so(gh, tmp_path: Path, monkeypatch, state, merged):
     monkeypatch.setenv("FAKE_PR_STATE", state)
     assert tracker.get(cfg(), tmp_path).pr_merged("34-build-mode") is merged
+
+
+def test_pr_names_the_branch_plainly_when_a_tag_shares_its_name(gh, repo: Path):
+    git(repo, "switch", "-q", "-c", "34-build-mode")
+    git(repo, "tag", "34-build-mode")
+    ran = subprocess.run(
+        [sys.executable, str(SDLC), "pr", "--title", "Build mode", "--issue", "34"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    assert ran.returncode == 0, ran.stderr
+    call = gh()[0]
+    assert call[call.index("--head") + 1] == "34-build-mode"
 
 
 def test_marking_a_pr_ready(gh, tmp_path: Path):
