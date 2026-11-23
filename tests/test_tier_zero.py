@@ -162,6 +162,29 @@ def test_ship_at_tier_zero_refuses_a_failing_gate(repo: Path, gh):
     assert gh() == []
 
 
+@pytest.mark.parametrize("kind", ["untracked", "modified", "staged", "deleted"])
+def test_ship_at_tier_zero_refuses_uncommitted_changes(repo: Path, gh, hook_tool, kind):
+    log = hook_tool("prek")
+    folder = tier_zero(repo)
+    to_review(folder)
+    name = "fix.txt" if kind == "untracked" else "README.md"
+    if kind == "deleted":
+        (repo / name).unlink()
+    else:
+        (repo / name).write_text("not committed\n")
+    if kind == "staged":
+        git(repo, "add", name)
+    head, before = git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1, result.stdout
+    assert f": {name}. " in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert git(repo, "status", "--porcelain") == before
+    assert status.load(folder)["stage"] == "review"
+    assert not log.exists() or log.read_text() == ""
+    assert gh() == []
+
+
 def test_retier_raises_a_tier_zero_ticket_to_design(repo: Path):
     folder = tier_zero(repo)
     out = ok("retier", "--tier", "1", "--reason", "it grew", cwd=repo)

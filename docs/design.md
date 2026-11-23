@@ -152,6 +152,7 @@ The plan lists files and tests, not steps. It doesn't write the code out. The bu
 - It runs the code review for the tier, fixes what is right, and runs one re-review of the fix diff.
 - It writes `summary.md`: what was built, the departures collected from the commits, and flags.
 - It fills in the PR template, marks the PR ready, and sets the stage to done in that last commit.
+- It refuses, at every tier, while there are uncommitted changes outside the ticket's folder: the checks run on the working tree, and only what is committed is pushed.
 
 If the work is in a worktree, it says how to remove it once the PR merges.
 

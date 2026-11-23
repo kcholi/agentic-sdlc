@@ -50,7 +50,7 @@ Keep each declined finding and its reason for the summary and the PR. At tier 0,
 
 ## 3. Write the PR's description
 
-Write it to a file outside the repo's tracked files, such as `.sdlc/pr-body.md`. Use the project's PR template if it has one (`.github/pull_request_template.md`); its headings are:
+Write it to a file that git ignores, such as `.sdlc/pr-body.md`, or outside the repo: an untracked file makes `sdlc ship` refuse. Use the project's PR template if it has one (`.github/pull_request_template.md`); its headings are:
 
 - **`Closes #<issue>`** on the first line.
 - **What changed:** from the summary, or at tier 0 from the issue and `git log` of the branch.
@@ -68,7 +68,9 @@ It refuses, and says why, when:
 
 - a check fails, or prek and pre-commit are both missing, or there is no `.pre-commit-config.yaml`;
 - an accepted document has changed since it was accepted;
-- the branch still holds a working commit;
+- the branch still holds a working commit. `sdlc tidy` folds everything uncommitted in with it, so look at `git status` first and ask the author about anything that isn't the ticket's;
+- at every tier, there are uncommitted changes outside the ticket's folder: staged, unstaged or untracked. Commit the ones that belong to the ticket. Ask the author about any this session didn't make, and never delete or revert them: the author may want them ignored, moved out of the repo or stashed. Ask too about files that the checks leave behind, which are usually best ignored. A submodule's changes are committed inside it first, then its new commit in this repo. At tiers 1 and 2, what you commit needs section 1a's review, then `sdlc review` again;
+- the file given as `--pr-body` can't be read;
 - at tiers 1 and 2, the code review isn't recorded, or the diff changed since it was. Run section 1a's review on what changed, then `sdlc review`.
 
 Fix the cause and run it again.

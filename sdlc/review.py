@@ -16,7 +16,7 @@ TIMEOUT = 30
 DIFF_FLAGS = (
     "--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
     "--src-prefix=a/", "--dst-prefix=b/", "--unified=3", "--diff-algorithm=myers",
-    "--no-indent-heuristic", "--inter-hunk-context=0", "--submodule=short",
+    "--no-indent-heuristic", "--inter-hunk-context=0", "--submodule=short", "--ignore-submodules=none",
 )  # fmt: skip
 NO_BASE = (
     "no base branch to diff against: main, master or origin/HEAD. If the remote has another "
@@ -68,7 +68,11 @@ def _outside(root: Path, folder: Path) -> list[str]:
 
 
 def _changed(root: Path, *pathspec: str) -> list[str]:
-    listed = _run(root, "status", "--porcelain", "-z", "--untracked-files=all", *pathspec)
+    # A setting must not hide a submodule's edits or moved commit. Its untracked files are left out:
+    # the superproject can neither commit nor ignore them.
+    listed = _run(
+        root, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=untracked", *pathspec
+    )
     if listed.returncode != 0:
         raise _failed("`git status`", listed)
     entries = iter(listed.stdout.decode(errors="replace").split("\0"))
@@ -77,8 +81,8 @@ def _changed(root: Path, *pathspec: str) -> list[str]:
         if not entry:
             continue
         paths.append(entry[3:])
-        if entry[0] in "RC":
-            next(entries, None)  # a rename or copy's old path follows its new one
+        if entry[0] in "RC" or entry[1] in "RC":
+            next(entries, None)  # a rename or copy's old path follows its new one, whichever column says so
     return paths
 
 
