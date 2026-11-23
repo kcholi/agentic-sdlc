@@ -20,9 +20,6 @@ protected_paths: []
 # Where the tests are.
 test_globs: ["**/tests/**"]
 
-# Commands that must pass at the end of each build batch, in order.
-gates: []
-
 # Rules that raise a ticket's tier. They never lower it.
 #   - {paths: ["src/schemas/**"], min_tier: 2}
 #   - {needs_adr: true, min_tier: 2}

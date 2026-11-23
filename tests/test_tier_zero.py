@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from sdlc import gate, status
-from tests.conftest import git
+from tests.conftest import git, hook_config
 
 ROOT = Path(__file__).resolve().parent.parent
 SDLC = ROOT / "bin" / "sdlc"
@@ -33,11 +33,17 @@ def working(repo: Path, name: str) -> None:
     git(repo, "commit", "-q", "-m", f"test: wip {name}\n\nWorking: wip\nRefs: #34")
 
 
+@pytest.fixture(autouse=True)
+def _hook_tool(hook_tool):
+    hook_tool("prek")
+
+
 def tier_zero(repo: Path, gates: list[str] | None = None) -> Path:
     """The repo on branch 34-typo, started at tier 0, with its status file committed."""
     (repo / ".claude").mkdir(exist_ok=True)
-    lines = "".join(f"  - {gate}\n" for gate in gates or ["true"])
-    (repo / ".claude" / "sdlc.yaml").write_text(f"gates:\n{lines}")
+    (repo / ".claude" / "sdlc.yaml").write_text("")
+    (repo / ".fake-checks").write_text("".join(f"{gate}\n" for gate in gates or ["true"]))
+    hook_config(repo)
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "chore: settings")
     ok("start", "--ticket", "34", "--slug", "typo", "--tier", "0", "--reason", "a typo", cwd=repo)
@@ -114,7 +120,7 @@ def test_ship_at_tier_zero_needs_no_summary(repo: Path, gh, tmp_path_factory):
     files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
     assert files == ["docs/features/34-typo/status.yaml"]
     assert ["pr", "ready", "34-typo"] in gh()
-    assert "shipped: the gates pass, and the PR is ready for the author" in out
+    assert "shipped: the checks pass, and the PR is ready for the author" in out
     assert "summary" not in out
     assert git(repo, "status", "--porcelain") == ""
 

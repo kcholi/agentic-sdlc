@@ -280,7 +280,12 @@ def cmd_hooks(args: argparse.Namespace) -> int:
     if args.action == "status":
         print(githooks.state(root))
         return 0
-    print(githooks.install(root, config.load(root)["gates"]))
+    checks, given = list(args.check or []), bool(args.check)
+    legacy = config.load(root).get("legacy_gates", [])
+    if not given and legacy and not (root / githooks.CONFIG).is_file():
+        checks = legacy
+        print("checks: taken from `gates` in .claude/sdlc.yaml; remove the key now")
+    print(githooks.install(root, checks, given=given))
     return 0
 
 
@@ -355,7 +360,7 @@ def cmd_batch(args: argparse.Namespace) -> int:
     for note in notes:
         print(note, file=sys.stderr)
     data = status.load(folder)
-    print(f"batch {args.batch} is green: the gates pass, and it is one commit "
+    print(f"batch {args.batch} is green: the checks pass, and it is one commit "
           f"({folded} working commit(s) folded in).")  # fmt: skip
     print(f"stage: {data['stage']}")
     if args.last:
@@ -416,7 +421,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
         raise UsageError("the branch still has a working commit. Fold it with `sdlc tidy`.")
     if data["tier"] != 0:
         _check_review(root, folder, data)
-    for note in build.run_gates(root, cfg):
+    for note in build.run_checks(root):
         print(note, file=sys.stderr)
 
     status.set_stage(data, "done")
@@ -440,9 +445,9 @@ def cmd_ship(args: argparse.Namespace) -> int:
         print(f"sdlc: GitHub wasn't updated ({error}). Mark the PR ready by hand.",
               file=sys.stderr)  # fmt: skip
     if has_summary:
-        print("shipped: the gates pass, the summary is committed, and the PR is ready for the author")
+        print("shipped: the checks pass, the summary is committed, and the PR is ready for the author")
     else:
-        print("shipped: the gates pass, and the PR is ready for the author")
+        print("shipped: the checks pass, and the PR is ready for the author")
     print(f"stage: {data['stage']}")
     return 0
 
@@ -558,6 +563,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = add("hooks", cmd_hooks, "install git's hooks, or say whether they are installed")
     sub.add_argument("action", choices=["install", "status"])
+    sub.add_argument("--check", action="append", help="a check command for a new hook config; repeatable")
 
     sub = add("issue", cmd_issue, "create or read a ticket")
     sub.add_argument("action", choices=["create", "view"])
@@ -574,7 +580,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="design, or a legacy document to accept again after a change",
     )  # fmt: skip
 
-    sub = add("batch", cmd_batch, "a build batch: record red tests, or pass the gates and commit")
+    sub = add("batch", cmd_batch, "a build batch: record red tests, or pass the checks and commit")
     sub.add_argument("action", choices=["red", "green"])
     sub.add_argument("--batch", type=int, required=True)
     sub.add_argument("--test", action="append", help="a command that runs one new test")
@@ -589,7 +595,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     add("review", cmd_review, "record that the code review covered the branch's current diff")
 
-    sub = add("ship", cmd_ship, "close the review stage: gates, summary, PR ready")
+    sub = add("ship", cmd_ship, "close the review stage: checks, summary, PR ready")
     sub.add_argument("--pr-body", help="a file with the PR's description")
     sub.add_argument("--no-push", action="store_true")
 

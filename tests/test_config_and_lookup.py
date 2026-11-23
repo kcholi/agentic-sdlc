@@ -17,7 +17,8 @@ def test_a_project_with_no_file_gets_the_defaults(tmp_path: Path):
     assert cfg["ticket_pattern"] == r"\d+"
     assert cfg["features_dir"] == "docs/features"
     assert cfg["open_paths"] == ["docs/**"]
-    assert cfg["gates"] == []
+    assert "gates" not in cfg
+    assert "legacy_gates" not in cfg
     assert cfg["tier_rules"] == []
     assert cfg["worktrees"] == {"mode": "never", "dir": "../{repo}-worktrees", "setup": []}
     assert cfg["mutation"] == {"ci_only": False, "tools": []}
@@ -56,7 +57,7 @@ def test_a_ticket_pattern_that_is_not_a_regex_is_refused(tmp_path: Path):
 
 
 def test_a_file_outside_the_simple_form_is_refused(tmp_path: Path):
-    write_config(tmp_path, "gates: |\n  pnpm lint\n")
+    write_config(tmp_path, "test_globs: |\n  tests/**\n")
     with pytest.raises(config.ConfigError):
         config.load(tmp_path)
 
@@ -143,7 +144,7 @@ def test_locate_on_main_has_no_ticket(repo: Path):
 
 def test_a_gate_named_true_is_a_command_not_a_yes(tmp_path: Path):
     write_config(tmp_path, "gates:\n  - true\n  - false\n  - 42\n")
-    assert config.load(tmp_path)["gates"] == ["true", "false", "42"]
+    assert config.load(tmp_path)["legacy_gates"] == ["true", "false", "42"]
 
 
 def test_the_two_ticket_settings_default_to_off_and_empty(tmp_path: Path):

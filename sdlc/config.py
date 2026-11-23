@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,6 @@ DEFAULTS: dict[str, Any] = {
     "open_paths": ["docs/**"],
     "protected_paths": [],
     "test_globs": ["**/tests/**"],
-    "gates": [],
     "tier_rules": [],
     "breaking_paths": [],
     "worktrees": {"mode": "never", "dir": "../{repo}-worktrees", "setup": []},
@@ -29,14 +29,32 @@ DEFAULTS: dict[str, Any] = {
     "exempt_branches": [],
 }
 LISTS = (
-    "open_paths", "protected_paths", "test_globs", "gates", "tier_rules", "breaking_paths",
+    "open_paths", "protected_paths", "test_globs", "tier_rules", "breaking_paths",
     "exempt_branches",
 )  # fmt: skip
 NESTED = ("worktrees", "mutation")
+# Removed in #50: the checks run from .pre-commit-config.yaml. Kept only for `sdlc hooks install` to move.
+LEGACY = "gates"
+_warned = False
 
 
 class ConfigError(ValueError):
     """The project's settings file can't be used as it is."""
+
+
+def _warn_legacy(root: Path) -> None:
+    global _warned
+    if _warned:
+        return
+    _warned = True
+    if (Path(root) / ".pre-commit-config.yaml").is_file():
+        advice = (
+            "the checks run from .pre-commit-config.yaml. Add any that are missing there as `repo: local` "
+            "hooks, then remove the key."
+        )
+    else:
+        advice = "run `sdlc hooks install`, which moves them into .pre-commit-config.yaml, then remove the key."
+    print(f"sdlc: `gates` in .claude/sdlc.yaml is no longer read: {advice}", file=sys.stderr)
 
 
 def load(root: Path) -> dict[str, Any]:
@@ -49,6 +67,12 @@ def load(root: Path) -> dict[str, Any]:
     except yamlish.YamlishError as error:
         raise ConfigError(f"{path}: {error}") from error
     for key, value in raw.items():
+        if key == LEGACY:
+            if value is not None and not isinstance(value, list):
+                raise ConfigError(f"{path}: `{key}` must be a list")
+            cfg["legacy_gates"] = [_command(item) for item in value or []]
+            _warn_legacy(root)
+            continue
         if key not in DEFAULTS:
             raise ConfigError(f"{path}: `{key}` is not a setting. Settings: {sorted(DEFAULTS)}")
         if key in NESTED:
@@ -69,7 +93,6 @@ def load(root: Path) -> dict[str, Any]:
             cfg[key] = value or {}
         else:
             cfg[key] = value
-    cfg["gates"] = [_command(item) for item in cfg["gates"]]
     cfg["worktrees"]["setup"] = [_command(item) for item in cfg["worktrees"]["setup"] or []]
     _validate(cfg, path)
     return cfg

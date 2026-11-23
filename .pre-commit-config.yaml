@@ -1,0 +1,39 @@
+# This repo is sdlc itself, so its own hooks run from this checkout (local scripts), not from a release
+# tag. No sdlc marker: `sdlc hooks install` leaves this file alone. See docs/features/50-drop-gates.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+repos:
+  - repo: local
+    hooks:
+      - id: sdlc-commit-msg
+        name: sdlc commit message
+        entry: bin/sdlc commit-msg
+        language: script
+        stages: [commit-msg]
+      - id: sdlc-pre-push
+        name: sdlc pre-push
+        entry: bin/sdlc pre-push
+        language: script
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true
+      - id: ruff-check
+        name: uv run ruff check
+        entry: uv run ruff check
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true
+      - id: ruff-format
+        name: uv run ruff format --check
+        entry: uv run ruff format --check
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true
+      - id: pytest
+        name: uv run pytest -q
+        entry: uv run pytest -q
+        language: system
+        stages: [pre-push]
+        pass_filenames: false
+        always_run: true

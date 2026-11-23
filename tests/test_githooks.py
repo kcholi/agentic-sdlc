@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import stat
 from pathlib import Path
 
@@ -34,7 +35,7 @@ def tools(tmp_path: Path, monkeypatch):
     bin_dir = tmp_path / "fake-tools"
     bin_dir.mkdir()
     monkeypatch.setenv("FAKE_TOOL_LOG", str(log))
-    git_dir = str(Path(os.popen("command -v git").read().strip()).parent)
+    git_dir = str(Path(shutil.which("git")).parent)
 
     def use(*names: str) -> Path:
         for name in names:
@@ -89,8 +90,8 @@ def ours(rev: str) -> str:
 
 def test_rev_and_repo_come_from_the_plugin_manifest():
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
-    assert manifest["version"] == "0.3.0"
-    assert githooks.REV == "v0.3.0"
+    assert manifest["version"] == "0.4.0"
+    assert githooks.REV == "v0.4.0"
     assert githooks.HOOKS_REPO == manifest["repository"] == "https://github.com/kcholi/agentic-sdlc"
 
 
@@ -109,7 +110,7 @@ def test_install_writes_the_config(repo: Path, tools, gates):
     assert "      - id: sdlc-pre-push\n" in text
     assert text.count("repo: local") == (1 if gates else 0)
     for number in range(1, len(gates) + 1):
-        assert f"id: gate-{number}" in text
+        assert f"id: check-{number}" in text
     assert text.count("entry: sh\n") == len(gates)
     assert text.count("stages: [pre-push]") == len(gates)
     assert text.count("language: system") == len(gates)
@@ -424,3 +425,40 @@ def test_a_repo_url_with_a_trailing_slash_is_sdlcs(repo: Path, tools):
     config(repo).write_text(text)
     githooks.install(repo, [])
     assert f"rev: {githooks.REV}" in config(repo).read_text()
+
+
+# #50 R7: the checks come as --check flags, or from a leftover `gates` when there is no config.
+
+SDLC = ROOT / "bin" / "sdlc"
+
+
+def run_sdlc(*args: str, cwd: Path):
+    import subprocess
+    import sys
+
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
+
+
+def test_install_writes_the_checks_it_is_given(repo: Path, tools):
+    tools("prek")
+    result = run_sdlc("hooks", "install", "--check", "uv run ruff check", "--check", "uv run pytest -q", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    text = config(repo).read_text()
+    assert "id: check-1" in text and "id: check-2" in text
+    assert 'args: ["-c", "uv run ruff check"]' in text
+    assert "gate-" not in text
+
+    again = run_sdlc("hooks", "install", "--check", "make lint", cwd=repo)
+    assert again.returncode == 0, again.stderr
+    assert "--check was not applied" in again.stdout
+    assert "make lint" not in config(repo).read_text()
+
+
+def test_install_takes_a_leftover_gates_list_when_there_is_no_config(repo: Path, tools):
+    tools("prek")
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "sdlc.yaml").write_text("gates:\n  - uv run pytest -q\n")
+    result = run_sdlc("hooks", "install", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert 'args: ["-c", "uv run pytest -q"]' in config(repo).read_text()
+    assert "taken from `gates`" in result.stdout

@@ -5,7 +5,7 @@ tier_reasons: ["blast radius 3: removes a settings key every project has, and ch
 stage: build
 accepted:
   design: {hash: 0d636ff9c45e0483, date: 2026-11-23}
-build: {}
+build: {batch: 1, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null
