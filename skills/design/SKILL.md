@@ -100,7 +100,7 @@ Leave out the `Declined` list when nothing was declined. Don't list the fixed fi
 **In autopilot,** first score the work again by the triage skill's rubric, now that the document says what will change. If a score rose, record it: `sdlc retier --tier <the higher of the current tier and the tier the scores give> --scores <B,N,R> --reason "<why>"`. Never lower a score, or use `--lower`, without the author's word. If the tier must rise, that is a stop: ask the author before recording it. Then run `sdlc accept design --auto`:
 
 - If it accepts, push the branch, tell the author in a few lines what the design decided and what the review changed, and run `sdlc:next` with the Skill tool.
-- If it refuses because the files can't be read, write each batch's `**Files:**` entry as plain paths in backticks and run it again. Don't leave a file out to get past a refusal.
+- If it refuses because the files can't be read, write each batch's `**Files:**` entry as plain paths in backticks and run it again. Don't leave a file out, or reword the document, to get past a refusal.
 - If it refuses for any other reason, show the author the reasons and go on below, as with autopilot off. Once they accept, push and run `sdlc:next`.
 
 With autopilot off:

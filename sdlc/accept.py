@@ -182,9 +182,11 @@ def accept(
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
     try:
         _commit(root, folder, [path.name, status.FILE], message, data["issue"])
-    except AcceptError:
+    except BaseException:
         # Else the gate would be open with no acceptance commit, and accepting again refused.
         (Path(folder) / status.FILE).write_bytes(before)
+        names = [str(Path(folder) / name) for name in (path.name, status.FILE)]
+        subprocess.run(["git", "reset", "-q", "--", *names], cwd=root, capture_output=True, check=False)
         raise
     return data
 

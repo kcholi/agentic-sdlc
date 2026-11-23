@@ -146,8 +146,8 @@ def refused(folder: Path, *words: str, artifact: str = "design") -> None:
         "- **Files:** `src/a.py`, `tests/test_a.py`",
         "- **Files:**\n  - `src/a.py`\n  - `./new/b.py`",
         "- **Files:** `src/a.py`,\n`src/b.py`",
-        "- **Files:** `src/a.py`\n\n```\n### Batch 9\n- **Files:** `hooks/gate.py`\n```",
-        "<!--\n- **Files:** `hooks/gate.py`\n-->\n- **Files:** `src/a.py`",
+        "- **Files:** `src/a.py`\n\n```\n### Batch 9\n- **Files:** `src/b.py`\n```",
+        "<!--\n- **Files:** `src/b.py`\n-->\n- **Files:** `src/a.py`",
     ],
 )
 def test_auto_accept_records_autopilot(feature: Path, gh, tier, files):
@@ -188,7 +188,7 @@ BATCH_TWO = "- **Files:** `src/a.py`\n- **Tests:** `t`\n\n### Batch 2: more\n\n-
 )
 def test_auto_accept_refuses_a_protected_file(feature: Path, files):
     ready(feature, design_text(files))
-    refused(feature, "hooks/gate.py", "protected")
+    refused(feature, "hooks/**", "protected")
 
 
 @pytest.mark.parametrize(
@@ -344,6 +344,15 @@ def test_only_the_author_invokes_the_autopilot_skill():
         "- **Files:** `src/link.py`",
         "- **Files:** `linked/gate.py`",
         "- **Files:** `Hooks/gate.py`",
+        "- **Files:** `src/a.py`\n- **`hooks/gate.py`**",
+        "- **Files:** `src/a.py`\n- **New:** `hooks//gate.py`",
+        "- **Files:** `src/a.py`\n\n    ```\n    hooks/gate.py\n    ```",
+        "- **Files:** `src/a.py`\n\n```\n### Batch 9\n- **Files:** `hooks/gate.py`\n```",
+        "<!--\n- **Files:** `hooks/gate.py`\n-->\n- **Files:** `src/a.py`",
+        "- **Files:** `src/a.py`\n\n<!-->\n\n### Batch 2\n\n- **Files:** `hooks/gate.py`\n\n<!-- x -->",
+        "- **Files:** `src/a.py`\n\n<!-- ends with `-->`\n\n### Batch 2\n\n- **Files:** `hooks/gate.py`",
+        "- **Files:** `src/a.py`\n\n```\n### Batch 2\n\n- **Files:** `hooks/gate.py`",
+        "- **Files:** `hooks\\\\gate.py(new)`",
     ],
 )
 def test_auto_accept_refuses_a_protected_file_in_disguise(feature: Path, files):
@@ -367,11 +376,10 @@ def test_auto_accept_refuses_a_protected_file_in_disguise(feature: Path, files):
         "- **Files:** `hooks\\gate.py`",
         "- **Files:** `src/a.py`,",
         "- **Files:** `outside/a.py`",
-        "- **Files:** `src/a.py`\n\n<!-- ends with `-->`\n\n### Batch 2\n\n- **Files:** `hooks/gate.py`",
-        "- **Files:** `src/a.py`\n\n```\n### Batch 2\n\n- **Files:** `hooks/gate.py`",
+        "- **Files:** `link/../a.py`",
     ],
 )
-def test_auto_accept_refuses_unclear_paths_and_hidden_text(feature: Path, files):
+def test_auto_accept_refuses_unclear_paths(feature: Path, files):
     root = feature.parents[2]
     (root / "outside").symlink_to(root.parent)
     ready(feature, design_text(files, review=""))
@@ -403,3 +411,38 @@ def test_a_failed_acceptance_commit_puts_the_status_back(feature: Path, gh):
     assert (feature / "status.yaml").read_text() == before
     lock.unlink()
     ok("accept", "design", "--auto", cwd=repo)
+
+
+def test_a_refused_commit_message_leaves_nothing_staged(feature: Path, tmp_path: Path):
+    repo = ready(feature)
+    before = (git(repo, "status", "--porcelain"), (feature / "status.yaml").read_text())
+    hooks = tmp_path / "no-hooks"
+    hooks.mkdir()
+    (hooks / "commit-msg").write_text("#!/bin/sh\nexit 1\n")
+    (hooks / "commit-msg").chmod(0o755)
+    assert sdlc("accept", "design", "--auto", cwd=repo).returncode == 1
+    assert (git(repo, "status", "--porcelain"), (feature / "status.yaml").read_text()) == before
+
+
+def test_recording_a_three_needs_no_lower(feature: Path):
+    repo = put(feature, scores=None)
+    ok("retier", "--tier", "2", "--reason", "risky", "--scores", "3,2,3", cwd=repo)
+    assert status.load(feature)["scores"] == [3, 2, 3]
+
+
+@pytest.mark.parametrize(
+    ("text", "pattern", "found"),
+    [
+        ("see db/x.sql.", "**/*.sql", True),
+        ("sdlc/gate.py@10", "sdlc/gate.py", True),
+        ("sdlc/./gate.py", "sdlc/gate.py", True),
+        ("app/[id]/page.tsx", "app/[id]/**", True),
+        ("the hooks are kept", "hooks/**", False),
+        ("sdlc/gates.py", "sdlc/gate.py", False),
+        ("sdlc/gatexpy", "sdlc/gate.py", False),
+    ],
+)
+def test_mentions_finds_a_path_anywhere(text, pattern, found):
+    from sdlc import autopilot
+
+    assert autopilot.mentions(text, pattern) is found
