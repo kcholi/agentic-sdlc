@@ -180,10 +180,13 @@ def accept(
     status.save(folder, data)
     verb = "accept the changed" if changed else "accept the"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
+    head = _git(root, "rev-parse", "HEAD")
     try:
         _commit(root, folder, [path.name, status.FILE], message, data["issue"])
     except BaseException:
         # Else the gate would be open with no acceptance commit, and accepting again refused.
+        if _git(root, "rev-parse", "HEAD") != head:  # interrupted after the commit was made
+            raise
         (Path(folder) / status.FILE).write_bytes(before)
         names = [str(Path(folder) / name) for name in (path.name, status.FILE)]
         subprocess.run(["git", "reset", "-q", "--", *names], cwd=root, capture_output=True, check=False)

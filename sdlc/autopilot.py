@@ -10,10 +10,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-from sdlc import accept, paths
+from sdlc import accept, paths, status
 
 NAME = "autopilot"
-RISKY_SCORE = 3
 _HEADING = re.compile(r"^ {0,3}(#{1,6})(?:\s+(.*))?$")
 _BATCH = re.compile(r"batch\b", re.IGNORECASE)
 _BATCH_LEVELS = (2, 3, 4)
@@ -21,6 +20,10 @@ _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])(?:\s+|$)")
 _FILES = re.compile(r"^(\s*)(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)files:?(?:\*\*|__):?", re.IGNORECASE)
 _SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 _NOT_PLAIN = re.compile(r"""[*?{}\[\]\s,:;#|<>"'\\]""")
+_NEXT_FIELD = re.compile(r"\*\*(?:mark|tests):?\*\*", re.IGNORECASE)
+_EMPTY_COMMENT = re.compile(r"<!--?-?>")
+_UP = re.compile(r"(?<![\w.])\.\.[\\/]")
+_END = "end of the design"
 _SAME_FOLDER = re.compile(r"/(?:\.?/)+")
 _GLOB_PART = re.compile(r"\*\*/|\*\*|\*|\?")
 _GLOB_FOR = {"**/": r"(?:\S*/)?", "**": r"\S*", "*": r"[^/\s]*", "?": r"[^/\s]"}
@@ -29,8 +32,8 @@ _GLOB_FOR = {"**/": r"(?:\S*/)?", "**": r"\S*", "*": r"[^/\s]*", "?": r"[^/\s]"}
 def _risk(scores: list[int] | None) -> str | None:
     if scores is None:
         return "the rubric's scores aren't recorded"
-    if RISKY_SCORE in scores:
-        return f"a rubric score is {RISKY_SCORE}"
+    if status.RISKY_SCORE in scores:
+        return f"a rubric score is {status.RISKY_SCORE}"
     return None
 
 
@@ -73,7 +76,7 @@ def _entries(lines: list[str]) -> tuple[list[list[str]], int, bool]:
         if entry is None:
             continue
         item = _ITEM.match(line)
-        if item and len(item.group(1)) <= indent:
+        if item and len(item.group(1)) <= indent and _NEXT_FIELD.match(line[item.end() :]):
             entry = None
             continue
         entry.append(line[item.end() :] if item else line)
@@ -82,7 +85,11 @@ def _entries(lines: list[str]) -> tuple[list[list[str]], int, bool]:
 
 def files(text: str) -> tuple[list[str], list[str]]:
     """The paths that the design's batches list, and why they can't be read for certain."""
-    entries, batches, matched = _entries([line for _, line in accept.source_lines(text)])
+    # A line added at the end is missing from what is read when a fence or comment is left open.
+    lines = [line for _, line in accept.source_lines(f"{text}\n{_END}")]
+    if lines[-1:] != [_END] or _EMPTY_COMMENT.search(text):
+        return [], ["the files can't be read: a code fence or a comment is left open, or a comment is empty"]
+    entries, batches, matched = _entries(lines[:-1])
     if not batches:
         return [], ["the design has no `### Batch` heading to read files from"]
     problems = []
@@ -102,15 +109,21 @@ def mentions(text: str, pattern: str) -> bool:
     """Whether a path that the glob matches appears anywhere in the text, in any letter case.
 
     The raw text is searched, not the paths read from it, so nothing that Markdown hides, or that
-    is written around a path, gets past. A longer name that ends in the same way matches too.
+    is written around a path, gets past. A path spelled another way, such as through a symlink,
+    isn't found here: the listed files are checked for that.
     """
+    glob = pattern.lower().removeprefix("**/")
+    if not glob:
+        return False
     out, end = [], 0
-    for part in _GLOB_PART.finditer(pattern.lower()):
-        out += [re.escape(pattern.lower()[end : part.start()]), _GLOB_FOR[part.group()]]
+    for part in _GLOB_PART.finditer(glob):
+        out += [re.escape(glob[end : part.start()]), _GLOB_FOR[part.group()]]
         end = part.end()
-    out.append(re.escape(pattern.lower()[end:]))
-    plain = _SAME_FOLDER.sub("/", text.lower().replace("\\", "/"))
-    return re.search("".join(out), plain) is not None
+    out.append(re.escape(glob[end:]))
+    found = re.compile(f"(?<![a-z0-9]){''.join(out)}(?![a-z0-9])")
+    # A backslash is a separator on Windows, and an escape in Markdown.
+    forms = (text.lower().replace("\\", mark) for mark in ("/", ""))
+    return any(found.search(_SAME_FOLDER.sub("/", form)) for form in forms)
 
 
 def _resolved(root: Path, path: str) -> str | None:
@@ -138,6 +151,8 @@ def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]
     for pattern in cfg["protected_paths"]:
         if mentions(text, pattern):
             reasons.append(f"design.md names a protected path (`{pattern}`)")
+    if cfg["protected_paths"] and _UP.search(text):
+        reasons.append("design.md has a path with a `..` part, which may lead to a protected path")
     protected = [pattern.lower() for pattern in cfg["protected_paths"]]
     reasons += problems
     for name in listed:
@@ -146,6 +161,6 @@ def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]
         target = _resolved(Path(root), path) if plain else None
         if target is None or (Path(root) / path).is_dir():
             reasons.append(f"the files list `{name}`, which isn't a plain path to one file in the repo")
-        elif paths.matches_any(target.lower(), protected) and not paths.matches_any(path.lower(), protected):
-            reasons.append(f"`{path}` leads to a protected path, `{target}`")
+        elif any(paths.matches_any(form.lower(), protected) for form in (path, target)):
+            reasons.append(f"`{path}` is, or leads to, a protected path")
     return reasons

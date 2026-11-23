@@ -377,6 +377,11 @@ def test_auto_accept_refuses_a_protected_file_in_disguise(feature: Path, files):
         "- **Files:** `src/a.py`,",
         "- **Files:** `outside/a.py`",
         "- **Files:** `link/../a.py`",
+        "- **Files:** `src/a.py`\n- `outside/a.py`",
+        "- **Files:** `src/a.py`\n- `src/*.py`",
+        "- **Files:** `src/a.py`\n- **New:** `src/b.py`",
+        "- **Files:** `src/a.py`\n\n```\n### Batch 2\n\n- **Files:** `linked/a.py`",
+        "- **Files:** `src/a.py`\n\n<!-->\n\n### Batch 2\n\n- **Files:** `linked/a.py`\n\n<!-- x -->",
     ],
 )
 def test_auto_accept_refuses_unclear_paths(feature: Path, files):
@@ -440,9 +445,20 @@ def test_recording_a_three_needs_no_lower(feature: Path):
         ("the hooks are kept", "hooks/**", False),
         ("sdlc/gates.py", "sdlc/gate.py", False),
         ("sdlc/gatexpy", "sdlc/gate.py", False),
+        ("sdlc/gate.pyi", "sdlc/gate.py", False),
+        ("webhooks/x", "hooks/**", False),
+        ("_hooks/x_", "hooks/**", True),
+        ("git\\_hooks.py", "git_hooks.py", True),
+        ("anything", "", False),
     ],
 )
 def test_mentions_finds_a_path_anywhere(text, pattern, found):
     from sdlc import autopilot
 
     assert autopilot.mentions(text, pattern) is found
+
+
+@pytest.mark.parametrize("path", ["src/x/../../hook/gate.py", "`../x.py`", "a\\..\\b.py"])
+def test_auto_accept_refuses_an_upward_path_anywhere(feature: Path, path):
+    ready(feature, design_text() + f"\nSee {path}\n")
+    refused(feature, "`..` part")

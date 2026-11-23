@@ -17,6 +17,7 @@ STAGES = ("triage", "design", "build", "review", "done")
 ARTIFACTS = ("design",)
 PHASES = ("red", "green", "done")
 MAX_TIER = 2
+RISKY_SCORE = 3  # a rubric score that always goes to the author
 
 # Read from tickets started before issue #40, which had three documents and tiers up to 3.
 LEGACY_ARTIFACTS = ("intent", "spec", "plan")
