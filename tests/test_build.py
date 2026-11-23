@@ -717,7 +717,7 @@ def test_ship_removes_no_commit_when_another_is_on_top_of_its_own(feature: Path,
     result = sdlc("ship", cwd=repo)
     assert result.returncode == 1
     assert "couldn't be undone" in result.stderr
-    assert "Push `refs/heads/34-build-mode` by hand" in result.stderr
+    assert "git push -u origin refs/heads/34-build-mode" in result.stderr
     assert result.stdout == ""
     assert git(repo, "log", "-1", "--format=%s") == "chore: other"
     assert git(repo, "log", "-1", "--format=%s", "HEAD^") == "docs: summary of the work"

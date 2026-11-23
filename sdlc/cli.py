@@ -580,7 +580,7 @@ def _settle_failed_push(
     if not undone:
         raise UsageError(
             f"the push failed ({failure}), and the ship's commit couldn't be undone ({why}). The ticket is at "
-            f"`done` and the PR wasn't touched. Push `refs/heads/{branch}` by hand, then set the PR's description "
+            f"`done` and the PR wasn't touched. Run `git push -u origin refs/heads/{branch}`, then set the PR's description "
             "and mark it ready."
         )
     build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
