@@ -1,0 +1,13 @@
+issue: "46"
+slug: branch-tag-name
+tier: 2
+tier_reasons: ["blast radius 2: one function behind its existing interface, but the gate, the commit hooks and the worktree code all read it", "newness 1: existing behaviour is corrected, as current_ref already does since #44", "reversibility 1: a revert undoes it, nothing is stored", "hard rule: sdlc/lookup.py is a protected path, at least tier 2"]
+scores: [2, 1, 1]
+autopilot: true
+stage: done
+accepted:
+  design: {hash: f34b96a4b1a60534, date: 2026-11-24}
+build: {batch: 1, phase: green, failed: []}
+bypasses: []
+reviewed_patch: 832f396c6631eac77bf208fb161d57e46672b72f
+brief_url: null

@@ -253,6 +253,14 @@ def test_tidy_folds_several_working_commits(feature: Path):
     ]  # fmt: skip
 
 
+def test_tidy_finds_the_ticket_when_a_tag_shares_the_branchs_name(feature: Path):
+    repo = building(feature)
+    git(repo, "tag", "34-build-mode")
+    working(repo, "a.txt")
+    ok("tidy", "--message", "feat(app): a", cwd=repo)
+    assert "Refs: #34" in git(repo, "show", "-s", "--format=%B", "HEAD")
+
+
 def test_tidy_leaves_a_pushed_commit_alone(feature: Path, tmp_path: Path):
     repo = building(feature)
     remote = tmp_path / "remote.git"
@@ -639,6 +647,19 @@ def fail_after_push(tmp_path: Path, then: str = "") -> None:
     )
 
 
+def test_ship_pushes_the_branch_when_a_tag_shares_its_name(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    remote = with_remote(repo, tmp_path)
+    git(repo, "tag", "34-build-mode")
+    git(repo, "config", "--unset", "branch.34-build-mode.merge")
+    (feature / "summary.md").write_text("# Summary\n")
+    assert "shipped" in ok("ship", cwd=repo)
+    tip = git(repo, "rev-parse", "HEAD")
+    assert git(remote, "for-each-ref", "--format=%(objectname) %(refname)") == f"{tip} refs/heads/34-build-mode"
+    assert git(repo, "config", "branch.34-build-mode.merge") == "refs/heads/34-build-mode"
+    assert ["pr", "ready", "34-build-mode"] in gh()
+
+
 def test_ship_is_undone_when_its_push_fails(feature: Path, gh, tmp_path: Path):
     repo = at_review(feature)
     remote = with_remote(repo, tmp_path)
@@ -696,7 +717,7 @@ def test_ship_removes_no_commit_when_another_is_on_top_of_its_own(feature: Path,
     result = sdlc("ship", cwd=repo)
     assert result.returncode == 1
     assert "couldn't be undone" in result.stderr
-    assert "by hand" in result.stderr
+    assert "git push -u origin refs/heads/34-build-mode" in result.stderr
     assert result.stdout == ""
     assert git(repo, "log", "-1", "--format=%s") == "chore: other"
     assert git(repo, "log", "-1", "--format=%s", "HEAD^") == "docs: summary of the work"

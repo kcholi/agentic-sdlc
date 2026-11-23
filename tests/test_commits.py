@@ -189,6 +189,16 @@ def test_commit_msg_adds_the_footer_and_passes(feature: Path):
     assert file.read_text() == "feat: a thing\n\nRefs: #34\n"
 
 
+def test_commit_msg_finds_the_ticket_when_a_tag_shares_the_branchs_name(feature: Path):
+    repo = feature.parents[2]
+    git(repo, "tag", "34-build-mode")
+    file = repo / ".git" / "COMMIT_EDITMSG"
+    file.write_text("feat: a thing\n")
+    result = sdlc("commit-msg", str(file), cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert file.read_text() == "feat: a thing\n\nRefs: #34\n"
+
+
 def test_commit_msg_rejects_a_bad_header_and_says_why(feature: Path):
     repo = feature.parents[2]
     file = repo / ".git" / "COMMIT_EDITMSG"
@@ -234,6 +244,15 @@ def test_commit_check_passes_a_clean_range(feature: Path):
     commit(repo, "docs: explain it\n\nRefs: #34")
     result = sdlc("commit-check", "--range", "main..HEAD", cwd=repo)
     assert result.returncode == 0, result.stderr
+
+
+def test_commit_check_finds_the_ticket_when_a_tag_shares_the_branchs_name(feature: Path):
+    repo = feature.parents[2]
+    git(repo, "tag", "34-build-mode")
+    bad = commit(repo, "feat: a thing\n\nRefs: #35")
+    result = sdlc("commit-check", "--range", "main..HEAD", cwd=repo)
+    assert result.returncode == 1
+    assert bad[:7] in result.stderr
 
 
 def test_commit_check_names_each_bad_commit(feature: Path):

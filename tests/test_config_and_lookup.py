@@ -115,6 +115,32 @@ def test_outside_a_repo_there_is_no_branch(tmp_path: Path):
     assert lookup.repo_root(tmp_path) is None
 
 
+def test_the_branch_is_its_plain_name_when_a_tag_shares_it(repo: Path):
+    git(repo, "switch", "-q", "-c", "34-build-mode")
+    git(repo, "tag", "34-build-mode")
+    assert lookup.current_branch(repo) == "34-build-mode"
+
+
+def test_a_tag_named_head_does_not_hide_the_branch(repo: Path):
+    git(repo, "update-ref", "refs/tags/HEAD", "HEAD")
+    assert lookup.current_branch(repo) == "main"
+
+
+def test_a_detached_head_and_a_branch_with_no_commits(repo: Path, tmp_path: Path):
+    git(repo, "switch", "-q", "--detach")
+    assert lookup.current_branch(repo) == "HEAD"
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    git(fresh, "init", "-q", "-b", "34-build-mode")
+    assert lookup.current_branch(fresh) is None
+
+
+def test_a_tag_named_head_does_not_stand_in_for_a_branch_with_no_commits(repo: Path):
+    git(repo, "update-ref", "refs/tags/HEAD", "HEAD")
+    git(repo, "symbolic-ref", "HEAD", "refs/heads/34-build-mode")
+    assert lookup.current_branch(repo) is None
+
+
 def test_locate_ties_branch_to_folder(feature: Path):
     repo = feature.parents[2]
     found = lookup.locate(repo)

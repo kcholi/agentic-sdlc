@@ -66,6 +66,14 @@ def test_when_busy_uses_a_worktree_when_another_ticket_is_unfinished(repo: Path)
     assert "12-other" in choice.reason
 
 
+def test_when_busy_sees_the_ticket_when_a_tag_shares_the_branchs_name(repo: Path):
+    on_other_ticket(repo, "build")
+    git(repo, "tag", "12-other")
+    choice = worktree.decide(repo, cfg("when-busy"))
+    assert choice.use_worktree
+    assert "`12-other`" in choice.reason
+
+
 def test_when_busy_uses_the_checkout_when_the_other_ticket_is_done(repo: Path):
     on_other_ticket(repo, "done")
     assert not worktree.decide(repo, cfg("when-busy")).use_worktree
@@ -319,6 +327,67 @@ def test_start_without_a_remote_branches_from_local_main(repo: Path):
     assert result.returncode == 0, result.stderr
     assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "main")
     assert "warning" not in result.stderr
+
+
+def tag_then_commit(repo: Path, tag: str) -> str:
+    """Tag the tip, add a commit on top, and return the new tip."""
+    git(repo, "tag", tag)
+    git(repo, "commit", "-q", "--allow-empty", "-m", "chore: newer")
+    return git(repo, "rev-parse", "HEAD")
+
+
+@pytest.mark.parametrize("mode", ["never", "always"])
+def test_start_from_a_branch_that_shares_its_name_with_a_tag(repo: Path, mode):
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text(f"worktrees:\n  mode: {mode}\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "chore: settings")
+    git(repo, "branch", "-m", "main", "trunk")
+    tip = tag_then_commit(repo, "trunk")
+    result = start(repo)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "refs/heads/34-x") == tip
+    assert "branch: 34-x (from trunk)" in result.stdout
+
+
+@pytest.mark.parametrize("extra", [("--base", "trunk"), ()])
+def test_start_prefers_the_branch_when_a_tag_shares_the_bases_name(repo: Path, extra):
+    base = extra[1] if extra else "main"
+    if extra:
+        git(repo, "switch", "-q", "-c", base)
+    tip = tag_then_commit(repo, base)
+    git(repo, "switch", "-q", "--detach", "HEAD~1")
+    result = start(repo, *extra)
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "HEAD") == tip
+    assert f"branch: 34-x (from {base})" in result.stdout
+
+
+def test_start_from_a_tag_still_works(repo: Path):
+    tip = tag_then_commit(repo, "v1")
+    result = start(repo, "--base", "v1")
+    assert result.returncode == 0, result.stderr
+    assert git(repo, "rev-parse", "HEAD") == git(repo, "rev-parse", "refs/tags/v1") != tip
+
+
+@pytest.mark.parametrize("mode", ["never", "always"])
+def test_start_does_not_take_a_local_branch_for_origin_main(tmp_path: Path, repo: Path, mode):
+    stale_clone(tmp_path, repo, settings=f"worktrees:\n  mode: {mode}\n")
+    git(repo, "branch", "origin/main")
+    result = start(repo)
+    assert result.returncode != 0
+    assert "ambiguous" in result.stderr
+    assert made_nothing(repo)
+
+
+def test_start_does_not_take_a_branch_named_head_for_a_detached_head(repo: Path):
+    git(repo, "update-ref", "refs/heads/HEAD", "HEAD")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "chore: newer")
+    git(repo, "switch", "-q", "--detach")
+    result = start(repo, "--base", "HEAD")
+    assert result.returncode != 0
+    assert "ambiguous" in result.stderr
+    assert made_nothing(repo)
 
 
 def test_start_warns_and_uses_local_main_when_the_fetch_fails(tmp_path: Path, repo: Path):
