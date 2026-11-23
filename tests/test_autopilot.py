@@ -273,3 +273,64 @@ def test_a_risky_automatic_acceptance_goes_to_the_author(feature: Path, gh, scor
     assert "by" not in data["accepted"]["design"]
     assert "first:" not in ok("next", cwd=repo)
     assert "autopilot" not in sdlc("ship", "--no-push", cwd=repo).stderr
+
+
+def flat(*parts: str) -> str:
+    return " ".join((ROOT / Path(*parts)).read_text().split())
+
+
+def skill(name: str) -> str:
+    return flat("skills", name, "SKILL.md")
+
+
+@pytest.mark.parametrize(
+    ("name", "rules"),
+    [
+        ("triage", ["--scores", "--autopilot", "only when the author picks it", "run `sdlc:next`"]),
+        ("next", ["autopilot: on", "a `first:` line is a stop"]),
+        (
+            "design",
+            [
+                "sdlc accept design --auto",
+                "in autopilot, at tier 1 too",
+                "(autopilot)",
+                "hard to undo",
+                "no clear recommendation",
+                "fails twice",
+                "second pass still leaves a blocker",
+                "sdlc retier --tier",
+                "except `sdlc accept design --auto` in autopilot",
+                "run `sdlc:next`",
+            ],
+        ),
+        (
+            "build",
+            ["changes an R", "protected path", "three attempts", "passes before", "refused by the gate", "`sdlc:next`"],
+        ),
+        ("ship", ["## Autopilot decisions", "by: autopilot", "outside the ticket's folder", "still finds a blocker"]),
+    ],
+)
+def test_each_stage_skill_names_its_autopilot_rules(name, rules):
+    text = skill(name)
+    for rule in ["In autopilot", *rules]:
+        assert rule.lower() in text.lower(), rule
+
+
+def test_the_design_skill_keeps_its_rules_with_the_mode_off():
+    text = skill("design")
+    assert "at tier 2 only" in text
+    assert "Only the author's choice counts as acceptance, except" in text
+    assert "It never accepts the design for the author, except" in text
+    assert "**Accept and go on to the build**" in text
+    assert "ask with the question dialog: go on to the review and ship now, or stop here" in skill("build")
+    assert "tier 1 in autopilot" in flat("agents", "reviewer.md")
+    assert "autopilot" in flat("templates", "agents-block.md")
+    assert "autopilot" in flat("templates", "design.md")
+
+
+def test_only_the_author_invokes_the_autopilot_skill():
+    text = (ROOT / "skills" / "autopilot" / "SKILL.md").read_text()
+    front = text.split("---")[1]
+    assert "disable-model-invocation: true" in front
+    assert "argument-hint: on | off" in front
+    assert "sdlc autopilot" in text

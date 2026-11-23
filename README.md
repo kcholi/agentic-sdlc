@@ -30,6 +30,8 @@ Each GitHub issue gets a tier, and the tier decides what is written and reviewed
 
 The document lives in `docs/features/<issue>-<slug>/`, next to a `status.yaml` that records the tier, the stage and what was accepted. A hook blocks source edits until the design is accepted.
 
+**Autopilot.** Choose it at triage, or with `/sdlc:autopilot on`, and the stages run to a PR that is ready for you to merge, without their routine questions. The design is reviewed at tier 1 too, and accepted automatically. Work with a rubric score of 3 or a protected path still stops for you to accept the design.
+
 ## Develop
 
 ```sh

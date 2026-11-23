@@ -51,9 +51,13 @@ Rules that the later stages depend on:
 
 A choice that the repo can't settle goes in the document as `[NEEDS DECISION]` with its options. Ask the author about each one with the question dialog, one at a time, with your recommendation first and marked. Most tickets have none to three. Then replace each marker with the answer. A question left on purpose for later is written as deferred, without the marker.
 
+**In autopilot** (`sdlc next` prints `autopilot: on`), take the recommended option yourself, and record it under Decisions as `Dn (autopilot). X over Y, because ...`. Keep the Decisions section at tier 1 for this. Still ask the author when there is no clear recommendation, or when the choice is hard to undo.
+
 `sdlc accept` refuses the document while a marker is left outside code.
 
-## 4. Review it, at tier 2 only
+## 4. Review it, at tier 2 only, or in autopilot, at tier 1 too
+
+With autopilot off, a tier 1 design is not reviewed.
 
 The session that wrote a document reviews it badly: it takes what it remembers for what the text says. So the review is done by the plugin's agent `sdlc:reviewer`, which starts with no history. Run it once. If `.claude/sdlc.yaml` has `models: {reviewer: ...}`, pass that as the agent call's `model`.
 
@@ -75,6 +79,8 @@ For each finding, check it against the code yourself. You wrote the document, so
 - **You disagree, and something the reviewer could have read shows it:** decline it, with that evidence.
 - **You disagree, but only something outside the files shows it,** such as a decision made in conversation: ask the author with the question dialog: fix, decline, or discuss.
 
+**In autopilot,** these are stops, put to the author: a finding in that last group, a reviewer that fails twice, and a blocker in the first pass that needs a second, when the second pass still leaves a blocker.
+
 Run a second pass only if a blocker changed the approach. Then add the section the acceptance checks, at the end of the document:
 
 ```
@@ -91,13 +97,21 @@ Leave out the `Declined` list when nothing was declined. Don't list the fixed fi
 
 ## 5. Hand over
 
+**In autopilot,** first score the work again by the triage skill's rubric, now that the document says what will change. If a score rose, record it: `sdlc retier --tier <the tier the scores give> --scores <B,N,R> --reason "<why>"`. If the tier must rise, that is a stop: ask the author before recording it. Then run `sdlc accept design --auto`:
+
+- If it accepts, push the branch, tell the author in a few lines what the design decided and what the review changed, and run `sdlc:next` with the Skill tool.
+- If it refuses because the files can't be read, write each batch's `**Files:**` entry as plain paths in backticks and run it again. Don't leave a file out to get past a refusal.
+- If it refuses for any other reason, show the author the reasons and go on below, as with autopilot off. Once they accept, push and run `sdlc:next`.
+
+With autopilot off:
+
 Tell the author the file is written, with its path, in one or two lines. Name anything you decided without asking, and at tier 2 what the review found and changed. Then ask with the question dialog:
 
 - **Accept and go on to the build**
 - **Accept and stop here**
 - **Change it**: they say what, you change it, and ask again
 
-Only the author's choice counts as acceptance. Never pick it for them. On acceptance, run:
+Only the author's choice counts as acceptance, except `sdlc accept design --auto` in autopilot. Never run plain `sdlc accept design` without their word. On acceptance, run:
 
 ```sh
 sdlc accept design
@@ -105,7 +119,7 @@ sdlc accept design
 
 It makes one commit with `design.md`, its content hash and the `Accepted: design` footer, and moves the stage to `build`. If it refuses, show the author its message: it says what is missing.
 
-Push the branch, so the draft PR shows the document. Then tell the author the ticket is at `build` and that `/sdlc:next` carries on. Stop there unless they chose to go on.
+Push the branch, so the draft PR shows the document. Then tell the author the ticket is at `build` and that `/sdlc:next` carries on. Stop there unless they chose to go on or the ticket is in autopilot.
 
 ## When the accepted design must change
 
@@ -114,5 +128,5 @@ During the build, a departure that leaves every R as written goes in the batch's
 ## What this skill never does
 
 - It never writes or changes code, tests or configuration.
-- It never accepts the design for the author.
+- It never accepts the design for the author, except `sdlc accept design --auto` in autopilot.
 - It never edits an accepted design without saying so.

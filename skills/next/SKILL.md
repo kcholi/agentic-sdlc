@@ -14,7 +14,7 @@ sdlc next
 It reads the ticket's `status.yaml`, puts the issue's labels right, and prints the stage and the skill that handles it.
 
 1. **If it prints a line that starts with `first:`,** an accepted document was changed without being accepted again. Deal with that before anything else: show the author what changed (`git diff` on the file), and on their word run the command it names. If they didn't mean the change, restore the file.
-2. **Tell the author where the ticket stands** in one line: the issue, the tier and the stage.
+2. **Tell the author where the ticket stands** in one line: the issue, the tier and the stage. If it prints `autopilot: on`, say so too.
 3. **Run the skill it names,** with the Skill tool:
 
    | It prints | Run |
@@ -24,6 +24,8 @@ It reads the ticket's `status.yaml`, puts the issue's labels right, and prints t
    | `skill: sdlc:build` | `sdlc:build` |
    | `skill: sdlc:ship` | `sdlc:ship` |
    | `skill: none` | Nothing. The ticket is done: its PR is ready for the author to merge |
+
+In autopilot, a `first:` line is a stop like any other: ask the author, then carry on.
 
 Don't do a stage's work here. Each stage's rules are in its own skill.
 

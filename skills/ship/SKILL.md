@@ -24,7 +24,7 @@ The real bugs are found here, in the code, not in the design. At tiers 1 and 2:
 
 1. Check each finding against the code. Fix the ones that are right, as a commit in the conventional form. Decline the rest, each with its evidence.
 2. If any fix changed code, run **one** re-review of the fix diff only (`git diff <the commit before the fixes>..HEAD`), at the same effort. Fixes introduce bugs of their own, and this round finds them.
-3. Stop there. Run another round only if the re-review finds a blocker.
+3. Stop there. Run another round only if the re-review finds a blocker. In autopilot, if that round still finds a blocker, stop and ask the author.
 4. Record the review, once the last round's fixes are committed:
 
    ```sh
@@ -45,7 +45,7 @@ Keep each declined finding and its reason for the summary and the PR. At tier 0,
 
 - **What was built:** one or two lines for each batch.
 - **What changed from the design:** every departure and its reason. Collect them from the commits, not from memory: `git log --format=%B <base>..HEAD | grep '^Departure:'`.
-- **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, each review finding that was declined, and each blocker or major that the design's review declined, by name.
+- **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, an automatic acceptance of the design (`by: autopilot` in `status.yaml`), each review finding that was declined, and each blocker or major that the design's review declined, by name.
 - **Evidence:** paste the checks' output from above.
 
 ## 3. Write the PR's description
@@ -53,6 +53,7 @@ Keep each declined finding and its reason for the summary and the PR. At tier 0,
 Write it to a file that git ignores, such as `.sdlc/pr-body.md`, or outside the repo: an untracked file makes `sdlc ship` refuse. Use the project's PR template if it has one (`.github/pull_request_template.md`); its headings are:
 
 - **`Closes #<issue>`** on the first line.
+- **`## Autopilot decisions`,** straight after it, for a ticket that ran in autopilot: each decision in `design.md` marked `(autopilot)`, with the alternative set aside, and who accepted the design (autopilot if its entry in `status.yaml` has `by: autopilot`, else the author). Leave it out at tier 0, and when autopilot was never on.
 - **What changed:** from the summary, or at tier 0 from the issue and `git log` of the branch.
 - **Testing:** the checks that were run and their output, at every tier, and the reviews that ran on the diff.
 - **Risk:** the tier (tier 0 included), what could go wrong, and what no check covers. Be honest about what wasn't tested.
@@ -68,12 +69,15 @@ It refuses, and says why, when:
 
 - a check fails, or prek and pre-commit are both missing, or there is no `.pre-commit-config.yaml`;
 - an accepted document has changed since it was accepted;
+- autopilot accepted the design, and the scores are now missing or hold a 3: the author accepts it, with `sdlc accept design`;
 - the branch still holds a working commit. `sdlc tidy` folds everything uncommitted in with it, so look at `git status` first and ask the author about anything that isn't the ticket's;
 - at every tier, there are uncommitted changes outside the ticket's folder: staged, unstaged or untracked. Commit the ones that belong to the ticket. Ask the author about any this session didn't make, and never delete or revert them: the author may want them ignored, moved out of the repo or stashed. Ask too about files that the checks leave behind, which are usually best ignored. A submodule's changes are committed inside it first, then its new commit in this repo. At tiers 1 and 2, what you commit needs section 1a's review, then `sdlc review` again;
 - the file given as `--pr-body` can't be read;
 - at tiers 1 and 2, the code review isn't recorded, or the diff changed since it was. Run section 1a's review on what changed, then `sdlc review`.
 
 Fix the cause and run it again.
+
+In autopilot, a check that still fails after three attempts, and uncommitted changes outside the ticket's folder that this session didn't make, are stops: ask the author. So is an automatically accepted design whose scores now call for the author.
 
 When it passes, it commits the summary, pushes, sets the PR's description, marks the PR ready and sets the ticket to done. If GitHub can't be reached it says so: the commit is made, and the PR can be marked ready by hand.
 

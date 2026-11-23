@@ -94,9 +94,20 @@ Tell the author, briefly: which batch is done, the checks that ran and that they
 
 Stop and wait for the author only where the design says a batch needs their eyes, where a departure changes an R, or where something failed that you can't fix.
 
+**In autopilot** (`sdlc next` prints `autopilot: on`), these are stops, put to the author:
+
+- a departure that changes an R, or touches a protected path (`protected_paths` in `.claude/sdlc.yaml`) that the design doesn't list;
+- a tier that must rise, or at tier 0 work that goes beyond the issue;
+- a red test that passes before its code exists;
+- a check that still fails after three attempts to fix it;
+- uncommitted changes outside the ticket's folder that this session didn't make;
+- an edit that is refused by the gate.
+
+A stop leaves autopilot on: once the author answers, carry on.
+
 ## 6. After the last batch
 
-`sdlc batch green --last` moved the ticket to the review stage. Tell the author the build is done, and ask with the question dialog: go on to the review and ship now, or stop here.
+`sdlc batch green --last` moved the ticket to the review stage. Tell the author the build is done, and ask with the question dialog: go on to the review and ship now, or stop here. In autopilot, skip the question and run `sdlc:next` with the Skill tool.
 
 ## What this skill never does
 
