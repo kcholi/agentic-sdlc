@@ -2,7 +2,7 @@ issue: "48"
 slug: ship-clean-tree
 tier: 2
 tier_reasons: ["blast radius 2: every project sees sdlc ship refuse on uncommitted changes, and the ship skill's refusals change", "newness 1: corrects existing behaviour, reusing review.uncommitted", "reversibility 1: a revert undoes it"]
-stage: review
+stage: done
 accepted:
   design: {hash: d5aee3d00cf81390, date: 2026-11-23}
 build: {batch: 1, phase: green, failed: []}
