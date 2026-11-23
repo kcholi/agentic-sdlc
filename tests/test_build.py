@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from sdlc import build, status, tiers
-from tests.conftest import git
+from tests.conftest import FAKE_HOOK_TOOL, git, hook_config
 
 ROOT = Path(__file__).resolve().parent.parent
 SDLC = ROOT / "bin" / "sdlc"
@@ -50,8 +50,14 @@ def ok(*args: str, cwd: Path) -> str:
     return result.stdout
 
 
+@pytest.fixture(autouse=True)
+def _hook_tool(hook_tool):
+    hook_tool("prek")
+
+
 def building(feature: Path, gates: list[str] | None = None, tier: int = 1) -> Path:
-    """The ticket at its build stage, with a plan accepted and the project's gates set."""
+    """The ticket at its build stage, with a plan accepted and the project's checks set: the fake hook
+    tool runs each of `gates` from `.fake-checks`."""
     repo = feature.parents[2]
     (feature / "plan.md").write_text("# plan\n")
     data = status.new(issue="34", slug="build-mode", tier=tier, reasons=[])
@@ -59,8 +65,9 @@ def building(feature: Path, gates: list[str] | None = None, tier: int = 1) -> Pa
     status.set_stage(data, "build")
     status.save(feature, data)
     (repo / ".claude").mkdir(exist_ok=True)
-    lines = "".join(f"  - {gate}\n" for gate in gates or ["test -f src/app.py"])
-    (repo / ".claude" / "sdlc.yaml").write_text(f"gates:\n{lines}")
+    (repo / ".claude" / "sdlc.yaml").write_text("")
+    (repo / ".fake-checks").write_text("".join(f"{gate}\n" for gate in gates or ["test -f src/app.py"]))
+    hook_config(repo)
     (repo / "src").mkdir()
     (repo / "tests").mkdir()
     git(repo, "add", ".")
@@ -157,6 +164,7 @@ def test_green_refuses_a_failing_gate_and_changes_nothing(feature: Path):
     assert result.returncode == 1
     assert "exit 4" in result.stderr
     assert "lint broke" in result.stderr
+    assert "pre-push checks failed" in result.stderr
     assert git(repo, "rev-parse", "HEAD") == before
     assert status.load(feature)["build"]["phase"] == "red"
     assert (repo / "src" / "app.py").exists()
@@ -172,14 +180,16 @@ def test_green_refuses_a_message_outside_the_form_before_doing_anything(feature:
     assert git(repo, "rev-parse", "HEAD") == before
 
 
-def test_green_with_no_gates_says_so_and_goes_on(feature: Path):
+def test_green_with_only_sdlcs_hooks_says_so_and_goes_on(feature: Path):
+    from sdlc import githooks
+
     repo = building(feature)
-    (repo / ".claude" / "sdlc.yaml").write_text("gates: []\n")
-    git(repo, "commit", "-qam", "chore: no gates\n\nRefs: #34")
+    hook_config(repo, githooks.render([]))
+    git(repo, "commit", "-qam", "chore: no checks\n\nRefs: #34")
     red_then_code(repo)
     result = sdlc("batch", "green", "--batch", "1", "--message", "feat(app): set x", cwd=repo)
-    assert result.returncode == 0
-    assert "no gate commands" in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert "no checks besides sdlc's own" in result.stderr
 
 
 def test_the_last_batch_moves_the_ticket_to_review(feature: Path):
@@ -443,6 +453,8 @@ def test_ship_goes_on_when_github_is_unreachable(feature: Path, monkeypatch, tmp
     env = {**os.environ, "PATH": path}
     (empty / "gh").write_text("#!/bin/sh\necho offline >&2\nexit 1\n")
     (empty / "gh").chmod(0o755)
+    (empty / "prek").write_text(FAKE_HOOK_TOOL)
+    (empty / "prek").chmod(0o755)
     result = subprocess.run(
         [sys.executable, str(SDLC), "ship", "--no-push"], cwd=repo, capture_output=True, text=True,
         env=env,

@@ -104,3 +104,59 @@ def gh(tmp_path: Path, monkeypatch):
         return [json.loads(line) for line in log.read_text().splitlines()]
 
     return calls
+
+
+FAKE_HOOK_TOOL = r"""#!/bin/sh
+echo "$(basename "$0") $*" >> "$FAKE_TOOL_LOG"
+if [ -n "$FAKE_TOOL_FAIL" ]; then echo "boom from $(basename "$0")" >&2; exit 1; fi
+# What the tool would see as the repo's files, for tests of the intent-to-add marks.
+if [ -n "$FAKE_TOOL_FILES" ]; then git ls-files >> "$FAKE_TOOL_FILES"; fi
+# Stands in for the project's checks: each line of .fake-checks runs at the pre-push stage.
+case "$*" in *"--hook-stage pre-push"*)
+  if [ -f .fake-checks ]; then
+    while IFS= read -r line; do
+      sh -c "$line" || { code=$?; echo "check \`$line\` failed with exit $code" >&2; exit 1; }
+    done < .fake-checks
+  fi;; esac
+case "$*" in *"--hook-stage $FAKE_TOOL_FAIL_STAGE"*)
+  if [ -n "$FAKE_TOOL_FAIL_STAGE" ]; then echo "boom at $FAKE_TOOL_FAIL_STAGE" >&2; exit 1; fi;; esac
+exit 0
+"""
+
+
+@pytest.fixture
+def hook_tool(tmp_path: Path, monkeypatch):
+    """`use("prek")` puts fake hook tools first on a PATH of git and the system's folders, and returns their
+    log. A distro's pre-commit in /usr/bin is still found after the fakes."""
+    import shutil
+
+    log = tmp_path / "hook-tool.log"
+    log.write_text("")
+    bin_dir = tmp_path / "fake-hook-tools"
+    bin_dir.mkdir()
+    monkeypatch.setenv("FAKE_TOOL_LOG", str(log))
+    git_dir = str(Path(shutil.which("git")).parent)
+
+    def use(*names: str) -> Path:
+        for name in names:
+            script = bin_dir / name
+            script.write_text(FAKE_HOOK_TOOL)
+            script.chmod(script.stat().st_mode | stat.S_IXUSR)
+        # Other fixtures' fakes (such as `gh`) live under tmp_path, and are kept.
+        fakes = [p for p in os.environ["PATH"].split(os.pathsep) if p.startswith(str(tmp_path)) and p != str(bin_dir)]
+        monkeypatch.setenv("PATH", os.pathsep.join([str(bin_dir), *fakes, git_dir, "/usr/bin", "/bin"]))
+        return log
+
+    return use
+
+
+MINIMAL_CONFIG = (
+    "repos:\n  - repo: local\n    hooks:\n"
+    "      - id: check-1\n        name: true\n        entry: 'true'\n        language: system\n"
+)
+
+
+def hook_config(root: Path, text: str = MINIMAL_CONFIG) -> Path:
+    path = root / ".pre-commit-config.yaml"
+    path.write_text(text)
+    return path

@@ -1,7 +1,7 @@
-"""The build stage's exact steps: red tests, the gates, and tidying a batch into one commit.
+"""The build stage's exact steps: red tests, the checks, and tidying a batch into one commit.
 
 A batch's working commits (its red tests, a fix-up) exist only locally. Before a push they are
-folded, with whatever is still uncommitted, into one commit that has passed the gates. Pushed
+folded, with whatever is still uncommitted, into one commit that has passed the checks. Pushed
 commits are never rewritten, and an acceptance commit is never folded.
 """
 
@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from sdlc import commits, lookup, status
+from sdlc import commits, githooks, lookup, status
 
 TAIL = 3000
 
@@ -33,15 +33,56 @@ def _shell(command: str, root: Path) -> tuple[int, str]:
     return ran.returncode, (ran.stdout + ran.stderr).strip()[-TAIL:]
 
 
-def run_gates(root: Path, cfg: dict[str, Any]) -> list[str]:
-    """Run the project's gate commands in order. Returns notes; raises on the first failure."""
-    if not cfg["gates"]:
-        return ["sdlc: this project has no gate commands in .claude/sdlc.yaml, so none were run."]
-    for gate in cfg["gates"]:
-        code, output = _shell(gate, root)
-        if code != 0:
-            raise BuildError(f"the gate `{gate}` failed with exit {code}:\n{output}")
+STAGES = ("pre-commit", "pre-push")
+
+
+def run_checks(root: Path) -> list[str]:
+    """Run the project's checks through its hook tool, both stages, on the working tree. Returns notes;
+    raises on the first failure."""
+    root = Path(root)
+    config_path = root / githooks.CONFIG
+    if not config_path.is_file():
+        if githooks.other_setup(root):
+            raise BuildError(
+                "`batch green` and `ship` run the checks from a .pre-commit-config.yaml, and this project "
+                "uses lefthook or husky. Add a pre-commit config with the checks (`sdlc hooks install "
+                "--check ...` writes one once the lefthook or husky setup is removed), or run them by hand."
+            )
+        raise BuildError(
+            "there is no .pre-commit-config.yaml, so there are no checks to run. "
+            'Run `sdlc hooks install --check "<command>"`.'
+        )
+    tool = githooks.find_tool()
+    if tool is None:
+        raise BuildError(
+            "the checks run through prek or pre-commit, and neither is on the PATH. "
+            "Install prek (`uv tool install prek`)."
+        )
+    if githooks.own_hooks_only(config_path.read_text(encoding="utf-8")):
+        return ["sdlc: .pre-commit-config.yaml has no checks besides sdlc's own, so none were run."]
+    # --all-files lists tracked files only: mark the untracked files intent-to-add for the run, so hooks
+    # that take names see a batch's new files, and take the marks off again after it. The paths go to git
+    # on stdin, so a large set can't overflow the argument list.
+    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout
+    if untracked:
+        _pathspec(root, untracked, "add", "--intent-to-add")
+    try:
+        for stage in STAGES:
+            ran = subprocess.run([tool, "run", "--all-files", "--hook-stage", stage], cwd=root,
+                                 capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL)  # fmt: skip
+            if ran.returncode != 0:
+                output = (ran.stdout + ran.stderr).strip()[-TAIL:]
+                raise BuildError(f"the {stage} checks failed (`{tool} run --hook-stage {stage}`):\n{output}")
+    finally:
+        if untracked:
+            _pathspec(root, untracked, "reset", "-q")
     return []
+
+
+def _pathspec(root: Path, paths: str, *command: str) -> None:
+    """Run `git <command>` on NUL-separated paths given on stdin."""
+    subprocess.run(["git", *command, "--pathspec-from-file=-", "--pathspec-file-nul"], cwd=root, input=paths,
+                   capture_output=True, text=True, check=False)  # fmt: skip
 
 
 def _require_stage(data: dict, stage: str, what: str) -> None:
@@ -153,7 +194,7 @@ def tidy(root: Path, message: str, ticket: str | None, cfg: dict[str, Any]) -> i
 def green(
     root: Path, folder: Path, batch: int, message: str, cfg: dict[str, Any], last: bool = False
 ) -> tuple[list[str], int]:
-    """Pass the gates, record the batch as green, and fold it into one commit."""
+    """Pass the checks, record the batch as green, and fold it into one commit."""
     data = status.load(folder)
     _require_stage(data, "build", "a green batch")
     count, block = working_run(root)
@@ -162,7 +203,7 @@ def green(
     if count == 0 and not _dirty(root):
         raise BuildError("nothing to commit: no working commits and a clean tree")
     check_message(root, message, data["issue"], cfg, count)
-    notes = run_gates(root, cfg)
+    notes = run_checks(root)
 
     before = (Path(folder) / status.FILE).read_text(encoding="utf-8")
     status.set_batch(data, batch, "green")

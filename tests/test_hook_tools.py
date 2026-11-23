@@ -237,3 +237,63 @@ def test_hooks_install_under_the_tool(tool, tmp_path: Path):
         assert result.returncode == 0, output(result)
         for name in ("commit-msg", "pre-push"):
             assert (elsewhere / ".githooks" / name).is_file(), name
+
+
+# #50 R8: `run_checks` under the real tools, in a subprocess with the sandbox's environment.
+
+FILENAMES_HOOK = """  - repo: local
+    hooks:
+      - id: sees-files
+        name: sees files
+        entry: python3 -c "import sys; open('seen.txt', 'a').write(' '.join(sys.argv[1:]) + chr(10))"
+        language: system
+        files: \\.py$
+        stages: [pre-push]
+"""
+
+
+@pytest.mark.parametrize("tool", ["prek", "pre-commit"])
+def test_run_checks_under_the_tool(tool, tmp_path: Path):
+    import sys
+
+    from sdlc import githooks
+
+    if shutil.which(tool) is None:
+        if os.environ.get("SDLC_REQUIRE_HOOK_TOOLS") == "1":
+            pytest.fail(f"{tool} isn't on the PATH, and SDLC_REQUIRE_HOOK_TOOLS is 1")
+        pytest.skip(f"{tool} isn't on the PATH")
+    box = Sandbox(tmp_path, tool)
+    box.hooks = tmp_path / "agentic-sdlc"
+    box.make_hook_repo()
+    box.ok("tag", githooks.REV, cwd=box.hooks)
+    only = tmp_path / "only-this-tool"
+    only.mkdir()
+    (only / tool).write_text(f'#!/bin/sh\nexec "{shutil.which(tool)}" "$@"\n')
+    (only / tool).chmod(0o755)
+    needed = [shutil.which(name) for name in ("git", "uvx")]
+    box.env["PATH"] = os.pathsep.join([str(only), *(str(Path(p).parent) for p in needed if p), "/usr/bin", "/bin"])
+    box.env["PYTHONPATH"] = str(ROOT)
+
+    box.init(box.project)
+    text = githooks.render(["grep -q batch tracked.txt", "test -f must-exist.txt"])
+    text = text.replace(githooks.HOOKS_REPO, str(box.hooks)) + FILENAMES_HOOK
+    (box.project / ".pre-commit-config.yaml").write_text(text)
+    (box.project / "tracked.txt").write_text("base\n")
+    (box.project / "must-exist.txt").write_text("here\n")
+    box.ok("add", "-A")
+    box.ok("commit", "-q", "--no-verify", "-m", "chore: start")
+
+    def run_checks() -> subprocess.CompletedProcess[str]:
+        code = "import sys; from sdlc import build; print(build.run_checks(sys.argv[1]))"
+        return box.run(sys.executable, "-c", code, str(box.project))
+
+    (box.project / "tracked.txt").write_text("base\nbatch\n")
+    (box.project / "new.py").write_text("x = 1\n")
+    passed = run_checks()
+    assert passed.returncode == 0, output(passed)
+    assert "new.py" in (box.project / "seen.txt").read_text()
+
+    (box.project / "must-exist.txt").unlink()
+    failed = run_checks()
+    assert failed.returncode != 0
+    assert "must-exist.txt" in output(failed) or "check-2" in output(failed)

@@ -148,7 +148,7 @@ def state(root: Path) -> str:
     path = top / CONFIG
     if not path.is_file():
         # lefthook or husky: sdlc can't tell whether its lines were added (D5), so it doesn't nag.
-        return "other" if _other_setup(top) else "missing"
+        return "other" if other_setup(top) else "missing"
     text = path.read_text(encoding="utf-8")
     if not all(re.search(rf"""id:\s*["']?{hook_id}["']?\s*(?:#.*)?$""", text, re.MULTILINE) for hook_id in IDS):
         return "missing"
@@ -163,15 +163,15 @@ def _repo_block() -> str:
     return f"  - repo: {_hooks_repo()}\n    rev: {_rev()}\n    hooks:\n" + "".join(f"      - id: {i}\n" for i in IDS)
 
 
-def _gate_hooks(gates: list[str]) -> str:
-    if not gates:
+def _check_hooks(checks: list[str]) -> str:
+    if not checks:
         return ""
     lines = ["  - repo: local\n", "    hooks:\n"]
-    for number, gate in enumerate(gates, start=1):
+    for number, gate in enumerate(checks, start=1):
         # Always double-quoted: a YAML 1.1 reader takes a plain `on` or `1.0` for a bool or a number.
         quoted = json.dumps(gate, ensure_ascii=False)
         lines += [
-            f"      - id: gate-{number}\n",
+            f"      - id: check-{number}\n",
             f"        name: {quoted}\n",
             "        entry: sh\n",
             f'        args: ["-c", {quoted}]\n',
@@ -183,16 +183,16 @@ def _gate_hooks(gates: list[str]) -> str:
     return "".join(lines)
 
 
-def render(gates: list[str]) -> str:
+def render(checks: list[str]) -> str:
     """The config that `install` writes."""
     return (
         f"{MARKER}: written by `sdlc hooks install`. Re-run it to update `rev`; add your own repos below.\n"
         "default_install_hook_types: [pre-commit, commit-msg, pre-push]\n"
-        "repos:\n" + _repo_block() + _gate_hooks(gates)
+        "repos:\n" + _repo_block() + _check_hooks(checks)
     )
 
 
-def _other_setup(top: Path) -> str | None:
+def other_setup(top: Path) -> str | None:
     for tool, names in OTHERS.items():
         if any((top / name).exists() for name in names):
             return tool
@@ -214,6 +214,12 @@ def _set_rev(path: Path) -> bool:
     return True
 
 
+def _not_applied(checks: list[str], owner: str) -> list[str]:
+    if not checks:
+        return []
+    return [f"The checks were not applied, since {owner}: add them yourself: " + "; ".join(checks)]
+
+
 def _remove_old_first(folder: Path, old: list[str]) -> list[str]:
     if not old:
         return []
@@ -223,7 +229,18 @@ def _remove_old_first(folder: Path, old: list[str]) -> list[str]:
     ]
 
 
-def install(root: Path, gates: list[str]) -> str:
+def find_tool() -> str | None:
+    """The hook tool to use: the first of prek and pre-commit on the PATH."""
+    return next((name for name in TOOLS if shutil.which(name)), None)
+
+
+def own_hooks_only(text: str) -> bool:
+    """Whether a config names no hooks besides sdlc's own two."""
+    ids = re.findall(r"""(?:^|[{,\s])id:\s*["']?([^\s"',}#]+)""", text, re.MULTILINE)
+    return set(ids) <= set(IDS)
+
+
+def install(root: Path, checks: list[str]) -> str:
     """Set up the hooks and return the report. Raises HooksError, carrying the report, for exit 1."""
     folder = hooks_dir(root)
     top = _repo_root(root)
@@ -239,16 +256,22 @@ def install(root: Path, gates: list[str]) -> str:
             _repo_block(),
             *_remove_old_first(folder, old),
             "Then run `prek install --allow-missing-config` (or `pre-commit install --allow-missing-config`).",
+            *_not_applied(checks, "this config isn't sdlc's"),
         ]
         return "\n".join(lines)
-    other = _other_setup(top)
+    other = other_setup(top)
     if other and not path.is_file():
         snippet = LEFTHOOK if other == "lefthook" else HUSKY
-        note = "".join(f"\n{line}" for line in _remove_old_first(folder, old))
+        note = "".join(
+            f"\n{line}"
+            for line in [*_remove_old_first(folder, old), *_not_applied(checks, f"{other} runs this project's hooks")]
+        )
         return f"{other}: yours, unchanged. Add these lines:\n\n{snippet}\n{ON_PATH}{note}"
 
+    if path.is_file() and checks:
+        report.append("config: the config exists, so --check was not applied; add the command to it by hand")
     if not path.is_file():
-        path.write_text(render(gates), encoding="utf-8")
+        path.write_text(render(checks), encoding="utf-8")
         report.append("config: written")
     elif _our_rev(path.read_text(encoding="utf-8")) == _rev():
         report.append(f"config: already at {_rev()}")
@@ -257,7 +280,7 @@ def install(root: Path, gates: list[str]) -> str:
     else:
         report.append("config: has no `rev:` under sdlc's repo, so it was left as it is")
 
-    tool = next((name for name in TOOLS if shutil.which(name)), None)
+    tool = find_tool()
     if tool is None:
         report.append("no tool: install prek (`uv tool install prek`) and run `sdlc hooks install` again")
         raise HooksError("\n".join(report))

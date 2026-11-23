@@ -1,4 +1,4 @@
-<!-- /sdlc:ship fills this in from the plan and the gate output. The author signs it off. -->
+<!-- /sdlc:ship fills this in from the design and the output of the project's checks. The author signs it off. -->
 
 Closes #
 

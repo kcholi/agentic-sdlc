@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from sdlc import status
-from tests.conftest import git
+from tests.conftest import git, hook_config
 
 ROOT = Path(__file__).resolve().parent.parent
 SDLC = ROOT / "bin" / "sdlc"
@@ -29,10 +29,16 @@ def ok(*args: str, cwd: Path) -> str:
     return result.stdout
 
 
+@pytest.fixture(autouse=True)
+def _hook_tool(hook_tool):
+    hook_tool("prek")
+
+
 def settings(repo: Path) -> None:
     """The project's settings, committed on the current branch, so a ticket's branch doesn't hold them."""
     (repo / ".claude").mkdir(exist_ok=True)
-    (repo / ".claude" / "sdlc.yaml").write_text("gates:\n  - true\n")
+    (repo / ".claude" / "sdlc.yaml").write_text("")
+    hook_config(repo)
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "chore: settings")
 
