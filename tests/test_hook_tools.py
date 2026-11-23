@@ -14,24 +14,30 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / ".pre-commit-hooks.yaml"
+# Variables a hook that runs pytest may export, which would aim git or the tools elsewhere.
+INHERITED = ("PRE_COMMIT", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "SKIP")
 
 
 def manifest_hooks() -> dict[str, dict[str, str]]:
     """The manifest's hooks by id, each as its `key: value` lines. The file is a flat list of maps."""
     hooks: dict[str, dict[str, str]] = {}
     current: dict[str, str] | None = None
+    entries = 0
     for raw in MANIFEST.read_text(encoding="utf-8").splitlines():
         line = raw.rstrip()
         if not line or line.lstrip().startswith("#"):
             continue
         if line.startswith("- "):
+            entries += 1
             current = {}
             line = line[2:]
         assert current is not None, f"a line outside a hook: {raw!r}"
         key, _, value = line.strip().partition(":")
         current[key.strip()] = value.strip()
         if key.strip() == "id":
+            assert value.strip() not in hooks, f"the id {value.strip()} is defined twice"
             hooks[value.strip()] = current
+    assert entries == len(hooks), "every entry in the manifest has an id"
     return hooks
 
 
@@ -67,7 +73,7 @@ class Sandbox:
         self.tool = tool
         empty = tmp / "gitconfig"
         empty.write_text("")
-        inherited = {key: value for key, value in os.environ.items() if not key.startswith("PRE_COMMIT")}
+        inherited = {key: value for key, value in os.environ.items() if not key.startswith(INHERITED)}
         self.env = {
             **inherited,
             "GIT_CONFIG_GLOBAL": str(empty),
@@ -141,7 +147,7 @@ def output(result: subprocess.CompletedProcess[str]) -> str:
 @pytest.mark.parametrize("tool", ["prek", "pre-commit"])
 def test_the_hooks_work_under_the_tool(tool, tmp_path: Path):
     if shutil.which(tool) is None:
-        if os.environ.get("SDLC_REQUIRE_HOOK_TOOLS"):
+        if os.environ.get("SDLC_REQUIRE_HOOK_TOOLS") == "1":
             pytest.fail(f"{tool} isn't on the PATH, and SDLC_REQUIRE_HOOK_TOOLS is set")
         pytest.skip(f"{tool} isn't on the PATH")
     box = Sandbox(tmp_path, tool)

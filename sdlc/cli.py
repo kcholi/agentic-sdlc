@@ -6,7 +6,6 @@ import argparse
 import datetime
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -204,12 +203,6 @@ FETCH_HINT = (
 )
 
 
-def _resolve(root: Path, ref: str) -> str | None:
-    found = subprocess.run(["git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}"], cwd=root,
-                           capture_output=True, text=True, check=False)  # fmt: skip
-    return found.stdout.strip() if found.returncode == 0 else None
-
-
 def _push_lines(root: Path) -> list[str]:
     """Git's pre-push lines: from stdin, or, when it is empty, from the variables that prek and
     pre-commit set instead. They pass no stdin, and only the first ref that has new commits."""
@@ -218,12 +211,19 @@ def _push_lines(root: Path) -> list[str]:
         return lines
     local = os.environ.get("PRE_COMMIT_LOCAL_BRANCH")
     remote = os.environ.get("PRE_COMMIT_REMOTE_BRANCH")
-    if not local or not remote:
-        return []
-    sha = os.environ.get("PRE_COMMIT_TO_REF") or _resolve(root, local)
+    to_ref = os.environ.get("PRE_COMMIT_TO_REF")
+    if not (local and remote):
+        if not to_ref:
+            return []
+        # `pre-commit run --hook-stage pre-push --from-ref A --to-ref B`, as in CI, names no branches:
+        # judge it as a push of the current branch to the branch of the same name.
+        local = local or "HEAD"
+        remote = remote or lookup.current_ref(root) or "HEAD"
+    sha = to_ref or commits._git(root, "rev-parse", "-q", "--verify", f"{local}^{{commit}}")
     if not sha:
         raise UsageError(f"the pushed ref `{local}` doesn't resolve to a commit, so the push can't be checked")
-    # FROM_REF is the parent of the first new commit: leaving out what it reaches leaves out what the remote has.
+    # FROM_REF is the remote's old tip when the remote has the branch, and otherwise the parent of the
+    # first new commit. Either way, the remote has everything it reaches, so it serves as the old tip.
     return [f"{local} {sha} {remote} {os.environ.get('PRE_COMMIT_FROM_REF') or commits.ZERO}"]
 
 
