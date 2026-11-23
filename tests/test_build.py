@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -608,6 +609,162 @@ def test_ship_interrupted_after_its_commit_stays_done(feature: Path, interrupted
     repo = interrupted_ship(committed=True)
     assert status.load(feature)["stage"] == "done"
     assert git(repo, "status", "--porcelain") == ""
+
+
+def hook_script(path: Path, body: str) -> Path:
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{body}")
+    path.chmod(0o755)
+    return path
+
+
+ADD_A_COMMIT = "git update-ref HEAD $(git commit-tree -p HEAD -m 'chore: other' 'HEAD^{tree}')\n"
+
+
+def with_remote(repo: Path, tmp_path: Path) -> Path:
+    """A bare `origin` that has the ticket's branch."""
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "push", "-q", "-u", "origin", "34-build-mode")
+    return remote
+
+
+def fail_after_push(tmp_path: Path, then: str = "") -> None:
+    """A `git` that pushes, runs `then`, and reports that the push failed."""
+    real = shutil.which("git")
+    hook_script(
+        tmp_path / "fake-bin" / "git",
+        f'if [ "$1" = push ]; then "{real}" "$@"; {then} echo the line dropped >&2; exit 1; fi\nexec "{real}" "$@"\n',
+    )
+
+
+def test_ship_is_undone_when_its_push_fails(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    remote = with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    (tmp_path / "pr-body.md").write_text("the work")
+    head, before = git(repo, "rev-parse", "HEAD"), (feature / "status.yaml").read_bytes()
+    hook = hook_script(remote / "hooks" / "pre-receive", "echo remote says no >&2\nexit 1\n")
+    result = sdlc("ship", "--pr-body", str(tmp_path / "pr-body.md"), cwd=repo)
+    assert result.returncode == 1
+    assert "remote says no" in result.stderr
+    assert "run `sdlc ship` again" in result.stderr
+    assert "couldn't be checked" not in result.stderr
+    assert result.stdout == ""
+    assert gh() == []
+    assert git(repo, "rev-parse", "HEAD") == git(remote, "rev-parse", "34-build-mode") == head
+    assert (feature / "status.yaml").read_bytes() == before
+    assert (feature / "summary.md").read_text() == "# Summary\n"
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+    hook.unlink()
+    out = ok("ship", "--pr-body", str(tmp_path / "pr-body.md"), cwd=repo)
+    assert "shipped" in out
+    assert status.load(feature)["stage"] == "done"
+    assert git(remote, "rev-parse", "34-build-mode") == git(repo, "rev-parse", "HEAD") != head
+    assert ["pr", "ready", "34-build-mode"] in gh()
+
+
+@pytest.mark.parametrize("past", [False, True])
+def test_ship_goes_on_when_the_push_landed_despite_its_failure(feature: Path, gh, tmp_path: Path, past):
+    repo = at_review(feature)
+    remote = with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    at = f'git -C "{remote}"'
+    commit = "commit-tree -p 34-build-mode -m 'chore: other' '34-build-mode^{tree}'"
+    new = f"$({at} -c user.name=T -c user.email=t@e.invalid {commit})"
+    fail_after_push(tmp_path, f"{at} update-ref refs/heads/34-build-mode {new};" if past else "")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert "the line dropped" in result.stderr
+    assert "the remote has the commit" in result.stderr
+    assert "shipped" in result.stdout
+    assert status.load(feature)["stage"] == "done"
+    tip = "34-build-mode^" if past else "34-build-mode"
+    assert git(remote, "rev-parse", tip) == git(repo, "rev-parse", "HEAD")
+    assert ["pr", "ready", "34-build-mode"] in gh()
+
+
+@pytest.mark.parametrize("hook", ["post-commit", "pre-push"])
+def test_ship_removes_no_commit_when_another_is_on_top_of_its_own(feature: Path, gh, tmp_path: Path, hook):
+    repo = at_review(feature)
+    remote = with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    head = git(repo, "rev-parse", "HEAD")
+    hook_script(remote / "hooks" / "pre-receive", "exit 1\n")
+    hook_script(tmp_path / "no-hooks" / hook, ADD_A_COMMIT + ("exit 1\n" if hook == "pre-push" else ""))
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "couldn't be undone" in result.stderr
+    assert "by hand" in result.stderr
+    assert result.stdout == ""
+    assert git(repo, "log", "-1", "--format=%s") == "chore: other"
+    assert git(repo, "log", "-1", "--format=%s", "HEAD^") == "docs: summary of the work"
+    assert git(repo, "rev-parse", "HEAD~2") == head
+    assert status.load(feature)["stage"] == "done"
+    assert git(repo, "status", "--porcelain") == ""
+    assert gh() == []
+
+
+def test_ship_is_undone_when_the_remote_cannot_be_reached(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    git(repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
+    (feature / "summary.md").write_text("# Summary\n")
+    head, before = git(repo, "rev-parse", "HEAD"), (feature / "status.yaml").read_bytes()
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "couldn't be checked" in result.stderr
+    assert result.stdout == ""
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert (feature / "status.yaml").read_bytes() == before
+    assert (feature / "summary.md").read_text() == "# Summary\n"
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+    assert gh() == []
+
+
+@pytest.mark.parametrize("removed", [False, True])
+def test_ship_interrupted_in_its_undo_agrees_with_head(feature: Path, gh, tmp_path: Path, monkeypatch, removed):
+    repo = at_review(feature)
+    remote = with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    head = git(repo, "rev-parse", "HEAD")
+    hook_script(remote / "hooks" / "pre-receive", "exit 1\n")
+    run = build._git
+
+    def interrupt(root, *args):
+        if args[0] != "update-ref":
+            return run(root, *args)
+        if removed:
+            run(root, *args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(build, "_git", interrupt)
+    monkeypatch.chdir(repo)
+    with pytest.raises(KeyboardInterrupt):
+        cli.main(["ship"])
+    assert (git(repo, "rev-parse", "HEAD") == head) is removed
+    assert status.load(feature)["stage"] == ("review" if removed else "done")
+    assert gh() == []
+
+
+def test_ship_pushes_and_goes_on_when_only_github_fails(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    remote = with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    hook_script(tmp_path / "fake-bin" / "gh", "echo offline >&2\nexit 1\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 0
+    assert "offline" in result.stderr
+    assert status.load(feature)["stage"] == "done"
+    assert git(remote, "rev-parse", "34-build-mode") == git(repo, "rev-parse", "HEAD")
+
+
+def test_the_ship_skill_says_what_a_failed_push_does():
+    text = (ROOT / "skills" / "ship" / "SKILL.md").read_text()
+    section = text.split("## 4. Ship")[1].split("## 5.")[0]
+    assert "If the push fails" in section
+    for words in ("back at `review`", "run it again", "non-fast-forward", "authentication", "by hand", "aside"):
+        assert words in section, words
 
 
 def test_every_stage_of_every_tier_leads_somewhere():

@@ -498,10 +498,12 @@ def cmd_ship(args: argparse.Namespace) -> int:
         raise
     branch = lookup.current_branch(root)
     if not args.no_push:
+        made = accept._head(root)  # before the push: a hook or another session may move HEAD during it
         pushed = build._git(root, "push", "-q", "-u", "origin", branch)
         if pushed.returncode != 0:
-            print(f"sdlc: the push failed ({pushed.stderr.strip()}). Push it by hand.",
-                  file=sys.stderr)  # fmt: skip
+            failure = pushed.stderr.strip()
+            _settle_failed_push(root, folder, branch, names, before, head, made, failure)
+            print(f"sdlc: the push reported a failure ({failure}), but the remote has the commit.", file=sys.stderr)
     try:
         remote = tracker.get(cfg, root)
         if pr_body is not None:
@@ -518,6 +520,53 @@ def cmd_ship(args: argparse.Namespace) -> int:
         print("shipped: the checks pass, and the PR is ready for the author")
     print(f"stage: {data['stage']}")
     return 0
+
+
+def _settle_failed_push(
+    root: Path, folder: Path, branch: str, names: list[str], before: bytes, head: str, made: str, failure: str
+) -> None:
+    """Return if the push landed after all. Otherwise undo ship's commit and raise.
+
+    A rejected push may need a change, and so the review stage: the ticket can't stay at `done`. Only
+    ship's own commit, directly on `head`, is ever removed.
+    """
+    url = build._git(root, "remote", "get-url", "--push", "origin").stdout.strip()
+    fetched = build._git(root, "fetch", "-q", "--no-tags", url, f"refs/heads/{branch}")
+    if fetched.returncode == 0:
+        landed = build._git(root, "merge-base", "--is-ancestor", made, "FETCH_HEAD")
+        if landed.returncode == 0:
+            return
+
+    path = folder / status.FILE
+    done = path.read_bytes()
+    parents = build._git(root, "rev-list", "--parents", "-n", "1", made).stdout.split()[1:]
+    why = "HEAD isn't that commit on top of the one before it"
+    undone = False
+    if parents == [head]:
+        try:
+            path.write_bytes(before)  # first, so the ticket is never left at `done` without its commit
+            moved = build._git(root, "update-ref", "HEAD", head, made)
+            undone, why = moved.returncode == 0, moved.stderr.strip()
+        finally:
+            if not undone and accept._head(root) != head:
+                path.write_bytes(done)
+    if not undone:
+        raise UsageError(
+            f"the push failed ({failure}), and the ship's commit couldn't be undone ({why}). The ticket is at "
+            "`done` and the PR wasn't touched. Push the branch by hand, then set the PR's description and mark it "
+            "ready."
+        )
+    build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
+    unsure = (
+        ""
+        if fetched.returncode == 0
+        else " Whether the remote has the commit couldn't be checked. If the next push is rejected as a "
+        "non-fast-forward, look at the remote's branch first."
+    )
+    raise UsageError(
+        f"the push failed ({failure}). The ship was undone: its commit is removed, the ticket is back at `review`, "
+        f"and the PR wasn't touched. Fix the cause, then run `sdlc ship` again.{unsure}"
+    )
 
 
 REVIEWS = {1: "`/code-review medium`", 2: "`/code-review high`, then `/security-review`,"}

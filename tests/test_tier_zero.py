@@ -205,6 +205,33 @@ def test_ship_at_tier_zero_puts_the_status_back_when_its_commit_fails(repo: Path
     assert status.load(folder)["stage"] == "done"
 
 
+def test_ship_at_tier_zero_is_undone_when_its_push_fails(repo: Path, gh, tmp_path: Path):
+    folder = tier_zero(repo)
+    to_review(folder)
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "push", "-q", "-u", "origin", "34-typo")
+    head, before = git(repo, "rev-parse", "HEAD"), (folder / status.FILE).read_bytes()
+    hook = remote / "hooks" / "pre-receive"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\necho remote says no >&2\nexit 1\n")
+    hook.chmod(0o755)
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "remote says no" in result.stderr
+    assert result.stdout == ""
+    assert gh() == []
+    assert (folder / status.FILE).read_bytes() == before
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert git(repo, "status", "--porcelain") == ""
+    hook.unlink()
+    ok("ship", cwd=repo)
+    assert status.load(folder)["stage"] == "done"
+    assert git(remote, "rev-parse", "34-typo") == git(repo, "rev-parse", "HEAD") != head
+    assert ["pr", "ready", "34-typo"] in gh()
+
+
 def test_retier_raises_a_tier_zero_ticket_to_design(repo: Path):
     folder = tier_zero(repo)
     out = ok("retier", "--tier", "1", "--reason", "it grew", cwd=repo)
