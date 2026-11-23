@@ -6,6 +6,14 @@ from pathlib import Path
 
 from sdlc import config, githooks, lookup, status
 
+_HOOK_LINES = {
+    "missing": lambda: "the git hooks aren't set up here. Run `sdlc hooks install`.",
+    "old": lambda: "the old git hooks are in place here. Run `sdlc hooks install` to move to the pre-commit config.",
+    "stale": lambda: (
+        f"the hook config's sdlc `rev` isn't the plugin's version (`{githooks.REV}`). Run `sdlc hooks install`."
+    ),
+}
+
 
 def summary(cwd: Path) -> str | None:
     """The state of the ticket on the current branch, or None when there is nothing to say."""
@@ -33,8 +41,6 @@ def summary(cwd: Path) -> str | None:
     for name in status.mismatches(data, found.folder):
         lines.append(f"sdlc: {name}.md changed since it was accepted. Accept it again.")
     hooks = githooks.state(found.root)
-    if hooks != "installed":
-        lines.append(
-            f"sdlc: the git hooks that check commit messages are {hooks} here. Run /sdlc:init to install them."
-        )
+    if hooks not in ("installed", "other"):
+        lines.append(f"sdlc: {_HOOK_LINES[hooks]()}")
     return "\n".join(lines)

@@ -236,6 +236,23 @@ Refs: #34
 
 The message check also runs in CI on the PR, since a local hook can be skipped. On a branch with no ticket, only the conventional form is checked.
 
+**How the hooks are installed** (#24, #49). The plugin's repo publishes a hook manifest, `.pre-commit-hooks.yaml`, with `sdlc-commit-msg` and `sdlc-pre-push`. `sdlc hooks install`, which `init` runs:
+
+- with no hook config, writes a `.pre-commit-config.yaml` that names them at the plugin's release tag (`rev: v<version>`), plus each of the project's `gates` as a local `pre-push` hook. It then installs it with prek, or pre-commit when prek is missing;
+- in a config it wrote, updates only `rev:`;
+- for a config it didn't write, or a lefthook or husky setup, prints the lines to add and changes nothing.
+
+The scripts that older versions wrote into `.git/hooks` are removed when a tool installs in their place. `sdlc hooks status` reads `installed`, `stale` (sdlc's `rev` isn't the plugin's version), `old` or `missing`.
+
+Two limits hold under prek and pre-commit, which pass a pre-push hook no stdin and only the first ref that has new commits:
+
+- only the first ref of a multi-ref push is checked;
+- a push with no new commits isn't checked, so its branch name isn't judged.
+
+Plain git, lefthook and husky pass every ref, and CI's message check covers the commits.
+
+**Releases.** The hook config pins sdlc's hooks to a tag, so a change to the hooks' behaviour or to the settings keys bumps `version` in `.claude-plugin/plugin.json` in its PR. After the merge, the author pushes the tag: `git tag v<version> <merge commit> && git push origin v<version>`. Until then, a config at that `rev` can't be installed.
+
 ## Worktrees
 
 Each project sets a policy in `sdlc.yaml`:
@@ -337,7 +354,7 @@ models: {}                       # such as {reviewer: opus}; empty keeps the def
 - **A red test passes before the code is written.** `build` stops and reports it. The author decides whether the test is wrong or the batch is already done.
 - **A worktree's setup command fails.** `triage` reports the output and leaves the worktree in place, so the author can fix it and carry on.
 - **A tidied commit fails the gates.** The tidy is undone, back to the working commits, and `build` reports which commit failed.
-- **The git hooks aren't installed** (a fresh clone, or a worktree made by hand). The session-start hook says so and names `init`. CI's message check still holds.
+- **The git hooks aren't installed** (a fresh clone, or a worktree made by hand), are the old scripts, or are at another version. The session-start hook says which, and names `sdlc hooks install`. CI's message check still holds.
 - **An accepted document was edited and not accepted again.** Its hash no longer matches. The gate hook warns, and `ship` refuses until it is accepted again.
 - **The branch was rebased.** Nothing in the trail changes. The review stands if the diff's patch id is the same.
 - **The tier was wrong.** Raising it is proposed by any stage skill. The author can also bypass and record why.

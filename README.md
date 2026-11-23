@@ -40,6 +40,8 @@ uv run pytest
 
 The helper program in `sdlc/` uses only Python's standard library, so the plugin's hooks run with no install step.
 
+The git hooks that check commit messages and pushes run from a `.pre-commit-config.yaml`, which `sdlc hooks install` writes and installs with [prek](https://prek.j178.dev) or pre-commit. See [Commits](docs/design.md#commits) in the design.
+
 ## Design
 
 The design is in [docs/design.md](docs/design.md).
