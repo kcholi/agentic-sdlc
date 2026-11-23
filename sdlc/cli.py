@@ -101,6 +101,19 @@ def cmd_tier(args: argparse.Namespace) -> int:
     return 0
 
 
+def _scores(text: str | None) -> list[int] | None:
+    """The rubric's three scores from `B,N,R`, or None when they weren't given."""
+    if text is None:
+        return None
+    try:
+        scores = [int(part) for part in text.split(",")]
+    except ValueError:
+        scores = []
+    if not status.valid_scores(scores):
+        raise UsageError(f"--scores is three numbers from 0 to 3, such as 1,2,1, not `{text}`")
+    return scores
+
+
 def cmd_start(args: argparse.Namespace) -> int:
     root = _root()
     cfg = config.load(root)
@@ -112,6 +125,10 @@ def cmd_start(args: argparse.Namespace) -> int:
     if existing is not None:
         raise UsageError(f"ticket {args.ticket} already has a folder: {existing.name}")
     data = status.new(args.ticket, args.slug, args.tier, args.reason or [])
+    data["scores"] = _scores(args.scores)
+    data["autopilot"] = args.autopilot
+    if args.autopilot and data["scores"] is None:
+        raise UsageError("--autopilot needs --scores, the rubric's three scores")
     if cfg["require_ticket"]:
         if cfg["tracker"] != "github":
             print(
@@ -346,6 +363,22 @@ def cmd_accept(args: argparse.Namespace) -> int:
     return 0
 
 
+def _mode(data: dict) -> str:
+    return f"autopilot: {'on' if data['autopilot'] else 'off'}"
+
+
+def cmd_autopilot(args: argparse.Namespace) -> int:
+    """Switch the mode. It isn't committed: a commit above a red commit stops the batch's fold."""
+    _, folder = _ticket_folder()
+    data = status.load(folder)
+    if args.mode == "on" and data["stage"] == "done":
+        raise UsageError("the ticket is done, so there is nothing left to run")
+    data["autopilot"] = args.mode == "on"
+    status.save(folder, data)
+    print(_mode(data))
+    return 0
+
+
 def cmd_batch(args: argparse.Namespace) -> int:
     root, folder = _ticket_folder()
     if args.action == "red":
@@ -400,6 +433,7 @@ def cmd_next(args: argparse.Namespace) -> int:
     print(f"issue: {data['issue']}")
     print(f"tier: {data['tier']}")
     print(f"stage: {data['stage']}")
+    print(_mode(data))
     skill = SKILL_FOR.get(data["stage"])
     print(f"skill: sdlc:{skill}" if skill else "skill: none (the ticket is done)")
     return 0
@@ -514,7 +548,7 @@ def cmd_retier(args: argparse.Namespace) -> int:
     if found.folder is None:
         raise UsageError("this branch has no feature folder. Start the ticket with `sdlc start`.")
     data = status.load(found.folder)
-    tiers.retier(data, args.tier, args.reason, lower=args.lower)
+    tiers.retier(data, args.tier, args.reason, lower=args.lower, scores=_scores(args.scores))
     status.save(found.folder, data)
     owed = tiers.owed(data, args.tier)
     print(f"tier: {args.tier}")
@@ -562,6 +596,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--tier", type=int, required=True)
     sub.add_argument("--reason", action="append", help="why this tier; repeatable")
     sub.add_argument("--base", help="the branch to start from; default main")
+    sub.add_argument("--scores", help="the rubric's scores: blast radius, newness, reversibility, such as 1,2,1")
+    sub.add_argument("--autopilot", action="store_true", help="run to a ready PR: the author's call")
 
     sub = add("commit-msg", cmd_commit_msg, "git's commit-msg hook: add the ticket, then check")
     sub.add_argument("file")
@@ -593,6 +629,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="design, or a legacy document to accept again after a change",
     )  # fmt: skip
 
+    sub = add("autopilot", cmd_autopilot, "switch autopilot for the ticket: the author's call")
+    sub.add_argument("mode", choices=["on", "off"])
+
     sub = add("batch", cmd_batch, "a build batch: record red tests, or pass the checks and commit")
     sub.add_argument("action", choices=["red", "green"])
     sub.add_argument("--batch", type=int, required=True)
@@ -616,6 +655,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--tier", type=int, required=True)
     sub.add_argument("--reason", required=True)
     sub.add_argument("--lower", action="store_true", help="allow a lower tier: the author's call")
+    sub.add_argument("--scores", help="the rubric's new scores, such as 1,2,1; left out, the old ones are cleared")
 
     sub = add("pr", cmd_pr, "open a draft PR for the current branch")
     sub.add_argument("--title", required=True)

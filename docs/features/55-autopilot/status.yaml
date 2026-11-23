@@ -2,10 +2,12 @@ issue: "55"
 slug: autopilot
 tier: 2
 tier_reasons: ["blast radius 3: every project sees a new mode in the five stage skills, and status.yaml and sdlc accept gain public surface", "newness 3: a new concept, a design accepted without the author", "reversibility 3: it stores new data in each ticket's status.yaml", "hard rule: sdlc/status.py is a protected path, so at least tier 2"]
+scores: null
+autopilot: false
 stage: build
 accepted:
   design: {hash: 575f772332a3012e, date: 2026-11-23}
-build: {}
+build: {batch: 1, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null

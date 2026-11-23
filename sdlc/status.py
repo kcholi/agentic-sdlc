@@ -35,6 +35,8 @@ def new(issue: str, slug: str, tier: int, reasons: list[str]) -> dict[str, Any]:
         "slug": slug,
         "tier": tier,
         "tier_reasons": list(reasons),
+        "scores": None,
+        "autopilot": False,
         "stage": "triage",
         "accepted": {},
         "build": {},
@@ -65,6 +67,8 @@ def load(folder: Path) -> dict[str, Any]:
     data["bypasses"] = raw.get("bypasses") or []
     data["reviewed_patch"] = raw.get("reviewed_patch")
     data["brief_url"] = raw.get("brief_url")
+    data["autopilot"] = raw.get("autopilot") is True
+    data["scores"] = raw.get("scores") if valid_scores(raw.get("scores")) else None
     for entry in data["accepted"].values():
         if isinstance(entry, dict) and "hash" in entry:
             entry["hash"] = str(entry["hash"])
@@ -75,6 +79,15 @@ def save(folder: Path, data: dict[str, Any]) -> None:
     _check_tier(data["tier"])
     _check_stage(data["stage"])
     (Path(folder) / FILE).write_text(yamlish.dumps(data), encoding="utf-8")
+
+
+def valid_scores(scores: Any) -> bool:
+    """Whether these are the rubric's three scores: blast radius, newness, reversibility."""
+    return (
+        isinstance(scores, list)
+        and len(scores) == 3
+        and all(isinstance(score, int) and not isinstance(score, bool) and 0 <= score <= 3 for score in scores)
+    )
 
 
 def set_stage(data: dict[str, Any], stage: str) -> None:

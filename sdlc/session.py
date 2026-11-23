@@ -36,7 +36,7 @@ def summary(cwd: Path) -> str | None:
 
     lines = [
         f"sdlc: issue #{data['issue']} ({data['slug']}), tier {data['tier']}, "
-        f"stage {data['stage']}. Run /sdlc:next to carry on."
+        f"stage {data['stage']}{', autopilot on' if data['autopilot'] else ''}. Run /sdlc:next to carry on."
     ]
     for name in status.mismatches(data, found.folder):
         lines.append(f"sdlc: {name}.md changed since it was accepted. Accept it again.")
