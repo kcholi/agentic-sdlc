@@ -14,9 +14,16 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v5
       - run: uv sync
+      - name: Hook tools, pinned to the versions the smoke test was written against
+        run: |
+          uv tool install prek==0.5.11
+          uv tool install pre-commit==4.7.0
+          uv tool dir --bin >> "$GITHUB_PATH"
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pytest -q
+        env:
+          SDLC_REQUIRE_HOOK_TOOLS: "1"
       - name: Commit messages
         if: github.event_name == 'pull_request'
         env:
