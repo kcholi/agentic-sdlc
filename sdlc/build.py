@@ -21,7 +21,8 @@ class BuildError(RuntimeError):
 
 
 def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)
+    # Hooks and servers may print bytes that aren't UTF-8.
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, errors="replace", check=False)
 
 
 def _out(root: Path, *args: str) -> str:

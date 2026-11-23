@@ -1,0 +1,13 @@
+issue: "56"
+slug: ship-push-fails
+tier: 2
+tier_reasons: ["blast radius 2: every project sees sdlc ship exit non-zero when its push fails, and the ship skill's failure steps change", "newness 1: corrects existing behaviour", "reversibility 1: a revert undoes it"]
+scores: [2, 1, 1]
+autopilot: true
+stage: done
+accepted:
+  design: {hash: d567a5321a64fb8d, date: 2026-11-24, by: autopilot}
+build: {batch: 1, phase: green, failed: []}
+bypasses: []
+reviewed_patch: 6db5d8f8e7b963ae84d8b7609f0e22b0b15a47d6
+brief_url: null

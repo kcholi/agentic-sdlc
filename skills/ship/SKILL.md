@@ -81,6 +81,15 @@ In autopilot, a check that still fails after three attempts, and uncommitted cha
 
 When it passes, it commits the summary, pushes, sets the PR's description, marks the PR ready and sets the ticket to done. If GitHub can't be reached it says so: the commit is made, and the PR can be marked ready by hand.
 
+**If the push fails,** it exits non-zero and doesn't touch the PR. It removes its own commit, so the ticket is back at `review`, with `summary.md` kept. Fix the cause and run it again. If the fix changes the diff, it needs section 1a's review first, then `sdlc review` again. If git reports a failure but the remote has the commit, ship says so and goes on.
+
+Two cases are finished by hand, so tell the author the steps:
+
+- it says the commit couldn't be undone, because another commit is on top of it or the checkout is now on another branch. Push the ticket's branch, by its name, set the PR's description and mark it ready;
+- an earlier push had landed but that couldn't be checked, so the next one is rejected as a non-fast-forward and the remote's branch already holds ship's commit. Move `summary.md` aside, pull the remote's commit (the ticket is `done` there), set the PR's description and mark it ready.
+
+In autopilot, fix a failing pre-push check, within the three attempts above. Any other push failure, such as the network, authentication or a non-fast-forward, is a stop: ask the author.
+
 At tier 0 it commits `status.yaml`, and `summary.md` too if one is in the folder.
 
 ## 5. Hand over
