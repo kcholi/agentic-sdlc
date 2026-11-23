@@ -591,58 +591,9 @@ def test_pre_push_of_a_branch_to_a_base_judges_form_but_no_ticket(repo: Path, ba
     assert "misfiled" not in bad.stderr
 
 
-def test_hooks_install_then_git_runs_them(feature: Path):
-    repo = feature.parents[2]
-    git(repo, "config", "--unset", "core.hooksPath")
-    result = sdlc("hooks", "install", cwd=repo)
-    assert result.returncode == 0, result.stderr
-    assert sdlc("hooks", "status", cwd=repo).stdout.strip() == "installed"
-
-    (repo / "a.txt").write_text("a\n")
-    git(repo, "add", "a.txt")
-    bad = subprocess.run(["git", "commit", "-q", "-m", "did a thing"], cwd=repo, capture_output=True, text=True)
-    assert bad.returncode != 0
-    assert "conventional" in bad.stderr
-    git(repo, "commit", "-q", "-m", "feat: a thing")
-    assert git(repo, "log", "-1", "--format=%B").strip() == "feat: a thing\n\nRefs: #34"
-
-
 def test_hooks_status_before_install_is_missing(repo: Path):
     git(repo, "config", "--unset", "core.hooksPath")
     assert sdlc("hooks", "status", cwd=repo).stdout.strip() == "missing"
-
-
-def test_hooks_install_leaves_someone_elses_hook_alone(repo: Path):
-    git(repo, "config", "--unset", "core.hooksPath")
-    theirs = repo / ".git" / "hooks" / "commit-msg"
-    theirs.parent.mkdir(exist_ok=True)
-    theirs.write_text("#!/bin/sh\nexit 0\n")
-    result = sdlc("hooks", "install", cwd=repo)
-    assert result.returncode == 1
-    assert "commit-msg" in result.stderr
-    assert theirs.read_text() == "#!/bin/sh\nexit 0\n"
-
-
-def test_hooks_install_twice_is_fine(repo: Path):
-    git(repo, "config", "--unset", "core.hooksPath")
-    assert sdlc("hooks", "install", cwd=repo).returncode == 0
-    assert sdlc("hooks", "install", cwd=repo).returncode == 0
-
-
-def test_installed_hooks_serve_a_worktree_too(feature: Path, tmp_path: Path):
-    repo = feature.parents[2]
-    git(repo, "config", "--unset", "core.hooksPath")
-    sdlc("hooks", "install", cwd=repo)
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", "docs: status")
-    git(repo, "switch", "-q", "main")
-    tree = tmp_path / "trees" / "34-build-mode"
-    git(repo, "worktree", "add", "-q", str(tree), "34-build-mode")
-    assert sdlc("hooks", "status", cwd=tree).stdout.strip() == "installed"
-    (tree / "b.txt").write_text("b\n")
-    git(tree, "add", "b.txt")
-    git(tree, "commit", "-q", "-m", "feat: from the worktree")
-    assert "Refs: #34" in git(tree, "log", "-1", "--format=%B")
 
 
 def test_unpushed_leaves_out_what_a_remote_has(repo: Path):

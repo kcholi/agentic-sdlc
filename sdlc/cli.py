@@ -280,8 +280,7 @@ def cmd_hooks(args: argparse.Namespace) -> int:
     if args.action == "status":
         print(githooks.state(root))
         return 0
-    folder = githooks.install(root)
-    print(f"git hooks installed in {folder}: {', '.join(githooks.HOOKS)}")
+    print(githooks.install(root, config.load(root)["gates"]))
     return 0
 
 

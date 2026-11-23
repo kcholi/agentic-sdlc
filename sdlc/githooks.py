@@ -1,87 +1,229 @@
-"""Install git's own hooks, so the commit rules hold for the author's commits as well as Claude's.
+"""Set up sdlc's git hooks through a pre-commit config, which prek or pre-commit installs (#49).
 
-A hook is a three-line script that calls this plugin's `sdlc`. It is marked as managed, and an
-existing hook that isn't ours is never overwritten. If the plugin has moved since (an update
-changes its folder), the hook lets the commit through and says how to refresh it: CI's check
-still holds.
+The config names this repo's hook manifest at the plugin's release tag, so it can be committed and
+works for anyone who clones the project. A config sdlc didn't write is never edited: the lines to
+add are printed instead, as they are for lefthook and husky. The scripts that older versions wrote
+into `.git/hooks` are removed only when a tool is about to install in their place.
 """
 
 from __future__ import annotations
 
-import stat
+import json
+import re
+import shutil
 import subprocess
 from pathlib import Path
 
+from sdlc import yamlish
+
 MARKER = "# sdlc-managed"
-BIN = Path(__file__).resolve().parent.parent / "bin" / "sdlc"
-HOOKS = {"commit-msg": 'commit-msg "$1"', "pre-push": 'pre-push "$@"'}
+CONFIG = ".pre-commit-config.yaml"
+OTHERS = {"lefthook": ("lefthook.yml", "lefthook.yaml", ".lefthook.yml"), "husky": (".husky",)}
+TOOLS = ("prek", "pre-commit")
+IDS = ("sdlc-commit-msg", "sdlc-pre-push")
+HOOK_NAMES = ("commit-msg", "pre-push")
+TIMEOUT = 300
+
+_MANIFEST = json.loads((Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json").read_text())
+HOOKS_REPO: str = _MANIFEST["repository"]
+REV = f"v{_MANIFEST['version']}"
+
+# The repo line of sdlc's hooks in a config, and the rev line that follows it. A local copy of this repo
+# (as tests use) counts too: it is matched by its name.
+_OUR_REPO = re.compile(r"^(\s*-\s*repo:\s*)(\S*agentic-sdlc(?:\.git)?)\s*$")
+_REV = re.compile(r"^(\s*rev:\s*)(\S+)\s*$")
+
+LEFTHOOK = """commit-msg:
+  commands:
+    sdlc:
+      run: sdlc commit-msg {1}
+pre-push:
+  commands:
+    sdlc:
+      run: sdlc pre-push
+      use_stdin: true
+"""
+HUSKY = """.husky/commit-msg:
+sdlc commit-msg "$1"
+
+.husky/pre-push:
+sdlc pre-push "$@"
+"""
+ON_PATH = f"These call `sdlc` directly, so it must be on the PATH, for example with `uv tool install git+{HOOKS_REPO}`."
 
 
 class HooksError(RuntimeError):
-    """The git hooks couldn't be installed."""
+    """The hooks couldn't be set up. The message is the full report, including what was done."""
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=False)
 
 
 def hooks_dir(root: Path) -> Path | None:
-    result = subprocess.run(
-        ["git", "rev-parse", "--git-path", "hooks"],
-        cwd=root, capture_output=True, text=True, check=False,
-    )  # fmt: skip
+    """The folder git runs hooks from, `core.hooksPath` included, or None outside a repository."""
+    result = _git(root, "rev-parse", "--git-path", "hooks")
     if result.returncode != 0:
         return None
     path = Path(result.stdout.strip())
     return path if path.is_absolute() else (Path(root) / path).resolve()
 
 
-def _script(command: str) -> str:
-    return (
-        "#!/bin/sh\n"
-        f"{MARKER}: installed by `sdlc hooks install`. Change .claude/sdlc.yaml, not this file.\n"
-        f'SDLC="{BIN}"\n'
-        'if [ ! -f "$SDLC" ]; then\n'
-        '  echo "sdlc: the plugin has moved. Run /sdlc:init to refresh the git hooks." >&2\n'
-        "  exit 0\n"
-        "fi\n"
-        f'exec python3 "$SDLC" {command}\n'
-    )
+def _repo_root(root: Path) -> Path | None:
+    result = _git(root, "rev-parse", "--show-toplevel")
+    return Path(result.stdout.strip()) if result.returncode == 0 else None
+
+
+def _is_old(path: Path) -> bool:
+    """One of the scripts that `sdlc hooks install` wrote before #49."""
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    return MARKER in text and "bin/sdlc" in text
+
+
+def _our_rev(text: str) -> str | None:
+    """The `rev:` of sdlc's repo in a config, or None when it has no such pair of lines."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if _OUR_REPO.match(line):
+            for following in lines[index + 1 : index + 4]:
+                found = _REV.match(following)
+                if found:
+                    return found.group(2)
+            return None
+    return None
 
 
 def state(root: Path) -> str:
-    """`installed`, `stale` (ours, but for another copy of the plugin) or `missing`."""
+    """`installed`, `stale`, `old` or `missing`, checked in that order of precedence:
+    not a repo, the old scripts, no config or hooks, a config sdlc wrote at another rev."""
     folder = hooks_dir(root)
-    if folder is None:
+    top = _repo_root(root)
+    if folder is None or top is None:
         return "missing"
-    states = []
-    for name, command in HOOKS.items():
-        path = folder / name
-        text = path.read_text(encoding="utf-8") if path.is_file() else ""
-        if MARKER not in text:
-            states.append("missing")
-        elif text != _script(command):
-            states.append("stale")
-        else:
-            states.append("installed")
-    if "missing" in states:
+    if any(_is_old(folder / name) for name in HOOK_NAMES):
+        return "old"
+    path = top / CONFIG
+    if not path.is_file():
         return "missing"
-    return "stale" if "stale" in states else "installed"
+    text = path.read_text(encoding="utf-8")
+    if not all(re.search(rf"id:\s*{hook_id}\s*$", text, re.MULTILINE) for hook_id in IDS):
+        return "missing"
+    if not all((folder / name).is_file() for name in HOOK_NAMES):
+        return "missing"
+    if text.startswith(MARKER) and _our_rev(text) != REV:
+        return "stale"
+    return "installed"
 
 
-def install(root: Path) -> Path:
+def _repo_block() -> str:
+    return f"  - repo: {HOOKS_REPO}\n    rev: {REV}\n    hooks:\n" + "".join(f"      - id: {i}\n" for i in IDS)
+
+
+def _gate_hooks(gates: list[str]) -> str:
+    if not gates:
+        return ""
+    lines = ["  - repo: local\n", "    hooks:\n"]
+    for number, gate in enumerate(gates, start=1):
+        quoted = yamlish.dump_str(gate)
+        lines += [
+            f"      - id: gate-{number}\n",
+            f"        name: {quoted}\n",
+            "        entry: sh\n",
+            f'        args: ["-c", {quoted}]\n',
+            "        language: system\n",
+            "        pass_filenames: false\n",
+            "        always_run: true\n",
+            "        stages: [pre-push]\n",
+        ]
+    return "".join(lines)
+
+
+def render(gates: list[str]) -> str:
+    """The config that `install` writes."""
+    return (
+        f"{MARKER}: written by `sdlc hooks install`. Re-run it to update `rev`; add your own repos below.\n"
+        "default_install_hook_types: [pre-commit, commit-msg, pre-push]\n"
+        "repos:\n" + _repo_block() + _gate_hooks(gates)
+    )
+
+
+def _other_setup(top: Path) -> str | None:
+    for tool, names in OTHERS.items():
+        if any((top / name).exists() for name in names):
+            return tool
+    return None
+
+
+def _set_rev(path: Path) -> bool:
+    """Set the `rev:` under sdlc's repo to REV. False when the config has no such line."""
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if not _OUR_REPO.match(line.rstrip("\n")):
+            continue
+        for at in range(index + 1, min(index + 4, len(lines))):
+            found = _REV.match(lines[at].rstrip("\n"))
+            if found:
+                ending = "\n" if lines[at].endswith("\n") else ""
+                lines[at] = f"{found.group(1)}{REV}{ending}"
+                path.write_text("".join(lines), encoding="utf-8")
+                return True
+        return False
+    return False
+
+
+def install(root: Path, gates: list[str]) -> str:
+    """Set up the hooks and return the report. Raises HooksError, carrying the report, for exit 1."""
     folder = hooks_dir(root)
-    if folder is None:
+    top = _repo_root(root)
+    if folder is None or top is None:
         raise HooksError("this is not a git repository")
-    foreign = [
-        name
-        for name in HOOKS
-        if (folder / name).is_file() and MARKER not in (folder / name).read_text(encoding="utf-8")
-    ]
-    if foreign:
-        raise HooksError(
-            f"{folder} already has its own {' and '.join(foreign)} hook. Nothing was changed. "
-            f"Add a call to `python3 {BIN} <hook> ...` to it by hand, or remove it and run again."
+    path = top / CONFIG
+    report: list[str] = []
+
+    if path.is_file() and not path.read_text(encoding="utf-8").startswith(MARKER):
+        return (
+            f"config: yours, unchanged. Add sdlc's hooks to the `repos:` of {CONFIG}:\n\n"
+            + _repo_block()
+            + "\nThen run `prek install` (or `pre-commit install`) if your hooks aren't installed yet."
         )
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, command in HOOKS.items():
-        path = folder / name
-        path.write_text(_script(command), encoding="utf-8")
-        path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    return folder
+    other = _other_setup(top)
+    if other and not path.is_file():
+        snippet = LEFTHOOK if other == "lefthook" else HUSKY
+        return f"{other}: yours, unchanged. Add these lines:\n\n{snippet}\n{ON_PATH}"
+
+    if not path.is_file():
+        path.write_text(render(gates), encoding="utf-8")
+        report.append("config: written")
+    elif _our_rev(path.read_text(encoding="utf-8")) == REV:
+        report.append(f"config: already at {REV}")
+    elif _set_rev(path):
+        report.append(f"config: rev updated to {REV}")
+    else:
+        report.append("config: has no `rev:` under sdlc's repo, so it was left as it is")
+
+    tool = next((name for name in TOOLS if shutil.which(name)), None)
+    if tool is None:
+        report.append("no tool: install prek (`uv tool install prek`) and run `sdlc hooks install` again")
+        raise HooksError("\n".join(report))
+
+    old = [name for name in HOOK_NAMES if _is_old(folder / name)]
+    for name in old:
+        (folder / name).unlink()
+    if old:
+        report.append(f"old hooks: removed ({', '.join(old)})")
+
+    try:
+        result = subprocess.run([tool, "install"], cwd=top, capture_output=True, text=True, check=False,
+                                timeout=TIMEOUT)  # fmt: skip
+    except (OSError, subprocess.TimeoutExpired) as error:
+        report.append(f"`{tool} install` couldn't run: {error}")
+        raise HooksError("\n".join(report)) from error
+    if result.returncode != 0:
+        report.append(f"`{tool} install` failed:\n{(result.stdout + result.stderr).strip()}")
+        if tool == "pre-commit" and _git(top, "config", "core.hooksPath").stdout.strip():
+            report.append("pre-commit won't install while core.hooksPath is set; prek will")
+        raise HooksError("\n".join(report))
+    report.append(f"installed with {tool}")
+    return "\n".join(report)
