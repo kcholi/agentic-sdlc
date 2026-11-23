@@ -421,6 +421,13 @@ def cmd_ship(args: argparse.Namespace) -> int:
         raise UsageError(f"{names} changed since it was accepted. Accept it again first.")
     if build.has_working_commits(root):
         raise UsageError("the branch still has a working commit. Fold it with `sdlc tidy`.")
+    dirty = review.uncommitted(root, folder)
+    if dirty:
+        raise UsageError(
+            "commit the changes outside the ticket's folder first, or move them out of the working tree "
+            f"if they aren't the ticket's: {', '.join(dirty)}. The checks run on the working tree, "
+            "and only what is committed is pushed."
+        )
     if data["tier"] != 0:
         _check_review(root, folder, data)
     for note in build.run_checks(root):

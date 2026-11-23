@@ -77,8 +77,8 @@ def _changed(root: Path, *pathspec: str) -> list[str]:
         if not entry:
             continue
         paths.append(entry[3:])
-        if entry[0] in "RC":
-            next(entries, None)  # a rename or copy's old path follows its new one
+        if entry[0] in "RC" or entry[1] in "RC":
+            next(entries, None)  # a rename or copy's old path follows its new one, whichever column says so
     return paths
 
 

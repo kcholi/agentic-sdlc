@@ -381,8 +381,11 @@ def at_review(feature: Path, gates: list[str] | None = None, tier: int = 1, revi
 def test_ship_commits_the_summary_marks_the_pr_ready_and_finishes(feature: Path, gh):
     repo = at_review(feature)
     (feature / "summary.md").write_text("# Summary\n")
-    (repo / "pr-body.md").write_text("Closes #34\n\n## Testing\nran it\n")
-    out = ok("ship", "--pr-body", "pr-body.md", "--no-push", cwd=repo)
+    with (repo / ".git" / "info" / "exclude").open("a") as exclude:
+        exclude.write(".sdlc/\n")
+    (repo / ".sdlc").mkdir()
+    (repo / ".sdlc" / "pr-body.md").write_text("Closes #34\n\n## Testing\nran it\n")
+    out = ok("ship", "--pr-body", ".sdlc/pr-body.md", "--no-push", cwd=repo)
     assert "stage: done" in out
     assert "pr: u" in out
     assert status.load(feature)["stage"] == "done"
@@ -395,6 +398,17 @@ def test_ship_commits_the_summary_marks_the_pr_ready_and_finishes(feature: Path,
     calls = gh()
     assert ["pr", "ready", "34-build-mode"] in calls
     assert any(call[0] == "api" and "PATCH" in call for call in calls)
+
+
+def test_ship_refuses_an_untracked_pr_body_in_the_repo(feature: Path, gh):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    (repo / "pr-body.md").write_text("Closes #34\n")
+    result = sdlc("ship", "--pr-body", "pr-body.md", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "pr-body.md" in result.stderr
+    assert status.load(feature)["stage"] == "review"
+    assert gh() == []
 
 
 def test_ship_refuses_a_failing_gate(feature: Path, gh):

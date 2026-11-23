@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from sdlc import status
+from sdlc import review, status
 from tests.conftest import git, hook_config
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -459,3 +459,131 @@ def test_review_commits_the_record_after_a_commit_that_failed(reviewing: Path, t
     assert "already recorded" not in out
     assert git(repo, "log", "-1", "--format=%s") == "docs: record the code review"
     assert git(repo, "status", "--porcelain") == ""
+
+
+# #48: ship refuses uncommitted changes outside the ticket's folder
+
+
+def make_dirty(repo: Path, kind: str, tracked: str = "src.py") -> str:
+    """Leave one uncommitted change outside the folder, and return the path it is on."""
+    if kind == "untracked":
+        (repo / "fix.py").write_text("not committed\n")
+        return "fix.py"
+    if kind == "deleted":
+        (repo / tracked).unlink()
+        return tracked
+    (repo / tracked).write_text("changed\n")
+    if kind == "staged":
+        git(repo, "add", tracked)
+    return tracked
+
+
+DIRTY = ["untracked", "modified", "staged", "deleted"]
+
+
+@pytest.mark.parametrize("tier", [1, 2])
+@pytest.mark.parametrize("kind", DIRTY)
+def test_ship_refuses_uncommitted_changes(repo: Path, gh, hook_tool, tier, kind):
+    log = hook_tool("prek")
+    settings(repo)
+    folder = ticket(repo, tier=tier)
+    change(repo, "src.py")
+    ok("review", cwd=repo)
+    (folder / "summary.md").write_text("# Summary\n")
+    name = make_dirty(repo, kind)
+    head, before = git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1, result.stdout
+    assert "commit the changes outside the ticket's folder first" in result.stderr
+    assert "move them out of the working tree" in result.stderr
+    assert f": {name}. " in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert git(repo, "status", "--porcelain") == before
+    assert status.load(folder)["stage"] == "review"
+    assert not log.exists() or log.read_text() == ""
+    assert gh() == []
+
+
+def test_ship_leaves_other_files_in_the_folder(reviewing: Path, gh):
+    repo = reviewing.parents[2]
+    ok("review", cwd=repo)
+    (reviewing / "summary.md").write_text("# Summary\n")
+    (reviewing / "notes.md").write_text("notes\n")
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "stage: done" in out
+    files = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert sorted(files) == [f"{FOLDER}/status.yaml", f"{FOLDER}/summary.md"]
+    assert git(repo, "status", "--porcelain", "--untracked-files=all") == f"?? {FOLDER}/notes.md"
+
+
+def test_ship_names_working_commits_before_uncommitted_changes(reviewing: Path, gh):
+    repo = reviewing.parents[2]
+    change(repo, "wip.py", message="test: wip\n\nWorking: wip")
+    (reviewing / "summary.md").write_text("# Summary\n")
+    make_dirty(repo, "untracked")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "working commit" in result.stderr
+    assert "fix.py" not in result.stderr
+
+
+def test_ship_names_uncommitted_changes_before_a_missing_review(reviewing: Path, gh):
+    repo = reviewing.parents[2]
+    (reviewing / "summary.md").write_text("# Summary\n")
+    make_dirty(repo, "untracked")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "fix.py" in result.stderr
+    assert "isn't recorded" not in result.stderr
+
+
+@pytest.mark.parametrize("tier", [0, 1, 2])
+def test_ship_refuses_when_git_status_fails(repo: Path, gh, tmp_path: Path, tier):
+    settings(repo)
+    folder = ticket(repo, tier=tier)
+    change(repo, "src.py")
+    if tier:
+        ok("review", cwd=repo)
+        (folder / "summary.md").write_text("# Summary\n")
+    real = shutil.which("git")
+    bin_dir = tmp_path / "broken-status"
+    bin_dir.mkdir()
+    script = bin_dir / "git"
+    script.write_text(
+        "#!/bin/sh\n"
+        'for arg in "$@"; do\n'
+        '  if [ "$arg" = status ]; then echo "fatal: bad index" >&2; exit 128; fi\n'
+        "done\n"
+        f'exec "{real}" "$@"\n'
+    )
+    script.chmod(0o755)
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    head, before = git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain")
+    result = subprocess.run([sys.executable, str(SDLC), "ship", "--no-push"], cwd=repo, capture_output=True,
+                            text=True, env=env)  # fmt: skip
+    assert result.returncode == 1, result.stdout
+    assert "bad index" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert git(repo, "status", "--porcelain") == before
+    assert status.load(folder)["stage"] == "review"
+    assert gh() == []
+
+
+def test_the_ship_skill_names_uncommitted_changes():
+    text = (ROOT / "skills" / "ship" / "SKILL.md").read_text()
+    body = text.split("## 3. ")[1].split("## 4. ")[0]
+    refusals = text.split("## 4. ")[1].split("## 5. ")[0]
+    assert "git ignores" in body
+    assert "outside the repo" in body
+    assert "uncommitted changes outside the ticket's folder" in refusals
+    assert "Ask the author" in refusals
+    assert "never delete or revert" in refusals
+
+
+def test_uncommitted_lists_a_worktree_rename_once(repo: Path):
+    (repo / "old.py").write_text("".join(f"line {n}\n" for n in range(50)))
+    git(repo, "add", "old.py")
+    git(repo, "commit", "-q", "-m", "chore: old")
+    (repo / "old.py").rename(repo / "new.py")
+    git(repo, "add", "--intent-to-add", "new.py")
+    assert review.uncommitted(repo, repo / FOLDER) == ["new.py"]
