@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -202,11 +204,34 @@ FETCH_HINT = (
 )
 
 
+def _resolve(root: Path, ref: str) -> str | None:
+    found = subprocess.run(["git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}"], cwd=root,
+                           capture_output=True, text=True, check=False)  # fmt: skip
+    return found.stdout.strip() if found.returncode == 0 else None
+
+
+def _push_lines(root: Path) -> list[str]:
+    """Git's pre-push lines: from stdin, or, when it is empty, from the variables that prek and
+    pre-commit set instead. They pass no stdin, and only the first ref that has new commits."""
+    lines = [line for line in sys.stdin.read().splitlines() if line.strip()]
+    if lines:
+        return lines
+    local = os.environ.get("PRE_COMMIT_LOCAL_BRANCH")
+    remote = os.environ.get("PRE_COMMIT_REMOTE_BRANCH")
+    if not local or not remote:
+        return []
+    sha = os.environ.get("PRE_COMMIT_TO_REF") or _resolve(root, local)
+    if not sha:
+        raise UsageError(f"the pushed ref `{local}` doesn't resolve to a commit, so the push can't be checked")
+    # FROM_REF is the parent of the first new commit: leaving out what it reaches leaves out what the remote has.
+    return [f"{local} {sha} {remote} {os.environ.get('PRE_COMMIT_FROM_REF') or commits.ZERO}"]
+
+
 def cmd_pre_push(args: argparse.Namespace) -> int:
     root = _root()
     cfg = config.load(root)
     problems = []
-    for line in sys.stdin.read().splitlines():
+    for line in _push_lines(root):
         parts = line.split()
         if len(parts) != 4:
             continue
