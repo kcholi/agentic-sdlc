@@ -20,7 +20,7 @@ The rest is elsewhere:
 - **pre-push gets no stdin and no arguments.** Both tools read git's pre-push lines themselves, and hand the hook environment variables instead:
   - `PRE_COMMIT_LOCAL_BRANCH` and `PRE_COMMIT_REMOTE_BRANCH`, the refs as git gave them;
   - `PRE_COMMIT_TO_REF`, the local sha;
-  - `PRE_COMMIT_FROM_REF`, the parent of the first commit the remote lacks;
+  - `PRE_COMMIT_FROM_REF`, the remote's old tip when the remote has the branch, and otherwise the parent of the first commit the remote lacks;
   - `PRE_COMMIT_REMOTE_NAME` and `PRE_COMMIT_REMOTE_URL`.
 - **Only one ref is passed.** The hook runs once per push, for the first line git sends that isn't a deletion and has new commits. Git sorts the lines, so `git push origin main b2` checked only `b2`. A deletion, or a ref whose commits a remote-tracking ref already has, isn't passed at all.
 - **The first push to an empty remote** has no `FROM_REF`. pre-commit also leaves out `TO_REF`; prek sets it.
@@ -85,10 +85,11 @@ repos:
    ```
 
    - `<local sha>` is `PRE_COMMIT_TO_REF`. When that is missing, it is the local ref resolved with `git rev-parse --verify <ref>^{commit}`.
-   - `<old tip>` is `PRE_COMMIT_FROM_REF`, or `ZERO` when that is missing. `FROM_REF` isn't the remote's old tip, but `commits.unpushed` takes it as one: it leaves out what is reachable from it, which is everything below the first new commit.
+   - `<old tip>` is `PRE_COMMIT_FROM_REF`, or `ZERO` when that is missing. For a new remote branch `FROM_REF` isn't a tip, but `commits.unpushed` can take it as one: the remote has everything it reaches.
+3. Otherwise, if only `PRE_COMMIT_TO_REF` is set, as `pre-commit run --hook-stage pre-push --from-ref A --to-ref B` does in CI, the line is built as a push of `HEAD` to the current branch's ref (`test_pre_push_from_a_run_with_only_from_and_to_refs`).
 
    If the local ref can't be resolved, the push is refused, naming the ref. It never passes silently.
-3. Otherwise there are no lines, and nothing is checked, as today.
+4. Otherwise there are no lines, and nothing is checked, as today.
 
 After that, each line is judged exactly as now: the ticket rules, the `HEAD` resolution from #35, the base-branch rule and the working-commit check.
 
