@@ -5,7 +5,7 @@ description: Build the current sdlc ticket from its accepted design, one batch a
 
 # Build: work the design, batch by batch, red tests first
 
-The design is accepted, so its interfaces and behaviours are settled. Your job is to build what it says: how to write the code is yours to decide, within those interfaces and behaviours. Each batch becomes one commit that passes the project's gates.
+The design is accepted, so its interfaces and behaviours are settled. Your job is to build what it says: how to write the code is yours to decide, within those interfaces and behaviours. Each batch becomes one commit that passes the project's checks.
 
 The `sdlc` command is on the path. It records each batch's state and makes the commits. Don't commit a batch's work yourself.
 
@@ -76,7 +76,7 @@ Departure: ..."
 
 Leave out the `Departure:` lines when there are none. Add `--last` on the design's final batch.
 
-It runs the project's gate commands. If they pass, it records the batch as green and folds the red-test commit and the code into **one commit** with that message; the git hook adds the ticket footer. If a gate fails, it changes nothing and prints the output: fix the cause and run it again. Never skip or weaken a gate to get past it.
+It runs the project's checks, from `.pre-commit-config.yaml`, through prek or pre-commit. If they pass, it records the batch as green and folds the red-test commit and the code into **one commit** with that message; the git hook adds the ticket footer. If a check fails, it changes nothing and prints the tool's output: fix the cause and run it again. Never skip or weaken a check to get past it. If it says prek is missing, or there is no config, tell the author what it says.
 
 The message is in the conventional form, such as `feat(engine): axles stop inside a wheel's hole`. A commit that touches one of the project's breaking paths needs `!` after the type, or a `BREAKING CHANGE:` footer.
 
@@ -90,7 +90,7 @@ The pre-push hook refuses a push that still holds a working commit. If it does, 
 
 ## 5. Report, then the next batch
 
-Tell the author, briefly: which batch is done, the gate commands that ran and that they passed, and any departure. Then carry on with the next batch at step 2.
+Tell the author, briefly: which batch is done, the checks that ran and that they passed, and any departure. Then carry on with the next batch at step 2.
 
 Stop and wait for the author only where the design says a batch needs their eyes, where a departure changes an R, or where something failed that you can't fix.
 

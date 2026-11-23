@@ -18,7 +18,7 @@ The first version ran each ticket through an interview, three documents (intent,
 | How the design is tested | At tier 2, one fresh-context reviewer, one pass, before acceptance |
 | Where the work happens | A per-project worktree policy: never, when the checkout is busy, or always. Worktrees go in `../<repo>-worktrees/` |
 | Order of tests and code | Red tests first, batch by batch, as the design lays out. Mandatory for bug fixes, the default from T1 up; T0 has no design and no tests by default |
-| Commits | Tidied before each push into the fewest commits that each pass the gates. Conventional commit messages, with the ticket in a `Refs:` footer |
+| Commits | Tidied before each push into the fewest commits that each pass the project's checks. Conventional commit messages, with the ticket in a `Refs:` footer |
 | Code review | The built-in `/code-review` at the tier's effort, plus `/security-review` at T2, then one re-review of the fixes |
 
 ## Workplan
@@ -145,7 +145,7 @@ The document's sections:
 
 The plan lists files and tests, not steps. It doesn't write the code out. The builder decides how, within the interfaces and behaviours stated, because current models don't need code dictated, and a plan that dictates it churns with every small difference in the build.
 
-**`build`** works the design batch by batch, red tests first where the batch says so, and runs the project's gate commands after each batch. A departure that leaves every R as written goes in the batch's commit body as a `Departure:` line. A departure that changes an R stops the build. The author decides, and the design is edited and accepted again. After the last batch the stage is set to review.
+**`build`** works the design batch by batch, red tests first where the batch says so, and runs the project's checks after each batch, through the hook tool (see How the hooks are installed). A departure that leaves every R as written goes in the batch's commit body as a `Departure:` line. A departure that changes an R stops the build. The author decides, and the design is edited and accepted again. After the last batch the stage is set to review.
 
 **`ship`** closes the review stage:
 
@@ -200,7 +200,7 @@ Each batch carries one of three marks:
 2. Run only those tests and confirm that each one fails. A test that passes before the code exists is reported: it proves nothing, or the behaviour is already there.
 3. Commit the tests as a working commit. `status.yaml` records the batch as red, with the names of the tests that failed.
 4. Write the code without editing those tests, until they pass.
-5. Run the gate commands, tidy the batch's commits (see Commits), and push.
+5. Run the project's checks, tidy the batch's commits (see Commits), and push.
 
 A red commit never reaches the remote: it fails by definition, so it is folded into the batch's commit before the push. Until then it is marked as a working commit by a `Working: red` footer, which is what the `pre-push` hook looks for. The record that the tests failed first is in `status.yaml`, not in the history.
 
@@ -208,7 +208,7 @@ If a red test turns out to be wrong, changing it is a departure: it is recorded 
 
 ## Commits
 
-**Tidying.** Before a push, the commits that haven't been pushed are reorganised into the fewest commits that are each a meaningful unit and each pass the gates. For a build batch that is normally one commit: its red tests, its code and any fix-ups together.
+**Tidying.** Before a push, the commits that haven't been pushed are reorganised into the fewest commits that are each a meaningful unit and each pass the project's checks. For a build batch that is normally one commit: its red tests, its code and any fix-ups together.
 
 Two kinds of commit are left as they are:
 
@@ -238,7 +238,7 @@ The message check also runs in CI on the PR, since a local hook can be skipped. 
 
 **How the hooks are installed** (#24, #49). The plugin's repo publishes a hook manifest, `.pre-commit-hooks.yaml`, with `sdlc-commit-msg` and `sdlc-pre-push`. `sdlc hooks install`, which `init` runs:
 
-- with no hook config, writes a `.pre-commit-config.yaml` that names them at the plugin's release tag (`rev: v<version>`), plus each of the project's `gates` as a local `pre-push` hook. It then installs it with prek, or pre-commit when prek is missing;
+- with no hook config, writes a `.pre-commit-config.yaml` that names them at the plugin's release tag (`rev: v<version>`), plus each check it is given with `--check` (or, with no config yet, a leftover `gates` list from the settings) as a local `pre-push` hook. It then installs it with prek, or pre-commit when prek is missing;
 - in a config it wrote, updates only `rev:`;
 - for a config it didn't write, or a lefthook or husky setup, prints the lines to add and changes nothing.
 
@@ -250,6 +250,8 @@ Two limits hold under prek and pre-commit, which pass a pre-push hook no stdin a
 - a push with no new commits isn't checked, so its branch name isn't judged.
 
 Plain git, lefthook and husky pass every ref, and CI's message check covers the commits.
+
+**The checks** (#50). The project's lint, format and test commands live only in `.pre-commit-config.yaml`; `gates` is gone from the settings. `sdlc batch green` and `sdlc ship` run them through the hook tool: `run --all-files --hook-stage pre-commit`, then `--hook-stage pre-push`, after marking the batch's new files intent-to-add so hooks that take file names see them. They refuse when the tool or the config is missing, and for a lefthook or husky project, which has no pre-commit config to run them from. A leftover `gates` key loads with a warning. The checks sit at `pre-push`, so `sdlc batch red` still commits its failing tests through the hooks.
 
 **Releases.** The hook config pins sdlc's hooks to a tag, so a change to the hooks' behaviour or to the settings keys bumps `version` in `.claude-plugin/plugin.json` in its PR. After the merge, the author pushes the tag: `git tag v<version> <merge commit> && git push origin v<version>`. Until then, a config at that `rev` can't be installed.
 
@@ -322,10 +324,6 @@ features_dir: docs/features
 open_paths: [docs/**]            # editable before the design is accepted
 protected_paths: []              # raise the tier to at least T2
 test_globs: ["**/tests/**"]
-gates:                           # run by build after each batch
-  - pnpm lint
-  - pnpm schemas:check
-  - pnpm test:quick
 tier_rules:                      # raise only
   - {paths: ["packages/**/schemas/**"], min_tier: 2}
   - {needs_adr: true, min_tier: 2}
@@ -353,7 +351,7 @@ models: {}                       # such as {reviewer: opus}; empty keeps the def
 - **The reviewer fails.** It is run once more. If it fails again the author is told, and it is never counted as a review that found nothing: `sdlc accept` at T2 still needs the `Reviewer:` line.
 - **A red test passes before the code is written.** `build` stops and reports it. The author decides whether the test is wrong or the batch is already done.
 - **A worktree's setup command fails.** `triage` reports the output and leaves the worktree in place, so the author can fix it and carry on.
-- **A tidied commit fails the gates.** The tidy is undone, back to the working commits, and `build` reports which commit failed.
+- **A tidied commit fails the checks.** The tidy is undone, back to the working commits, and `build` reports which commit failed.
 - **The git hooks aren't installed** (a fresh clone, or a worktree made by hand), are the old scripts, or are at another version. The session-start hook says which, and names `sdlc hooks install`. CI's message check still holds.
 - **An accepted document was edited and not accepted again.** Its hash no longer matches. The gate hook warns, and `ship` refuses until it is accepted again.
 - **The branch was rebased.** Nothing in the trail changes. The review stands if the diff's patch id is the same.

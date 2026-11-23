@@ -20,7 +20,7 @@ The `sdlc` command is on the path. The templates are in `${CLAUDE_PLUGIN_ROOT}/t
 
 Find, without asking:
 
-- **The gate commands:** the lint, type-check and quick-test commands. Look in `package.json` scripts, `pyproject.toml`, a `Makefile`, the CI workflow, and `CLAUDE.md` or `AGENTS.md`. Prefer the quick test command if the project has one and a full one.
+- **The checks:** the lint, type-check and quick-test commands. Look in `package.json` scripts, `pyproject.toml`, a `Makefile`, the CI workflow, and `CLAUDE.md` or `AGENTS.md`. Prefer the quick test command if the project has one and a full one.
 - **Where tests live,** as globs.
 - **Paths that others depend on:** schemas, migrations, public API definitions. These are candidates for `tier_rules` and `breaking_paths`.
 - **Paths that must not change casually:** candidates for `protected_paths`.
@@ -31,7 +31,7 @@ Find, without asking:
 
 One question each, with what you found as the recommended answer:
 
-1. The gate commands, in order.
+1. The checks, in order. They go into the hook config in section 6, not into the settings.
 2. The worktree policy: `never`, `when-busy` or `always`.
 3. The paths that raise a ticket to tier 2 (others depend on them: schemas, stored formats, public interfaces), and whether the same paths must be marked breaking in commits.
 4. The protected paths, if you found candidates.
@@ -77,7 +77,14 @@ In `REVIEW.md`, fill in two parts from what you know of the repo, and show them 
   sdlc hooks install
   ```
 
-  It writes `.pre-commit-config.yaml`, with sdlc's hooks and the project's `gates`, and installs it with prek or pre-commit. List the file among those to commit.
+  with one `--check` per answer to question 1, in order:
+
+  ```sh
+  sdlc hooks install --check "<first check>" --check "<second check>"
+  ```
+
+  It writes `.pre-commit-config.yaml`, with sdlc's hooks and the checks as `pre-push` hooks, and installs it with prek or pre-commit. `sdlc batch green` and `sdlc ship` run the checks from it. List the file among those to commit.
+  - On a refresh, where the project's settings still have `gates` and there is no hook config yet, run it with no `--check`: it moves the `gates` into the config. Then remove `gates` from `.claude/sdlc.yaml`.
 
   - If it says no tool was found, tell the author to install prek (`uv tool install prek`) and run it again. The config is already written.
   - If the project has its own pre-commit config, or uses lefthook or husky, it prints the lines to add and changes nothing. Show them to the author.

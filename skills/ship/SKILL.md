@@ -37,7 +37,7 @@ Keep each declined finding and its reason for the summary and the PR. At tier 0,
 
 ## 2. Write the summary
 
-**Evidence, at every tier:** run the project's gate commands now and keep their output. Not "the tests pass": the output. It goes in the PR description, and at tiers 1 and 2 in the summary too.
+**Evidence, at every tier:** run the project's checks now and keep their output. Not "the tests pass": the output. The checks are in `.pre-commit-config.yaml`; run them with `prek run --all-files --hook-stage pre-commit` and then `prek run --all-files --hook-stage pre-push`, or with `pre-commit` in place of `prek` when prek is missing. It goes in the PR description, and at tiers 1 and 2 in the summary too.
 
 **At tier 0** there is no `summary.md`. Don't write one: go to section 3.
 
@@ -54,7 +54,7 @@ Write it to a file outside the repo's tracked files, such as `.sdlc/pr-body.md`.
 
 - **`Closes #<issue>`** on the first line.
 - **What changed:** from the summary, or at tier 0 from the issue and `git log` of the branch.
-- **Testing:** the gate commands that were run and their output, at every tier, and the reviews that ran on the diff.
+- **Testing:** the checks that were run and their output, at every tier, and the reviews that ran on the diff.
 - **Risk:** the tier (tier 0 included), what could go wrong, and what no check covers. Be honest about what wasn't tested.
 - **How to revert:** one step where possible. Take it from the design's Risk and revert section when it has one. Say so when a revert alone isn't enough.
 
@@ -66,7 +66,7 @@ sdlc ship --pr-body .sdlc/pr-body.md
 
 It refuses, and says why, when:
 
-- a gate fails;
+- a check fails, or prek and pre-commit are both missing, or there is no `.pre-commit-config.yaml`;
 - an accepted document has changed since it was accepted;
 - the branch still holds a working commit;
 - at tiers 1 and 2, the code review isn't recorded, or the diff changed since it was. Run section 1a's review on what changed, then `sdlc review`.

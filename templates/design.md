@@ -35,7 +35,7 @@ Write the error cases too. Where two readings are possible, give an example. -->
 
 ## Plan
 
-<!-- Batches. A batch is the smallest unit that passes the project's gates by itself, and
+<!-- Batches. A batch is the smallest unit that passes the project's checks by itself, and
 becomes one commit. List files and tests, not steps: no code bodies. -->
 
 ### Batch 1: <name>

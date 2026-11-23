@@ -44,7 +44,7 @@ Then write the whole document in one go from `${CLAUDE_PLUGIN_ROOT}/templates/de
 Rules that the later stages depend on:
 
 - **Behaviours are numbered** R1, R2 and so on, one each, never renumbered. The tests, the review and the PR all point at these numbers.
-- **The plan lists files and tests, not steps.** Each batch is one commit that passes the gates alone. It names every file it touches and each test with the R it proves. Don't write code bodies: the builder decides how, within the interfaces stated here.
+- **The plan lists files and tests, not steps.** Each batch is one commit that passes the project's checks alone. It names every file it touches and each test with the R it proves. Don't write code bodies: the builder decides how, within the interfaces stated here.
 - **Each batch is marked** `red-first`, `after` or `none`. `red-first` is the default and is mandatory for a bug fix. `after` and `none` need a reason.
 
 ## 3. Settle the real decisions

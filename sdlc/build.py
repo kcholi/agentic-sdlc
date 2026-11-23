@@ -1,7 +1,7 @@
-"""The build stage's exact steps: red tests, the gates, and tidying a batch into one commit.
+"""The build stage's exact steps: red tests, the checks, and tidying a batch into one commit.
 
 A batch's working commits (its red tests, a fix-up) exist only locally. Before a push they are
-folded, with whatever is still uncommitted, into one commit that has passed the gates. Pushed
+folded, with whatever is still uncommitted, into one commit that has passed the checks. Pushed
 commits are never rewritten, and an acceptance commit is never folded.
 """
 
