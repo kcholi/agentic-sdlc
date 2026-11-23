@@ -11,6 +11,7 @@ from pathlib import Path
 
 from sdlc import (
     accept,
+    autopilot,
     build,
     bypass,
     commits,
@@ -356,7 +357,7 @@ def _ticket_folder() -> tuple[Path, Path]:
 
 def cmd_accept(args: argparse.Namespace) -> int:
     root, folder = _ticket_folder()
-    data = accept.accept(root, folder, args.artifact, _today())
+    data = accept.accept(root, folder, args.artifact, _today(), config.load(root), args.auto)
     print(f"accepted: {args.artifact} ({data['accepted'][args.artifact]['hash']})")
     print(f"stage: {data['stage']}")
     _sync_labels(root, data)
@@ -413,6 +414,7 @@ def cmd_tidy(args: argparse.Namespace) -> int:
     return 0
 
 
+RISKY_ACCEPTANCE = "autopilot accepted design.md, and the scores now call for the author."
 SKILL_FOR = {"triage": "triage", "design": "design", "build": "build", "review": "ship"}
 
 
@@ -429,6 +431,9 @@ def cmd_next(args: argparse.Namespace) -> int:
     for name in status.mismatches(data, found.folder):
         print(f"first: {name}.md changed since it was accepted. Show the author the change, "
               f"and on their word run `sdlc accept {name}`.")  # fmt: skip
+    if autopilot.needs_author(data):
+        print(f"first: {RISKY_ACCEPTANCE} Show the author the design, "
+              "and on their word run `sdlc accept design`.")  # fmt: skip
     _sync_labels(found.root, data)
     print(f"issue: {data['issue']}")
     print(f"tier: {data['tier']}")
@@ -453,6 +458,8 @@ def cmd_ship(args: argparse.Namespace) -> int:
     if changed:
         names = ", ".join(f"{name}.md" for name in changed)
         raise UsageError(f"{names} changed since it was accepted. Accept it again first.")
+    if autopilot.needs_author(data):
+        raise UsageError(f"{RISKY_ACCEPTANCE} On their word, run `sdlc accept design`.")
     if build.has_working_commits(root):
         raise UsageError("the branch still has a working commit. Fold it with `sdlc tidy`.")
     dirty = review.uncommitted(root, folder)
@@ -628,6 +635,8 @@ def build_parser() -> argparse.ArgumentParser:
         "artifact", nargs="?", default="design", choices=[*status.ARTIFACTS, *status.LEGACY_ARTIFACTS],
         help="design, or a legacy document to accept again after a change",
     )  # fmt: skip
+
+    sub.add_argument("--auto", action="store_true", help="autopilot's acceptance: refused unless the work is low-risk")
 
     sub = add("autopilot", cmd_autopilot, "switch autopilot for the ticket: the author's call")
     sub.add_argument("mode", choices=["on", "off"])

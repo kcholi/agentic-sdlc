@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from sdlc import commits, status, tiers
 
@@ -61,8 +62,8 @@ def _closes_fence(line: str, fence: str) -> bool:
     )
 
 
-def _prose_lines(text: str) -> list[tuple[int, str]]:
-    """Each line outside fenced code, numbered from 1, without its inline code and HTML comments.
+def source_lines(text: str) -> list[tuple[int, str]]:
+    """Each line outside fenced code and comment blocks, numbered from 1, with its inline code.
 
     A fence closes only on the same character, at least as long, as the one that opened it.
     Code spans are removed before comments, so a `<!--` in code opens nothing. A comment that
@@ -84,11 +85,19 @@ def _prose_lines(text: str) -> list[tuple[int, str]]:
         elif _opens_fence(line):
             fence = _opens_fence(line)
             continue
-        line = _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
-        if _BLOCK_COMMENT.match(line):
+        if _BLOCK_COMMENT.match(_without_code(line)):
             commented, line = True, ""
         out.append((number, line))
     return out
+
+
+def _without_code(line: str) -> str:
+    return _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
+
+
+def _prose_lines(text: str) -> list[tuple[int, str]]:
+    """The source lines without their inline code and HTML comments."""
+    return [(number, _without_code(line)) for number, line in source_lines(text)]
 
 
 def open_decisions(text: str) -> list[int]:
@@ -124,8 +133,18 @@ def _check_text(path: Path, tier: int, artifact: str) -> None:
         )
 
 
-def accept(root: Path, folder: Path, artifact: str, date: str) -> dict:
-    """Record the acceptance and commit it. Returns the status as saved."""
+def accept(
+    root: Path, folder: Path, artifact: str, date: str, cfg: dict[str, Any] | None = None, auto: bool = False
+) -> dict:
+    """Record the acceptance and commit it. Returns the status as saved.
+
+    With `auto`, it is autopilot's acceptance, which is refused unless `autopilot.refusals` finds
+    nothing. `cfg` is needed for that.
+    """
+    from sdlc import autopilot  # it reads documents with this module's helpers
+
+    if auto and artifact != "design":
+        raise AcceptError(f"`--auto` accepts only the design, not `{artifact}`")
     data = status.load(folder)
     tier = data["tier"]
     again = status.is_accepted(data, artifact)
@@ -140,18 +159,23 @@ def accept(root: Path, folder: Path, artifact: str, date: str) -> dict:
     if not path.is_file():
         raise AcceptError(f"{path.name} isn't in {folder.name}/ yet")
 
-    if again:
-        if artifact not in status.mismatches(data, folder):
-            raise AcceptError(f"{path.name} is accepted and hasn't changed since")
-    elif data["stage"] != "design":
+    returned = again and artifact == "design" and autopilot.needs_author(data)
+    if not again and data["stage"] != "design":
         raise AcceptError(f"the design is accepted at stage `design`, and the ticket is at `{data['stage']}`")
+    if auto:
+        reasons = autopilot.refusals(root, folder, data, cfg or {})
+        if reasons:
+            raise AcceptError("the design can't be accepted automatically, so ask the author: " + "; ".join(reasons))
+    changed = artifact in status.mismatches(data, folder)
+    if again and not changed and not returned:
+        raise AcceptError(f"{path.name} is accepted and hasn't changed since")
     _check_text(path, tier, artifact)
 
-    status.record_acceptance(data, folder, artifact, date)
+    status.record_acceptance(data, folder, artifact, date, by=autopilot.NAME if auto else None)
     if not again:
         status.set_stage(data, tiers.next_stage(tier, data["stage"]))
     status.save(folder, data)
-    verb = "accept the changed" if again else "accept the"
+    verb = "accept the changed" if changed else "accept the"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
     _commit(root, folder, [path.name, status.FILE], message, data["issue"])
     return data

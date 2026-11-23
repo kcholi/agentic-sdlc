@@ -101,13 +101,16 @@ def content_hash(path: Path) -> str:
     return hashlib.sha256(text).hexdigest()[:16]
 
 
-def record_acceptance(data: dict[str, Any], folder: Path, artifact: str, date: str) -> None:
+def record_acceptance(data: dict[str, Any], folder: Path, artifact: str, date: str, by: str | None = None) -> None:
     if artifact not in ARTIFACTS + LEGACY_ARTIFACTS:
         raise StatusError(f"`{artifact}` is not an artifact that is accepted: {ARTIFACTS}")
     path = Path(folder) / f"{artifact}.md"
     if not path.is_file():
         raise StatusError(f"{path.name} is not in {folder}")
-    data["accepted"][artifact] = {"hash": content_hash(path), "date": date}
+    entry = {"hash": content_hash(path), "date": date}
+    if by is not None:
+        entry["by"] = by
+    data["accepted"][artifact] = entry
 
 
 def is_accepted(data: dict[str, Any], artifact: str) -> bool:

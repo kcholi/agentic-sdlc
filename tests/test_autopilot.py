@@ -105,3 +105,171 @@ def test_next_and_the_summary_name_the_mode(feature: Path, gh):
     ok("autopilot", "on", cwd=repo)
     assert "autopilot: on" in ok("next", cwd=repo)
     assert "stage design, autopilot on." in session.summary(repo)
+
+
+REVIEW = "\n## Review\n\nReviewer: NO FINDINGS, 2026-11-23\n"
+
+
+def design_text(files: str = "- **Files:** `src/a.py`, `tests/test_a.py`", review: str = REVIEW) -> str:
+    top = "# X\n\n## Behaviour\n\n- **R1.** It works.\n\n## Plan\n\n### Batch 1: it\n\n"
+    return f"{top}{files}\n- **Tests:** `t` (R1)\n{review}"
+
+
+def ready(folder: Path, text: str | None = None, tier: int = 1, **keys) -> Path:
+    """A ticket at design that `--auto` accepts, unless `text` or `keys` say otherwise."""
+    root = folder.parents[2]
+    (root / ".claude").mkdir(exist_ok=True)
+    (root / ".claude" / "sdlc.yaml").write_text('protected_paths: ["hooks/**"]\n')
+    (root / "src").mkdir(exist_ok=True)
+    (root / "src" / "a.py").write_text("x\n")
+    repo = put(folder, tier=tier, **{"autopilot": True, "scores": [1, 2, 1], **keys})
+    (folder / "design.md").write_text(design_text() if text is None else text)
+    return repo
+
+
+def refused(folder: Path, *words: str, artifact: str = "design") -> None:
+    """`accept --auto` exits 1 with every word in its message, and changes nothing."""
+    repo = folder.parents[2]
+    before = ((folder / "status.yaml").read_text(), git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain"))
+    result = sdlc("accept", artifact, "--auto", cwd=repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    for word in words:
+        assert word in result.stderr
+    after = ((folder / "status.yaml").read_text(), git(repo, "rev-parse", "HEAD"), git(repo, "status", "--porcelain"))
+    assert after == before
+
+
+@pytest.mark.parametrize("tier", [1, 2])
+@pytest.mark.parametrize(
+    "files",
+    [
+        "- **Files:** `src/a.py`, `tests/test_a.py`",
+        "- **Files:**\n  - `src/a.py`\n  - `./new/b.py`",
+        "- **Files:** `src/a.py`,\n`src/b.py`",
+        "- **Files:** `src/a.py`\n\n```\n### Batch 9\n- **Files:** `hooks/gate.py`\n```",
+        "<!--\n- **Files:** `hooks/gate.py`\n-->\n- **Files:** `src/a.py`",
+    ],
+)
+def test_auto_accept_records_autopilot(feature: Path, gh, tier, files):
+    repo = ready(feature, design_text(files), tier=tier)
+    ok("accept", "design", "--auto", cwd=repo)
+    data = status.load(feature)
+    assert data["stage"] == "build"
+    assert data["accepted"]["design"]["by"] == "autopilot"
+    assert "Accepted: design" in git(repo, "log", "-1", "--format=%B")
+    assert status.mismatches(data, feature) == []
+
+
+def test_auto_accept_refuses_with_the_mode_off(feature: Path):
+    ready(feature, autopilot=False)
+    refused(feature, "autopilot is off")
+
+
+@pytest.mark.parametrize("scores", [None, [3, 0, 0], [0, 3, 0], [0, 0, 3]])
+def test_auto_accept_refuses_a_score_of_three_or_none(feature: Path, scores):
+    ready(feature, scores=scores)
+    refused(feature, "score")
+
+
+BATCH_TWO = "- **Files:** `src/a.py`\n- **Tests:** `t`\n\n### Batch 2: more\n\n- **Files:** "
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        "- **Files:** `src/a.py`, `hooks/gate.py`",
+        "- **Files:** `./hooks/gate.py`",
+        "- **Files:** `src/../hooks/gate.py`",
+        BATCH_TWO + "`hooks/gate.py`",
+        "- **Files:** `src/a.py`,\n  `hooks/gate.py`",
+        "- **Files:** `src/a.py`,\n`hooks/gate.py`",
+        "- **Files:**\n  - `src/a.py`\n  - ``hooks/gate.py``",
+    ],
+)
+def test_auto_accept_refuses_a_protected_file(feature: Path, files):
+    ready(feature, design_text(files))
+    refused(feature, "hooks/gate.py", "protected")
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        "",
+        "- **Files:**",
+        "- **Files:** hooks/gate.py",
+        "- **Files:** `src/a.py`, hooks/gate.py",
+        "- **Files:** `src/a.py` and others",
+        "- **Files:** `src/a.py`\n- **Files:** `src/b.py`",
+        BATCH_TWO,
+        "- **Files:** `src/*.py`",
+        "- **Files:** `src/{a,b}.py`",
+        "- **Files:** `src/`",
+        "- **Files:** `src`",
+        "- **Files:** `/etc/passwd`",
+        "- **Files:** `../other/a.py`",
+        "- **Files:** `src/a.py`, `unclosed",
+    ],
+)
+def test_auto_accept_refuses_files_it_cannot_read(feature: Path, files):
+    ready(feature, design_text(files))
+    refused(feature, "files")
+
+
+def test_auto_accept_at_tier_one_needs_the_review(feature: Path):
+    ready(feature, design_text(review=""))
+    refused(feature, "## Review")
+
+
+def test_auto_accept_refuses_an_accepted_design(feature: Path, gh):
+    repo = ready(feature)
+    ok("accept", "design", "--auto", cwd=repo)
+    refused(feature, "already accepted")
+    (feature / "design.md").write_text(design_text() + "\nmore\n")
+    refused(feature, "already accepted")
+
+
+def test_auto_accept_refuses_a_legacy_document(feature: Path):
+    ready(feature)
+    (feature / "plan.md").write_text("# plan\n")
+    refused(feature, "design", "--auto", artifact="plan")
+
+
+def test_a_refused_auto_accept_changes_nothing_and_gives_every_reason(feature: Path):
+    ready(feature, design_text("- **Files:** `hooks/gate.py`, `src/`", review=""), autopilot=False, scores=[3, 1, 1])
+    refused(feature, "autopilot is off", "score", "## Review", "protected", "`src/`")
+
+
+def test_the_author_accepts_with_the_mode_on(feature: Path, gh):
+    repo = ready(feature, design_text("- **Files:** `hooks/gate.py`", review=""), scores=[3, 3, 3])
+    ok("accept", "design", cwd=repo)
+    data = status.load(feature)
+    assert data["stage"] == "build"
+    assert "by" not in data["accepted"]["design"]
+
+
+def test_accepting_again_removes_by_autopilot(feature: Path, gh):
+    repo = ready(feature)
+    ok("accept", "design", "--auto", cwd=repo)
+    (feature / "design.md").write_text(design_text() + "\nmore\n")
+    ok("accept", "design", cwd=repo)
+    assert "by" not in status.load(feature)["accepted"]["design"]
+
+
+@pytest.mark.parametrize("scores", [None, [1, 3, 1]])
+def test_a_risky_automatic_acceptance_goes_to_the_author(feature: Path, gh, scores):
+    repo = ready(feature)
+    ok("accept", "design", "--auto", cwd=repo)
+    assert "first:" not in ok("next", cwd=repo)
+    assert sdlc("accept", "design", cwd=repo).returncode == 1
+    put(feature, stage="review", autopilot=True, scores=scores, accepted=status.load(feature)["accepted"])
+    (feature / "summary.md").write_text("# Summary\n")
+    assert "first:" in ok("next", cwd=repo)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "autopilot" in result.stderr
+    ok("accept", "design", cwd=repo)
+    data = status.load(feature)
+    assert data["stage"] == "review"
+    assert "by" not in data["accepted"]["design"]
+    assert "first:" not in ok("next", cwd=repo)
+    assert "autopilot" not in sdlc("ship", "--no-push", cwd=repo).stderr
