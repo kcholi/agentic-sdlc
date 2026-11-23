@@ -20,7 +20,10 @@ _BATCH_LEVELS = (2, 3, 4)
 _ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])(?:\s+|$)")
 _FILES = re.compile(r"^(\s*)(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)files:?(?:\*\*|__):?", re.IGNORECASE)
 _SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
-_GLOB = set("*?{}[]")
+_NOT_PLAIN = re.compile(r"""[*?{}\[\]\s,:;#|<>"'\\]""")
+_FIELD = re.compile(r"\s*(?:\*\*|__)")
+_COMMENT_IN_CODE = re.compile(r"(`+)(?:(?!\1).)*(?:<!--|-->).*?\1")
+_END = "end of the design"
 
 
 def _risk(scores: list[int] | None) -> str | None:
@@ -70,7 +73,7 @@ def _entries(lines: list[str]) -> tuple[list[list[str]], int, bool]:
         if entry is None:
             continue
         item = _ITEM.match(line)
-        if item and len(item.group(1)) <= indent:
+        if item and len(item.group(1)) <= indent and _FIELD.match(line[item.end() :]):
             entry = None
             continue
         entry.append(line[item.end() :] if item else line)
@@ -79,7 +82,11 @@ def _entries(lines: list[str]) -> tuple[list[list[str]], int, bool]:
 
 def files(text: str) -> tuple[list[str], list[str]]:
     """The paths that the design's batches list, and why they can't be read for certain."""
-    entries, batches, matched = _entries([line for _, line in accept.source_lines(text)])
+    # A line added at the end is missing from what is read when a fence or comment is left open.
+    lines = [line for _, line in accept.source_lines(f"{text}\n{_END}")]
+    if lines[-1:] != [_END] or _COMMENT_IN_CODE.search(text):
+        return [], ["the files can't be read: a code fence or a comment is left open, or code holds a comment's mark"]
+    entries, batches, matched = _entries(lines[:-1])
     if not batches:
         return [], ["the design has no `### Batch` heading to read files from"]
     problems = []
@@ -89,10 +96,18 @@ def files(text: str) -> tuple[list[str], list[str]]:
     for entry in entries:
         body = "\n".join(entry)
         spans = [span.group(2).strip() for span in _SPAN.finditer(body)]
-        if not spans or _SPAN.sub("", body).replace(",", "").strip():
+        if not spans or body.rstrip().endswith(",") or _SPAN.sub("", body).replace(",", "").strip():
             problems.append("the files can't be read: a `**Files:**` entry holds only paths in backticks and commas")
         out += spans
     return out, list(dict.fromkeys(problems))
+
+
+def _resolved(root: Path, path: str) -> str | None:
+    """The path from the repo's root with its symlinks followed, or None when it leaves the repo."""
+    try:
+        return (root / path).resolve().relative_to(root.resolve()).as_posix()
+    except (ValueError, OSError, RuntimeError):
+        return None
 
 
 def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
@@ -109,12 +124,16 @@ def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]
     if not accept.has_review(text):
         reasons.append(f"design.md has no `{accept.REVIEW_HEADING}` section with a `{accept.REVIEWER_LINE}` line")
     listed, problems = files(text)
+    protected = [pattern.lower() for pattern in cfg["protected_paths"]]
     reasons += problems
     for name in listed:
         path = posixpath.normpath(name)
-        plain = not (name.endswith("/") or name.startswith("/") or path.split("/")[0] == ".." or _GLOB & set(name))
-        if not plain or (Path(root) / path).is_dir():
+        plain = not (
+            name.endswith("/") or name.startswith("/") or path.split("/")[0] == ".." or _NOT_PLAIN.search(name)
+        )
+        target = _resolved(Path(root), path) if plain else None
+        if target is None or (Path(root) / path).is_dir():
             reasons.append(f"the files list `{name}`, which isn't a plain path to one file in the repo")
-        elif paths.matches_any(path, cfg["protected_paths"]):
+        elif any(paths.matches_any(form.lower(), protected) for form in (path, target)):
             reasons.append(f"`{path}` is a protected path")
     return reasons

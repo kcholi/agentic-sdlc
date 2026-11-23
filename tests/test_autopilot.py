@@ -334,3 +334,72 @@ def test_only_the_author_invokes_the_autopilot_skill():
     assert "disable-model-invocation: true" in front
     assert "argument-hint: on | off" in front
     assert "sdlc autopilot" in text
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        "**Files:** `src/a.py`\n- `hooks/gate.py`",
+        "- **Files:** `src/a.py`\n- `hooks/gate.py`",
+        "- **Files:** `src/link.py`",
+        "- **Files:** `linked/gate.py`",
+        "- **Files:** `Hooks/gate.py`",
+    ],
+)
+def test_auto_accept_refuses_a_protected_file_in_disguise(feature: Path, files):
+    root = feature.parents[2]
+    (root / "hooks").mkdir()
+    (root / "hooks" / "gate.py").write_text("x\n")
+    (root / "src").mkdir()
+    (root / "src" / "link.py").symlink_to("../hooks/gate.py")
+    (root / "linked").symlink_to("hooks")
+    ready(feature, design_text(files))
+    refused(feature, "protected")
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        "- **Files:** `src/a.py, hooks/gate.py`",
+        "- **Files:** `hooks/gate.py:10`",
+        "- **Files:** `hooks/gate.py::decide`",
+        "- **Files:** `hooks/gate.py (new)`",
+        "- **Files:** `hooks\\gate.py`",
+        "- **Files:** `src/a.py`,",
+        "- **Files:** `outside/a.py`",
+        "- **Files:** `src/a.py`\n\n<!-- ends with `-->`\n\n### Batch 2\n\n- **Files:** `hooks/gate.py`",
+        "- **Files:** `src/a.py`\n\n```\n### Batch 2\n\n- **Files:** `hooks/gate.py`",
+    ],
+)
+def test_auto_accept_refuses_unclear_paths_and_hidden_text(feature: Path, files):
+    root = feature.parents[2]
+    (root / "outside").symlink_to(root.parent)
+    ready(feature, design_text(files, review=""))
+    (feature / "design.md").write_text(REVIEW + design_text(files, review=""))
+    refused(feature, "files")
+
+
+def test_lowering_or_filling_in_a_score_is_the_authors(feature: Path):
+    repo = put(feature, scores=[1, 3, 1])
+    down = ("retier", "--tier", "1", "--reason", "less", "--scores", "1,2,1")
+    result = sdlc(*down, cwd=repo)
+    assert result.returncode == 1
+    assert "--lower" in result.stderr
+    assert status.load(feature)["scores"] == [1, 3, 1]
+    ok(*down, "--lower", cwd=repo)
+    assert status.load(feature)["scores"] == [1, 2, 1]
+    ok("retier", "--tier", "2", "--reason", "more", cwd=repo)
+    fill = ("retier", "--tier", "2", "--reason", "known", "--scores", "1,2,1")
+    assert sdlc(*fill, cwd=repo).returncode == 1
+    ok(*fill, "--lower", cwd=repo)
+
+
+def test_a_failed_acceptance_commit_puts_the_status_back(feature: Path, gh):
+    repo = ready(feature)
+    before = (feature / "status.yaml").read_text()
+    lock = repo / ".git" / "index.lock"
+    lock.write_text("")
+    assert sdlc("accept", "design", "--auto", cwd=repo).returncode == 1
+    assert (feature / "status.yaml").read_text() == before
+    lock.unlink()
+    ok("accept", "design", "--auto", cwd=repo)

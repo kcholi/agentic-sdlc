@@ -163,7 +163,9 @@ def accept(
     if not again and data["stage"] != "design":
         raise AcceptError(f"the design is accepted at stage `design`, and the ticket is at `{data['stage']}`")
     if auto:
-        reasons = autopilot.refusals(root, folder, data, cfg or {})
+        if cfg is None:
+            raise AcceptError("an automatic acceptance needs the project's settings")
+        reasons = autopilot.refusals(root, folder, data, cfg)
         if reasons:
             raise AcceptError("the design can't be accepted automatically, so ask the author: " + "; ".join(reasons))
     changed = artifact in status.mismatches(data, folder)
@@ -174,10 +176,16 @@ def accept(
     status.record_acceptance(data, folder, artifact, date, by=autopilot.NAME if auto else None)
     if not again:
         status.set_stage(data, tiers.next_stage(tier, data["stage"]))
+    before = (Path(folder) / status.FILE).read_bytes()
     status.save(folder, data)
     verb = "accept the changed" if changed else "accept the"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
-    _commit(root, folder, [path.name, status.FILE], message, data["issue"])
+    try:
+        _commit(root, folder, [path.name, status.FILE], message, data["issue"])
+    except AcceptError:
+        # Else the gate would be open with no acceptance commit, and accepting again refused.
+        (Path(folder) / status.FILE).write_bytes(before)
+        raise
     return data
 
 

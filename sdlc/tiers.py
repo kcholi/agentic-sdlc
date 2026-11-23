@@ -116,6 +116,13 @@ def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False, sc
         raise TierError(f"the ticket is already tier {tier}")
     if tier < old and not lower:
         raise TierError(f"going from T{old} down to T{tier} is the author's call: run it again with --lower")
+    old_scores = data["scores"]
+    if scores is not None and not lower:
+        if old_scores is None or any(new < before for new, before in zip(scores, old_scores, strict=True)):
+            raise TierError(
+                "lowering a score, or setting scores that aren't recorded, is the author's call: "
+                "run it again with --lower"
+            )
     data["tier"] = tier
     data["scores"] = scores
     data["tier_reasons"].append(f"re-triaged from T{old} to T{tier}: {reason.strip()}")

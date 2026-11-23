@@ -172,6 +172,7 @@ The author can choose autopilot when confirming the tier (#55). The stage skills
 - **The design review** runs at T1 as well as T2.
 - **Acceptance** is `sdlc accept design --auto`, recorded as `by: autopilot`. It is refused when the mode is off, when a score is missing or is 3, when a batch lists a protected path, when the files can't be read for certain, when there is no review, and when the design was accepted before. The author then accepts as usual.
 - **Risk that rises later:** if the scores become missing or hold a 3 after an automatic acceptance, `next` says so and `ship` refuses until the author accepts.
+- **Scores** are raised freely. Lowering one, or setting scores that aren't recorded, needs `retier --lower`, which is the author's call.
 - **Stops:** each skill names what still goes to the author. A stop leaves the mode on.
 
 What the files list says is enforced; what the build then touches is not. A departure into a protected path is stopped by the build skill's text.

@@ -663,7 +663,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = add("retier", cmd_retier, "change a started ticket's tier")
     sub.add_argument("--tier", type=int, required=True)
     sub.add_argument("--reason", required=True)
-    sub.add_argument("--lower", action="store_true", help="allow a lower tier: the author's call")
+    sub.add_argument("--lower", action="store_true", help="allow a lower tier or score: the author's call")
     sub.add_argument("--scores", help="the rubric's new scores, such as 1,2,1; left out, the old ones are cleared")
 
     sub = add("pr", cmd_pr, "open a draft PR for the current branch")

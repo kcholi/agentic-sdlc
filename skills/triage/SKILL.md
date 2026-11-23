@@ -137,6 +137,6 @@ sdlc retier --tier <T> --scores <B,N,R> --reason "<why it changed>"            #
 sdlc retier --tier <T> --scores <B,N,R> --reason "<why it changed>" --lower    # lowering: only when the author asks
 ```
 
-Without `--scores`, the recorded scores are cleared, and autopilot then needs the author to accept the design.
+`--lower` is also needed to lower any score, or to set scores on a ticket that has none recorded: both are the author's call. Without `--scores`, the recorded scores are cleared, and autopilot then needs the author to accept the design.
 
 Raising from tier 0 makes the design mandatory and moves the stage back to `design`. Raising from 1 to 2 keeps the stage: if the design is already accepted, tell the author it had no review pass, and offer one. Commit `status.yaml` with `docs: re-triage as tier <T>`, run `sdlc labels sync`, and tell the author what is now owed.
