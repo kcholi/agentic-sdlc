@@ -2,8 +2,9 @@ issue: "49"
 slug: hooks-config-install
 tier: 2
 tier_reasons: ["blast radius 3: changes how every project's git hooks are installed; the init skill and sdlc hooks change", "newness 2: a new install path inside the design #24 started, with choices on pinning rev and on the session-start check", "reversibility 2: it writes a .pre-commit-config.yaml into projects, which a revert leaves behind", "`sdlc/githooks.py` is a protected path: at least T2"]
-stage: design
-accepted: {}
+stage: build
+accepted:
+  design: {hash: bdf23eb6b0335e88, date: 2026-11-23}
 build: {}
 bypasses: []
 reviewed_patch: null
