@@ -34,7 +34,7 @@ An older plugin drops both keys when it saves, which turns the mode off. It keep
 ### Commands: `sdlc/cli.py`
 
 - **`sdlc start ... [--scores B,N,R] [--autopilot]`.** `--autopilot` without `--scores` is a usage error, raised before the branch is made, and so is a malformed `--scores`.
-- **`sdlc retier ... [--scores B,N,R]`.** Without `--scores` it sets `scores` to `null`, since the old ones no longer describe the work. With `--scores`, the tier may stay the same, and the reason is recorded; without, the same tier is refused as today. `tiers.retier` gains `scores: list[int] | None = None`.
+- **`sdlc retier ... [--scores B,N,R]`.** Without `--scores` it sets `scores` to `null`, since the old ones no longer describe the work. With `--scores`, the tier may stay the same, and the reason is recorded; without, the same tier is refused as today. `tiers.retier` gains `scores: list[int] | None = None`. `--lower`, the author's call, is also needed to lower a score or to record scores that are all below 3 when none are recorded.
 - **`sdlc autopilot on|off`.** It saves the key and leaves `status.yaml` uncommitted, as `bypass` does: a commit above a red commit stops the batch from being folded. `on` is refused at stage `done`. It prints `autopilot: on` or `autopilot: off`. Setting the value it already has is not an error.
 - **`sdlc next`** prints `autopilot: on` or `autopilot: off` after `stage:`.
 - **An automatic acceptance that became risky.** When the design's entry has `by: autopilot` and `scores` is `null` or holds a 3, `next` prints a `first:` line and `ship` refuses, until the author accepts. `accept` then allows the author to accept a design whose text hasn't changed, and the entry loses `by`. The stage doesn't move, so a red batch can be finished first.
@@ -50,11 +50,11 @@ An older plugin drops both keys when it saves, which turns the mode off. It keep
 2. `autopilot` is off.
 3. `scores` is `null`, or holds a 3.
 4. `design.md` has no `## Review` section with a `Reviewer:` line. This holds at tier 1 too.
-5. A listed file matches `protected_paths`.
-6. The files can't be read for certain: there is no `### Batch` heading, or a batch doesn't have exactly one `**Files:**` entry, or an entry holds anything but code spans, commas, list markers and whitespace.
-7. A listed path is a folder, ends in `/`, is absolute, leaves the repo, or holds any of `*?{}[]`.
+5. `design.md` names a path that matches `protected_paths` anywhere in its raw text, comments and code included, in any letter case; or a listed file leads to one through symlinks; or the project has protected paths and the text has a path with a `..` part.
+6. The files can't be read for certain: there is no `### Batch` heading, or a batch doesn't have exactly one `**Files:**` entry, or an entry holds anything but code spans, commas, list markers and whitespace, or ends in a comma.
+7. A listed path is a folder, ends in `/`, is absolute, leaves the repo (symlinks followed), has a `..` part, or holds whitespace or any of ``*?{}[],:;#|<>"'\``.
 
-A `**Files:**` entry runs from its line to the next list item at its own level or less, the next heading, or the end of the file. Lines with no indent in between are part of it. Every code span in it is a path, normalised (`./a` is `a`). Headings and entries inside fenced code or HTML comments don't count. The ordinary checks still apply. A missing file and the wrong stage are refused first, then reasons 1 to 7 are gathered, then the text checks run.
+A `**Files:**` entry runs from its line to the next list item at its own level or less that is `**Mark:**` or `**Tests:**`, the next heading, or the end of the file. Lines with no indent in between are part of it. Every code span in it is a path, normalised (`./a` is `a`). Headings and entries inside fenced code or HTML comments count like any others, and the document must also be readable without them. A `[NEEDS DECISION]` anywhere, code included, is a refusal too. The ordinary checks still apply. A missing file and the wrong stage are refused first, then reasons 1 to 7 are gathered, then the text checks run.
 
 The author's `sdlc accept design` is unchanged, whatever the mode.
 
@@ -90,6 +90,7 @@ A stop leaves the mode on. Once the author answers, the work goes on in autopilo
 - **D4.** Anything uncertain (no scores, unreadable files) refuses the automatic acceptance, over allowing it. The cost is one question.
 - **D5.** An author-only skill switches the mode mid-ticket, over an argument to `next`. It follows `bypass`.
 - **D6.** The re-review's existing extra round for a blocker is kept, and autopilot stops if that round finds another. The alternative was stopping at the first. The issue's "remains" allows either.
+- **D8.** The whole document is searched for protected paths, over reading them from the `**Files:**` entries. The reviews found several ways to hide a path from a Markdown reader. The cost is that a design which only mentions one also pauses. The author's decision.
 - **D7.** The commit for batch 3 is marked breaking, because `skills/**`, `agents/**` and `templates/**` are in `breaking_paths`. The version stays 0.4.0: no hook or settings key changes.
 
 ## Behaviour
@@ -97,19 +98,20 @@ A stop leaves the mode on. Once the author answers, the work goes on in autopilo
 - **R1.** A new status has `autopilot: false` and `scores: null`, both round-trip, and a file without the keys loads with those values.
 - **R2.** `autopilot` in any form other than `true` loads as off. Malformed `scores` load as `null`. Example: `[3, 3]`, `[4, 0, 0]`, `[true, 0, 0]`, `high`.
 - **R3.** `start --autopilot --scores 1,2,1` records both. `--autopilot` alone, or malformed `--scores`, exits 1 and makes no branch.
-- **R4.** `retier` with `--scores` records them, at the same tier too. Without, it clears them, and the same tier is refused.
+- **R4.** `retier` with `--scores` records them, at the same tier too. Lowering any score, or recording scores that are all below 3 when there are none, is refused without `--lower`. Without `--scores`, it clears them, and the same tier is refused.
 - **R5.** `sdlc autopilot on` and `off` save the key and make no commit. `on` is refused at `done`. Both are refused on a branch with no ticket.
 - **R6.** `next` prints the mode, and the session summary names it only when on.
-- **R7.** With the mode on, scores below 3, a review line and only unprotected files, `accept design --auto` makes the acceptance commit, moves the stage to `build` and records `by: autopilot`, at tiers 1 and 2.
+- **R7.** With the mode on, scores below 3, a review line and no protected path named, `accept design --auto` makes the acceptance commit, moves the stage to `build` and records `by: autopilot`, at tiers 1 and 2.
 - **R8.** `--auto` is refused with the mode off.
 - **R9.** `--auto` is refused when a score is 3 or `scores` is `null`.
-- **R10.** `--auto` is refused, naming the file, when any batch lists a protected path. Example: `./hooks/gate.py` in batch 2, or on a continuation line, indented or not.
+- **R10.** `--auto` is refused, naming the pattern, when the document names a protected path anywhere. Examples: `./hooks/gate.py` in batch 2, on a continuation line, in a comment or a fence, or as `Hooks/gate.py:10`. A listed symlink to one is refused too.
 - **R11.** `--auto` is refused when the files can't be read for certain, or a path is one that reason 7 names. Examples: `hooks/gate.py` without backticks beside a path with them; two `**Files:**` entries in a batch.
 - **R12.** `--auto` is refused at tier 1 without the review line. The author's acceptance at tier 1 still needs none.
 - **R13.** `--auto` is refused for a design already accepted, changed or not, and for a legacy document.
 - **R14.** A refusal changes nothing: `status.yaml`, `HEAD` and the stage are as they were. It gives every one of reasons 1 to 7 that holds, at once.
 - **R15.** The author's `accept design` works with the mode on, and records no `by`. Accepting a changed design again removes `by: autopilot`.
 - **R16.** The triage, design, build and ship skills each carry their autopilot rules and stops. The design skill still reviews only tier 2, and asks for acceptance, with the mode off. The autopilot skill can't be invoked by the model.
+- **R18.** When the acceptance commit fails, `status.yaml` is put back, and accepting again works. An interrupt after the commit was made leaves it as accepted.
 - **R17.** After an automatic acceptance, when `scores` become `null` or hold a 3, `next` prints `first:` and `ship` refuses. The author's `accept design` on the unchanged text clears both, without moving the stage. An author's acceptance is never affected.
 
 ## Plan
@@ -145,6 +147,7 @@ A stop leaves the mode on. Once the author answers, the work goes on in autopilo
   - `test_the_author_accepts_with_the_mode_on` (R12, R15); passes before the code
   - `test_accepting_again_removes_by_autopilot` (R15)
   - `test_a_risky_automatic_acceptance_goes_to_the_author` (R17)
+  - added by the code review: `test_auto_accept_refuses_a_protected_file_in_disguise` (R10), `test_auto_accept_refuses_an_upward_path_anywhere` (R10), `test_auto_accept_refuses_unclear_paths` (R11), `test_mentions_finds_a_path_anywhere` (R10), `test_auto_accept_refuses_what_only_hidden_text_satisfies` (R11), `test_lowering_or_filling_in_a_score_is_the_authors` and `test_recording_a_three_needs_no_lower` (R4), `test_a_failed_acceptance_commit_puts_the_status_back` `test_a_refused_commit_message_leaves_nothing_staged` and `test_an_interrupt_after_the_commit_keeps_the_acceptance` (R18)
 
 ### Batch 3: the skills and the docs
 
