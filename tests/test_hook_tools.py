@@ -12,10 +12,10 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import clean_env
+
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / ".pre-commit-hooks.yaml"
-# Variables a hook that runs pytest may export, which would aim git or the tools elsewhere.
-INHERITED = ("PRE_COMMIT", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "SKIP")
 
 
 def manifest_hooks() -> dict[str, dict[str, str]]:
@@ -73,7 +73,7 @@ class Sandbox:
         self.tool = tool
         empty = tmp / "gitconfig"
         empty.write_text("")
-        inherited = {key: value for key, value in os.environ.items() if not key.startswith(INHERITED)}
+        inherited = clean_env()
         self.env = {
             **inherited,
             "GIT_CONFIG_GLOBAL": str(empty),
@@ -148,7 +148,7 @@ def output(result: subprocess.CompletedProcess[str]) -> str:
 def test_the_hooks_work_under_the_tool(tool, tmp_path: Path):
     if shutil.which(tool) is None:
         if os.environ.get("SDLC_REQUIRE_HOOK_TOOLS") == "1":
-            pytest.fail(f"{tool} isn't on the PATH, and SDLC_REQUIRE_HOOK_TOOLS is set")
+            pytest.fail(f"{tool} isn't on the PATH, and SDLC_REQUIRE_HOOK_TOOLS is 1")
         pytest.skip(f"{tool} isn't on the PATH")
     box = Sandbox(tmp_path, tool)
     box.make_project(box.make_hook_repo())

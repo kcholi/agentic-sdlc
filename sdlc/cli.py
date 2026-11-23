@@ -211,15 +211,13 @@ def _push_lines(root: Path) -> list[str]:
         return lines
     local = os.environ.get("PRE_COMMIT_LOCAL_BRANCH")
     remote = os.environ.get("PRE_COMMIT_REMOTE_BRANCH")
-    to_ref = os.environ.get("PRE_COMMIT_TO_REF")
     if not (local and remote):
-        if not to_ref:
-            return []
-        # `pre-commit run --hook-stage pre-push --from-ref A --to-ref B`, as in CI, names no branches:
-        # judge it as a push of the current branch to the branch of the same name.
-        local = local or "HEAD"
-        remote = remote or lookup.current_ref(root) or "HEAD"
-    sha = to_ref or commits._git(root, "rev-parse", "-q", "--verify", f"{local}^{{commit}}")
+        # Not a push: `pre-commit run --hook-stage pre-push` names no branches. CI checks a PR's
+        # commits with `sdlc commit-check --range` instead.
+        return []
+    sha = os.environ.get("PRE_COMMIT_TO_REF") or commits._git(
+        root, "rev-parse", "-q", "--verify", f"{local}^{{commit}}"
+    )
     if not sha:
         raise UsageError(f"the pushed ref `{local}` doesn't resolve to a commit, so the push can't be checked")
     # FROM_REF is the remote's old tip when the remote has the branch, and otherwise the parent of the

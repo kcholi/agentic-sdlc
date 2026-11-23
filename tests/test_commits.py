@@ -1,4 +1,3 @@
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -6,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from sdlc import commits, config
-from tests.conftest import git
+from tests.conftest import clean_env, git
 
 ROOT = Path(__file__).resolve().parent.parent
 SDLC = ROOT / "bin" / "sdlc"
@@ -18,14 +17,10 @@ def cfg(**over):
     return out
 
 
-# Variables a hook that runs pytest may export, which would aim git or the tools elsewhere.
-INHERITED = ("PRE_COMMIT", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "SKIP")
-
-
 def sdlc(*args: str, cwd: Path, stdin: str = "", env: dict[str, str] | None = None):
     """Run sdlc. Inherited `PRE_COMMIT_*` variables are dropped, so a test run from a pre-push hook
     doesn't judge the push that ran it; `env` adds the test's own."""
-    clean = {key: value for key, value in os.environ.items() if not key.startswith(INHERITED)}
+    clean = clean_env()
     return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, input=stdin, capture_output=True,
                           text=True, env={**clean, **(env or {})})  # fmt: skip
 
@@ -892,14 +887,3 @@ def test_pre_push_with_nothing_judges_nothing(feature: Path):
     repo = feature.parents[2]
     commit(repo, "test: red\n\nWorking: red\nRefs: #34")
     assert sdlc("pre-push", cwd=repo).returncode == 0
-
-
-def test_pre_push_from_a_run_with_only_from_and_to_refs(feature: Path):
-    """`pre-commit run --hook-stage pre-push --from-ref A --to-ref B` sets no branch variables."""
-    repo = feature.parents[2]
-    base = git(repo, "rev-parse", "main")
-    head = commit(repo, "test: red\n\nWorking: red\nRefs: #34")
-    env = {"PRE_COMMIT": "1", "PRE_COMMIT_FROM_REF": base, "PRE_COMMIT_TO_REF": head}
-    result = sdlc("pre-push", cwd=repo, env=env)
-    assert result.returncode == 1
-    assert "working commit" in result.stderr

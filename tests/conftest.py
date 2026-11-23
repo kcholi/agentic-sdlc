@@ -6,6 +6,17 @@ from pathlib import Path
 
 import pytest
 
+# Variables a hook that runs pytest may export, which would aim git or the hook tools elsewhere.
+INHERITED_PREFIXES = ("PRE_COMMIT", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX",
+                      "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_",
+                      "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")  # fmt: skip
+
+
+def clean_env() -> dict[str, str]:
+    """This process's environment without what a surrounding git hook may have set."""
+    return {key: value for key, value in os.environ.items()
+            if not key.startswith(INHERITED_PREFIXES) and key != "SKIP"}  # fmt: skip
+
 
 def git(cwd: Path, *args: str) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
