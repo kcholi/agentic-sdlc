@@ -590,6 +590,20 @@ def test_ship_puts_the_status_back_when_another_commit_lands_as_its_own_fails(fe
     assert git(repo, "diff", "--cached", "--name-only") == ""
 
 
+def test_ship_puts_the_status_back_when_the_last_commit_already_says_done(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    before = (feature / "status.yaml").read_bytes()
+    ok("ship", "--no-push", cwd=repo)
+    (feature / "status.yaml").write_bytes(before)
+    hook = tmp_path / "no-hooks" / "pre-commit"
+    hook.parent.mkdir()
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    assert sdlc("ship", "--no-push", cwd=repo).returncode == 1
+    assert (feature / "status.yaml").read_bytes() == before
+
+
 def test_ship_interrupted_after_its_commit_stays_done(feature: Path, interrupted_ship):
     repo = interrupted_ship(committed=True)
     assert status.load(feature)["stage"] == "done"
