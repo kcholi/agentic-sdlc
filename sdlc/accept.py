@@ -34,6 +34,13 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+def _head(root: Path) -> str:
+    """The current commit, or an empty string on a branch with none. It never raises for a git error."""
+    result = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"],
+                            cwd=root, capture_output=True, text=True, check=False)  # fmt: skip
+    return result.stdout.strip()
+
+
 def _commit(root: Path, folder: Path, names: list[str], message: str, ticket: str) -> None:
     paths = [str(folder / name) for name in names if (folder / name).exists()]
     _git(root, "add", "--", *paths)
@@ -62,8 +69,8 @@ def _closes_fence(line: str, fence: str) -> bool:
     )
 
 
-def source_lines(text: str) -> list[tuple[int, str]]:
-    """Each line outside fenced code and comment blocks, numbered from 1, with its inline code.
+def _prose_lines(text: str) -> list[tuple[int, str]]:
+    """Each line outside fenced code, numbered from 1, without its inline code and HTML comments.
 
     A fence closes only on the same character, at least as long, as the one that opened it.
     Code spans are removed before comments, so a `<!--` in code opens nothing. A comment that
@@ -85,19 +92,11 @@ def source_lines(text: str) -> list[tuple[int, str]]:
         elif _opens_fence(line):
             fence = _opens_fence(line)
             continue
-        if _BLOCK_COMMENT.match(_without_code(line)):
+        line = _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
+        if _BLOCK_COMMENT.match(line):
             commented, line = True, ""
         out.append((number, line))
     return out
-
-
-def _without_code(line: str) -> str:
-    return _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
-
-
-def _prose_lines(text: str) -> list[tuple[int, str]]:
-    """The source lines without their inline code and HTML comments."""
-    return [(number, _without_code(line)) for number, line in source_lines(text)]
 
 
 def open_decisions(text: str) -> list[int]:
@@ -177,15 +176,15 @@ def accept(
     if not again:
         status.set_stage(data, tiers.next_stage(tier, data["stage"]))
     before = (Path(folder) / status.FILE).read_bytes()
+    head = _head(root)
     status.save(folder, data)
     verb = "accept the changed" if changed else "accept the"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
-    head = _git(root, "rev-parse", "HEAD")
     try:
         _commit(root, folder, [path.name, status.FILE], message, data["issue"])
     except BaseException:
         # Else the gate would be open with no acceptance commit, and accepting again refused.
-        if _git(root, "rev-parse", "HEAD") != head:  # interrupted after the commit was made
+        if _head(root) != head:  # interrupted after the commit was made
             raise
         (Path(folder) / status.FILE).write_bytes(before)
         names = [str(Path(folder) / name) for name in (path.name, status.FILE)]

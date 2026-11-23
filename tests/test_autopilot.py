@@ -146,8 +146,6 @@ def refused(folder: Path, *words: str, artifact: str = "design") -> None:
         "- **Files:** `src/a.py`, `tests/test_a.py`",
         "- **Files:**\n  - `src/a.py`\n  - `./new/b.py`",
         "- **Files:** `src/a.py`,\n`src/b.py`",
-        "- **Files:** `src/a.py`\n\n```\n### Batch 9\n- **Files:** `src/b.py`\n```",
-        "<!--\n- **Files:** `src/b.py`\n-->\n- **Files:** `src/a.py`",
     ],
 )
 def test_auto_accept_records_autopilot(feature: Path, gh, tier, files):
@@ -380,6 +378,9 @@ def test_auto_accept_refuses_a_protected_file_in_disguise(feature: Path, files):
         "- **Files:** `src/a.py`\n- `outside/a.py`",
         "- **Files:** `src/a.py`\n- `src/*.py`",
         "- **Files:** `src/a.py`\n- **New:** `src/b.py`",
+        "<!--\n- **Files:** `src/b.py`\n-->\n- **Files:** `src/a.py`",
+        "- **Files:** `src/a.py`\n\n<!-- ends with `-->`\n\n### Batch 2\n\n- **Files:** `outside/a.py`\n\n<!-- x -->",
+        "- **Files:** `src/a.py`\n- x\n  ```\n### Batch 2\n\n- **Files:** `outside/a.py`\n\n  ```",
         "- **Files:** `src/a.py`\n\n```\n### Batch 2\n\n- **Files:** `linked/a.py`",
         "- **Files:** `src/a.py`\n\n<!-->\n\n### Batch 2\n\n- **Files:** `linked/a.py`\n\n<!-- x -->",
     ],
@@ -450,6 +451,7 @@ def test_recording_a_three_needs_no_lower(feature: Path):
         ("_hooks/x_", "hooks/**", True),
         ("git\\_hooks.py", "git_hooks.py", True),
         ("anything", "", False),
+        ("hooks/gate.py", "hooks/", True),
     ],
 )
 def test_mentions_finds_a_path_anywhere(text, pattern, found):
@@ -458,7 +460,26 @@ def test_mentions_finds_a_path_anywhere(text, pattern, found):
     assert autopilot.mentions(text, pattern) is found
 
 
-@pytest.mark.parametrize("path", ["src/x/../../hook/gate.py", "`../x.py`", "a\\..\\b.py"])
+@pytest.mark.parametrize(
+    "path", ["_../x_", "src/x/\\.\\./gate.py", "src/x/../../hook/gate.py", "`../x.py`", "a\\..\\b.py"]
+)
 def test_auto_accept_refuses_an_upward_path_anywhere(feature: Path, path):
     ready(feature, design_text() + f"\nSee {path}\n")
     refused(feature, "`..` part")
+
+
+def test_an_interrupt_after_the_commit_keeps_the_acceptance(feature: Path, monkeypatch):
+    from sdlc import accept
+
+    repo = ready(feature)
+    commit = accept._commit
+
+    def interrupted(*args):
+        commit(*args)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(accept, "_commit", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        accept.accept(repo, feature, "design", date="2026-11-23")
+    assert status.load(feature)["stage"] == "build"
+    assert git(repo, "status", "--porcelain") == ""

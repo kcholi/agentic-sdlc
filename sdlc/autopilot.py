@@ -21,9 +21,7 @@ _FILES = re.compile(r"^(\s*)(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)files:?(?:\*\*|_
 _SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 _NOT_PLAIN = re.compile(r"""[*?{}\[\]\s,:;#|<>"'\\]""")
 _NEXT_FIELD = re.compile(r"\*\*(?:mark|tests):?\*\*", re.IGNORECASE)
-_EMPTY_COMMENT = re.compile(r"<!--?-?>")
-_UP = re.compile(r"(?<![\w.])\.\.[\\/]")
-_END = "end of the design"
+_UP = re.compile(r"(?<![a-z0-9.])\.\./")
 _SAME_FOLDER = re.compile(r"/(?:\.?/)+")
 _GLOB_PART = re.compile(r"\*\*/|\*\*|\*|\?")
 _GLOB_FOR = {"**/": r"(?:\S*/)?", "**": r"\S*", "*": r"[^/\s]*", "?": r"[^/\s]"}
@@ -84,12 +82,11 @@ def _entries(lines: list[str]) -> tuple[list[list[str]], int, bool]:
 
 
 def files(text: str) -> tuple[list[str], list[str]]:
-    """The paths that the design's batches list, and why they can't be read for certain."""
-    # A line added at the end is missing from what is read when a fence or comment is left open.
-    lines = [line for _, line in accept.source_lines(f"{text}\n{_END}")]
-    if lines[-1:] != [_END] or _EMPTY_COMMENT.search(text):
-        return [], ["the files can't be read: a code fence or a comment is left open, or a comment is empty"]
-    entries, batches, matched = _entries(lines[:-1])
+    """The paths that the design's batches list, and why they can't be read for certain.
+
+    Lines in comments and code fences count too, so nothing can be hidden from this.
+    """
+    entries, batches, matched = _entries(text.splitlines())
     if not batches:
         return [], ["the design has no `### Batch` heading to read files from"]
     problems = []
@@ -103,6 +100,11 @@ def files(text: str) -> tuple[list[str], list[str]]:
             problems.append("the files can't be read: a `**Files:**` entry holds only paths in backticks and commas")
         out += spans
     return out, list(dict.fromkeys(problems))
+
+
+def _forms(text: str) -> list[str]:
+    """The text with its backslashes as separators, as on Windows, and without them, as Markdown's escapes."""
+    return [_SAME_FOLDER.sub("/", text.lower().replace("\\", mark)) for mark in ("/", "")]
 
 
 def mentions(text: str, pattern: str) -> bool:
@@ -120,10 +122,10 @@ def mentions(text: str, pattern: str) -> bool:
         out += [re.escape(glob[end : part.start()]), _GLOB_FOR[part.group()]]
         end = part.end()
     out.append(re.escape(glob[end:]))
-    found = re.compile(f"(?<![a-z0-9]){''.join(out)}(?![a-z0-9])")
-    # A backslash is a separator on Windows, and an escape in Markdown.
-    forms = (text.lower().replace("\\", mark) for mark in ("/", ""))
-    return any(found.search(_SAME_FOLDER.sub("/", form)) for form in forms)
+    before = "(?<![a-z0-9])" if glob[0].isalnum() else ""
+    after = "(?![a-z0-9])" if glob[-1].isalnum() else ""
+    found = re.compile(before + "".join(out) + after)
+    return any(found.search(form) for form in _forms(text))
 
 
 def _resolved(root: Path, path: str) -> str | None:
@@ -151,7 +153,7 @@ def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]
     for pattern in cfg["protected_paths"]:
         if mentions(text, pattern):
             reasons.append(f"design.md names a protected path (`{pattern}`)")
-    if cfg["protected_paths"] and _UP.search(text):
+    if cfg["protected_paths"] and any(_UP.search(form) for form in _forms(text)):
         reasons.append("design.md has a path with a `..` part, which may lead to a protected path")
     protected = [pattern.lower() for pattern in cfg["protected_paths"]]
     reasons += problems
@@ -162,5 +164,5 @@ def refusals(root: Path, folder: Path, data: dict[str, Any], cfg: dict[str, Any]
         if target is None or (Path(root) / path).is_dir():
             reasons.append(f"the files list `{name}`, which isn't a plain path to one file in the repo")
         elif any(paths.matches_any(form.lower(), protected) for form in (path, target)):
-            reasons.append(f"`{path}` is, or leads to, a protected path")
+            reasons.append(f"`{path}` is, or leads to, a protected path: `{target}`")
     return reasons
