@@ -41,6 +41,6 @@ def summary(cwd: Path) -> str | None:
     for name in status.mismatches(data, found.folder):
         lines.append(f"sdlc: {name}.md changed since it was accepted. Accept it again.")
     hooks = githooks.state(found.root)
-    if hooks != "installed":
+    if hooks not in ("installed", "other"):
         lines.append(f"sdlc: {_HOOK_LINES[hooks]()}")
     return "\n".join(lines)

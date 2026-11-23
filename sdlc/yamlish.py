@@ -264,11 +264,11 @@ def _dump_flow(value: Any) -> str:
     if isinstance(value, int):
         return str(value)
     if isinstance(value, str):
-        return dump_str(value)
+        return _dump_str(value)
     raise YamlishError(f"a {type(value).__name__} can't be written")
 
 
-def dump_str(value: str) -> str:
+def _dump_str(value: str) -> str:
     if "\n" in value or "\r" in value:
         raise YamlishError("a value with a line break can't be written")
     plain = (

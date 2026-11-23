@@ -132,14 +132,14 @@ def test_a_gate_with_special_characters_reads_back_the_same(repo: Path, tools):
 def test_install_uses_prek_then_pre_commit_then_stops(repo: Path, tools):
     log = tools("prek", "pre-commit")
     report = githooks.install(repo, [])
-    assert log.read_text().splitlines() == ["prek install"]
+    assert log.read_text().splitlines() == ["prek install --allow-missing-config"]
     assert "installed with prek" in report
 
     config(repo).unlink()
     (Path(os.environ["PATH"].split(os.pathsep)[0]) / "prek").unlink()
     log.write_text("")
     report = githooks.install(repo, [])
-    assert log.read_text().splitlines() == ["pre-commit install"]
+    assert log.read_text().splitlines() == ["pre-commit install --allow-missing-config"]
     assert "installed with pre-commit" in report
 
     config(repo).unlink()
@@ -261,6 +261,8 @@ def test_install_removes_the_old_hook_scripts_before_a_tool_installs(repo: Path,
         ("our-config-at-another-rev", "stale"),
         ("our-config-at-rev", "installed"),
         ("their-config-at-another-rev", "installed"),
+        ("lefthook-no-config", "other"),
+        ("husky-no-config", "other"),
     ],
 )  # fmt: skip
 def test_state(repo: Path, tmp_path: Path, case, expected):
@@ -284,7 +286,76 @@ def test_state(repo: Path, tmp_path: Path, case, expected):
     elif case == "our-config-at-rev":
         config(repo).write_text(ours(githooks.REV))
         put_tool_hooks(repo)
+    elif case == "lefthook-no-config":
+        (repo / "lefthook.yml").write_text("pre-commit: {}\n")
+    elif case == "husky-no-config":
+        (repo / ".husky").mkdir()
     elif case == "their-config-at-another-rev":
         config(repo).write_text(ours("v0.0.1").replace(githooks.MARKER, "# mine"))
         put_tool_hooks(repo)
     assert githooks.state(repo) == expected
+
+
+# Fixes from /code-review high.
+
+
+def test_a_failed_tool_install_puts_the_old_hooks_back(repo: Path, tools, monkeypatch):
+    tools("prek")
+    monkeypatch.setenv("FAKE_TOOL_FAIL", "1")
+    put_old_hooks(repo)
+    with pytest.raises(githooks.HooksError) as failed:
+        githooks.install(repo, [])
+    assert "old hooks: kept" in str(failed.value)
+    for name in ("commit-msg", "pre-push"):
+        assert (hooks(repo) / name).read_text() == OLD_HOOK
+
+
+def test_their_config_with_the_old_hooks_says_to_remove_them(repo: Path, tools):
+    tools("prek")
+    config(repo).write_text("repos: []\n")
+    put_old_hooks(repo)
+    report = githooks.install(repo, [])
+    assert "remove sdlc's old hook scripts" in report
+    assert str(hooks(repo) / "commit-msg") in report
+    assert (hooks(repo) / "commit-msg").read_text() == OLD_HOOK
+
+
+@pytest.mark.parametrize(
+    "rev_line, expected",
+    [("    rev: v0.0.1  # frozen: v0.0.1\n", f"    rev: {githooks.REV}  # frozen: v0.0.1\n"),
+     ("    rev: 'v0.0.1'\n", f"    rev: '{githooks.REV}'\n")],
+    ids=["comment", "quoted"],
+)  # fmt: skip
+def test_install_updates_a_rev_with_quotes_or_a_comment(repo: Path, tools, rev_line, expected):
+    tools("prek")
+    text = ours("v0.0.1").replace("    rev: v0.0.1\n", rev_line, 1)
+    text = text.replace(f"repo: {githooks.HOOKS_REPO}", f'repo: "{githooks.HOOKS_REPO}"')
+    config(repo).write_text(text)
+    githooks.install(repo, [])
+    assert config(repo).read_text() == text.replace(rev_line, expected, 1)
+
+
+def test_a_repo_only_named_like_sdlc_is_not_taken_for_it(repo: Path, tools):
+    tools("prek")
+    text = ours("v0.0.1").replace(f"repo: {githooks.HOOKS_REPO}", "repo: https://github.com/acme/my-agentic-sdlc")
+    config(repo).write_text(text)
+    report = githooks.install(repo, [])
+    assert config(repo).read_text() == text
+    assert "has no `rev:` under sdlc's repo" in report
+
+
+@pytest.mark.parametrize("gate", ["on", "1.0", "yes"])
+def test_a_gate_that_yaml_would_read_as_a_bool_or_number_is_quoted(repo: Path, tools, gate):
+    tools("prek")
+    githooks.install(repo, [gate])
+    text = config(repo).read_text()
+    assert f'name: "{gate}"' in text
+    assert f'args: ["-c", "{gate}"]' in text
+
+
+def test_the_lefthook_note_names_a_way_to_put_sdlc_on_the_path(repo: Path, tools):
+    tools("prek")
+    (repo / "lefthook.yml").write_text("pre-commit: {}\n")
+    report = githooks.install(repo, [])
+    assert "uv tool install" not in report
+    assert str(ROOT / "bin" / "sdlc") in report

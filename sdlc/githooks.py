@@ -15,8 +15,6 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from sdlc import yamlish
-
 MARKER = "# sdlc-managed"
 CONFIG = ".pre-commit-config.yaml"
 OTHERS = {"lefthook": ("lefthook.yml", "lefthook.yaml", ".lefthook.yml"), "husky": (".husky",)}
@@ -52,9 +50,10 @@ def __getattr__(name: str) -> str:
 
 
 # The repo line of sdlc's hooks in a config, and the rev line that follows it. A local copy of this repo
-# (as tests use) counts too: it is matched by its name.
-_OUR_REPO = re.compile(r"^(\s*-\s*repo:\s*)(\S*agentic-sdlc(?:\.git)?)\s*$")
-_REV = re.compile(r"^(\s*rev:\s*)(\S+)\s*$")
+# (as tests use) counts too: it is matched by its last path segment. Quotes and a trailing comment,
+# as `pre-commit autoupdate --freeze` leaves, are allowed.
+_OUR_REPO = re.compile(r"""^\s*-\s*repo:\s*["']?\S*/agentic-sdlc(?:\.git)?["']?\s*(?:#.*)?$""")
+_REV = re.compile(r"""^(\s*rev:\s*)(["']?)([^\s"'#]+)\2(\s*(?:#.*)?)$""")
 
 LEFTHOOK = """commit-msg:
   commands:
@@ -72,9 +71,10 @@ sdlc commit-msg "$1"
 .husky/pre-push:
 sdlc pre-push "$@"
 """
+BIN = Path(__file__).resolve().parent.parent / "bin" / "sdlc"
 ON_PATH = (
-    "These call `sdlc` directly, so it must be on the PATH, for example with "
-    "`uv tool install git+<this plugin's repository>`."
+    "These call `sdlc` directly, so it must be on the PATH: link it from the plugin, for example "
+    f"`ln -s {BIN} ~/.local/bin/sdlc`. The link breaks when the plugin updates to a new folder."
 )
 
 
@@ -108,22 +108,27 @@ def _is_old(path: Path) -> bool:
     return MARKER in text and "bin/sdlc" in text
 
 
-def _our_rev(text: str) -> str | None:
-    """The `rev:` of sdlc's repo in a config, or None when it has no such pair of lines."""
-    lines = text.splitlines()
+def _rev_line(lines: list[str]) -> int | None:
+    """The index of the `rev:` line of sdlc's repo, or None when the config has no such pair."""
     for index, line in enumerate(lines):
-        if _OUR_REPO.match(line):
-            for following in lines[index + 1 : index + 4]:
-                found = _REV.match(following)
-                if found:
-                    return found.group(2)
+        if _OUR_REPO.match(line.rstrip("\n")):
+            for at in range(index + 1, min(index + 4, len(lines))):
+                if _REV.match(lines[at].rstrip("\n")):
+                    return at
             return None
     return None
 
 
+def _our_rev(text: str) -> str | None:
+    """The `rev:` of sdlc's repo in a config, or None when it has no such pair of lines."""
+    lines = text.splitlines()
+    at = _rev_line(lines)
+    return None if at is None else _REV.match(lines[at]).group(3)
+
+
 def state(root: Path) -> str:
-    """`installed`, `stale`, `old` or `missing`, checked in that order of precedence:
-    not a repo, the old scripts, no config or hooks, a config sdlc wrote at another rev."""
+    """`installed`, `stale`, `old`, `other` or `missing`, checked in this order: not a repo, the old
+    scripts, no config (`other` with lefthook or husky), no hooks, a config sdlc wrote at another rev."""
     folder = hooks_dir(root)
     top = _repo_root(root)
     if folder is None or top is None:
@@ -132,7 +137,8 @@ def state(root: Path) -> str:
         return "old"
     path = top / CONFIG
     if not path.is_file():
-        return "missing"
+        # lefthook or husky: sdlc can't tell whether its lines were added (D5), so it doesn't nag.
+        return "other" if _other_setup(top) else "missing"
     text = path.read_text(encoding="utf-8")
     if not all(re.search(rf"id:\s*{hook_id}\s*$", text, re.MULTILINE) for hook_id in IDS):
         return "missing"
@@ -152,7 +158,8 @@ def _gate_hooks(gates: list[str]) -> str:
         return ""
     lines = ["  - repo: local\n", "    hooks:\n"]
     for number, gate in enumerate(gates, start=1):
-        quoted = yamlish.dump_str(gate)
+        # Always double-quoted: a YAML 1.1 reader takes a plain `on` or `1.0` for a bool or a number.
+        quoted = json.dumps(gate)
         lines += [
             f"      - id: gate-{number}\n",
             f"        name: {quoted}\n",
@@ -183,20 +190,17 @@ def _other_setup(top: Path) -> str | None:
 
 
 def _set_rev(path: Path) -> bool:
-    """Set the `rev:` under sdlc's repo to REV. False when the config has no such line."""
+    """Set the `rev:` under sdlc's repo to REV, keeping its quotes and comment. False with no such line."""
     lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-    for index, line in enumerate(lines):
-        if not _OUR_REPO.match(line.rstrip("\n")):
-            continue
-        for at in range(index + 1, min(index + 4, len(lines))):
-            found = _REV.match(lines[at].rstrip("\n"))
-            if found:
-                ending = "\n" if lines[at].endswith("\n") else ""
-                lines[at] = f"{found.group(1)}{_rev()}{ending}"
-                path.write_text("".join(lines), encoding="utf-8")
-                return True
+    at = _rev_line(lines)
+    if at is None:
         return False
-    return False
+    found = _REV.match(lines[at].rstrip("\n"))
+    ending = "\n" if lines[at].endswith("\n") else ""
+    quote = found.group(2)
+    lines[at] = f"{found.group(1)}{quote}{_rev()}{quote}{found.group(4)}{ending}"
+    path.write_text("".join(lines), encoding="utf-8")
+    return True
 
 
 def install(root: Path, gates: list[str]) -> str:
@@ -208,12 +212,19 @@ def install(root: Path, gates: list[str]) -> str:
     path = top / CONFIG
     report: list[str] = []
 
+    old = [name for name in HOOK_NAMES if _is_old(folder / name)]
     if path.is_file() and not path.read_text(encoding="utf-8").startswith(MARKER):
-        return (
-            f"config: yours, unchanged. Add sdlc's hooks to the `repos:` of {CONFIG}:\n\n"
-            + _repo_block()
-            + "\nThen run `prek install` (or `pre-commit install`) if your hooks aren't installed yet."
-        )
+        lines = [
+            f"config: yours, unchanged. Add sdlc's hooks to the `repos:` of {CONFIG}:\n",
+            _repo_block(),
+            "Then run `prek install --allow-missing-config` (or `pre-commit install --allow-missing-config`).",
+        ]
+        if old:
+            lines.append(
+                f"First remove sdlc's old hook scripts ({', '.join(str(folder / name) for name in old)}): "
+                "otherwise the tool keeps them as `.legacy` and runs both."
+            )
+        return "\n".join(lines)
     other = _other_setup(top)
     if other and not path.is_file():
         snippet = LEFTHOOK if other == "lefthook" else HUSKY
@@ -234,22 +245,33 @@ def install(root: Path, gates: list[str]) -> str:
         report.append("no tool: install prek (`uv tool install prek`) and run `sdlc hooks install` again")
         raise HooksError("\n".join(report))
 
-    old = [name for name in HOOK_NAMES if _is_old(folder / name)]
+    # Kept until the tool has installed, and put back if it fails, so the user is never left with none.
+    saved = {name: ((folder / name).read_bytes(), (folder / name).stat().st_mode) for name in old}
     for name in old:
         (folder / name).unlink()
+
+    def restore(reason: str) -> HooksError:
+        for name, (content, mode) in saved.items():
+            (folder / name).write_bytes(content)
+            (folder / name).chmod(mode)
+        if saved:
+            report.append(f"old hooks: kept ({', '.join(saved)})")
+        report.append(reason)
+        return HooksError("\n".join(report))
+
+    # --allow-missing-config: the hooks folder is shared by every branch and worktree, and a checkout
+    # without the config (an older branch, or a worktree made before it was committed) must still commit.
+    try:
+        result = subprocess.run([tool, "install", "--allow-missing-config"], cwd=top, capture_output=True,
+                                text=True, check=False, timeout=TIMEOUT)  # fmt: skip
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise restore(f"`{tool} install` couldn't run: {error}") from error
+    if result.returncode != 0:
+        reason = f"`{tool} install` failed:\n{(result.stdout + result.stderr).strip()}"
+        if tool == "pre-commit" and _git(top, "config", "core.hooksPath").stdout.strip():
+            reason += "\npre-commit won't install while core.hooksPath is set; prek will"
+        raise restore(reason)
     if old:
         report.append(f"old hooks: removed ({', '.join(old)})")
-
-    try:
-        result = subprocess.run([tool, "install"], cwd=top, capture_output=True, text=True, check=False,
-                                timeout=TIMEOUT)  # fmt: skip
-    except (OSError, subprocess.TimeoutExpired) as error:
-        report.append(f"`{tool} install` couldn't run: {error}")
-        raise HooksError("\n".join(report)) from error
-    if result.returncode != 0:
-        report.append(f"`{tool} install` failed:\n{(result.stdout + result.stderr).strip()}")
-        if tool == "pre-commit" and _git(top, "config", "core.hooksPath").stdout.strip():
-            report.append("pre-commit won't install while core.hooksPath is set; prek will")
-        raise HooksError("\n".join(report))
     report.append(f"installed with {tool}")
     return "\n".join(report)
