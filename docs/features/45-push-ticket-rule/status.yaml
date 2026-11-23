@@ -1,0 +1,12 @@
+issue: "45"
+slug: push-ticket-rule
+tier: 2
+tier_reasons: ["blast radius 2: the pre-push hook's verdict changes for every project that uses it, in one area", "newness 2: new rules, for pushes whose local and remote names differ, inside the existing hook", "reversibility 1: a revert undoes it", "scope: also sets worktrees.mode to always in .claude/sdlc.yaml, at the author's request"]
+scores: [2, 2, 1]
+autopilot: false
+stage: design
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
