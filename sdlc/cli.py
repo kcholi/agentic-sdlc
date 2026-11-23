@@ -481,14 +481,15 @@ def cmd_ship(args: argparse.Namespace) -> int:
     names = ["summary.md", status.FILE]
     message = "docs: summary of the work\n" if has_summary else "docs: ship the tier-0 work\n"
     before = (folder / status.FILE).read_bytes()
-    head = accept._head(root)
     status.set_stage(data, "done")
     try:
         status.save(folder, data)
         accept._commit(root, folder, names, message, data["issue"])
     except BaseException:
         # Else the ticket would be done with nothing committed or pushed, and shipping again refused.
-        if accept._head(root) not in ("", head):  # interrupted after the commit was made
+        # HEAD moving doesn't show that the commit was made: a hook or another session may have moved it.
+        left = build._git(root, "status", "--porcelain", "--", str(folder / status.FILE))
+        if left.returncode == 0 and not left.stdout:  # interrupted after the commit was made
             raise
         (folder / status.FILE).write_bytes(before)
         build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))

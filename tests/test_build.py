@@ -550,6 +550,8 @@ def interrupted_ship(feature: Path, gh, monkeypatch):
         def interrupt(*args):
             if committed:
                 commit(*args)
+            else:  # git was stopped in a commit hook, after the files were staged
+                git(repo, "add", "--", str(feature))
             raise KeyboardInterrupt
 
         monkeypatch.setattr(accept, "_commit", interrupt)
@@ -564,7 +566,28 @@ def interrupted_ship(feature: Path, gh, monkeypatch):
 def test_ship_interrupted_before_its_commit_puts_the_status_back(feature: Path, interrupted_ship):
     repo = interrupted_ship(committed=False)
     assert status.load(feature)["stage"] == "review"
+    assert git(repo, "diff", "--cached", "--name-only") == ""
     assert git(repo, "status", "--porcelain", "--", str(feature / "status.yaml")) == ""
+
+
+def test_ship_puts_the_status_back_when_another_commit_lands_as_its_own_fails(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    before = (feature / "status.yaml").read_bytes()
+    hook = tmp_path / "no-hooks" / "pre-commit"
+    hook.parent.mkdir()
+    hook.write_text(
+        "#!/bin/sh\n"
+        "git update-ref HEAD $(git commit-tree -p HEAD -m 'chore: other' 'HEAD^{tree}')\n"
+        "echo hook says no >&2\nexit 1\n"
+    )
+    hook.chmod(0o755)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "hook says no" in result.stderr
+    assert git(repo, "log", "-1", "--format=%s") == "chore: other"
+    assert (feature / "status.yaml").read_bytes() == before
+    assert git(repo, "diff", "--cached", "--name-only") == ""
 
 
 def test_ship_interrupted_after_its_commit_stays_done(feature: Path, interrupted_ship):
