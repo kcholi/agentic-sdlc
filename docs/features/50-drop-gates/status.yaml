@@ -2,7 +2,7 @@ issue: "50"
 slug: drop-gates
 tier: 2
 tier_reasons: ["blast radius 3: removes a settings key every project has, and changes what sdlc batch green and sdlc ship check", "newness 2: the checks move into the hook config that #49 writes, with a choice about where install gets the project's commands", "reversibility 2: projects' settings files lose a key, which a revert needs restored", "`sdlc/config.py` is a protected path: at least T2"]
-stage: review
+stage: done
 accepted:
   design: {hash: 0d636ff9c45e0483, date: 2026-11-23}
 build: {batch: 2, phase: green, failed: []}
