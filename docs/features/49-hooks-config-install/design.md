@@ -63,7 +63,7 @@ repos:
 - **All three hook types are installed,** so hooks the user adds at the `pre-commit` stage run.
 - **The gates run at `pre-push`, not `pre-commit`.** `sdlc batch red` commits tests that fail on purpose, and a test gate on every commit would refuse that commit. #50 decides where the checks run once `gates` is gone.
 - **The gates run through `sh -c`, as `build.run_gates` runs them** (`shell=True`), so a gate like `cd web && npm test` behaves the same.
-- **Quoting:** each `<gate>` is written with `yamlish`'s string dumper, made public as `yamlish.dump_str`, so quoting has one implementation.
+- **Quoting:** each `<gate>` is always written double-quoted, with `json.dumps`, which is a valid YAML double-quoted string. A plain `on` or `1.0` would be read by a YAML 1.1 reader as a bool or a number. Changed after the code review, which showed that `yamlish`'s dumper leaves such values plain.
 
 **`sdlc/githooks.py`**, rewritten. Its interface:
 
@@ -90,20 +90,20 @@ def install(root: Path, gates: list[str]) -> str:
 
 1. **`missing`:** this isn't a git repository.
 2. **`old`:** the hooks folder (`git rev-parse --git-path hooks`) holds a `commit-msg` or `pre-push` with `# sdlc-managed` and `bin/sdlc`. These are the scripts this module used to write.
-3. **`missing`:**
+3. **`other`:** there is no `.pre-commit-config.yaml`, and a lefthook file or `.husky/` is present. sdlc can't tell whether its lines were added there (D5), so it doesn't nag. Added after the code review, at the author's word.
+4. **`missing`:**
    - there is no `.pre-commit-config.yaml`;
    - the config doesn't name both `sdlc-commit-msg` and `sdlc-pre-push`;
    - or `commit-msg` or `pre-push` is absent from the hooks folder.
-4. **`stale`:** the config has the marker, and its `rev:` under `HOOKS_REPO` isn't `REV`. The repo line is matched by its URL ending in `/agentic-sdlc`, so a test's local copy counts too.
-5. **`installed`:** otherwise. A config without the marker is never `stale`: its `rev` is the project's to choose.
+5. **`stale`:** the config has the marker, and its `rev:` under `HOOKS_REPO` isn't `REV`. The repo line is matched by its URL ending in `/agentic-sdlc` (with an optional `.git`), so a test's local copy counts too. Quotes around the URL or the rev, and a trailing comment as `pre-commit autoupdate --freeze` leaves, are allowed, and kept when `rev` is updated.
+6. **`installed`:** otherwise. A config without the marker is never `stale`: its `rev` is the project's to choose.
 
-A project that uses lefthook or husky has no `.pre-commit-config.yaml`, so it reads as `missing`. Detecting their setups is left out; see D5.
 
 **`install(root, gates)`**, in this order:
 
 1. **Not a git repository:** HooksError.
-2. **A config sdlc didn't write:** nothing is changed and no tool runs. The command returns sdlc's repo block, to add to the config, and exits 0.
-3. **A lefthook or husky setup, with no pre-commit config:** nothing is changed and no tool runs. It returns that tool's snippet, and a note that `sdlc` must be on the PATH (for example, `uv tool install` of the plugin's repo), and exits 0.
+2. **A config sdlc didn't write:** nothing is changed and no tool runs. The command returns sdlc's repo block, to add to the config, and exits 0. If the old scripts are in place, it names them and says to remove them first: otherwise the tool keeps them as `.legacy` and runs both.
+3. **A lefthook or husky setup, with no pre-commit config:** nothing is changed and no tool runs. It returns that tool's snippet, and a note that `sdlc` must be on the PATH, with a link from the plugin's `bin/sdlc` as the example, and exits 0.
 
    - **lefthook:**
 
@@ -122,8 +122,8 @@ A project that uses lefthook or husky has no `.pre-commit-config.yaml`, so it re
    - **husky:** `.husky/commit-msg` holds `sdlc commit-msg "$1"`, and `.husky/pre-push` holds `sdlc pre-push "$@"`.
 4. **The config:** with none, the file above is written. With a marked one, its `rev:` line under sdlc's repo is set to `REV`, and nothing else changes. A marked config with no such line is left alone, and the report says so.
 5. **Find a tool:** the first of `prek` and `pre-commit` on the PATH. With neither, it raises HooksError: "the config is written; install prek (`uv tool install prek`) and run `sdlc hooks install` again". The old hooks are left in place.
-6. **Remove the old hooks:** delete each `commit-msg` and `pre-push` in the hooks folder that holds `# sdlc-managed` and `bin/sdlc`, only now that a tool will install.
-7. **Install:** run `<tool> install`. On failure, it raises HooksError with the tool's output. When the tool is pre-commit and `core.hooksPath` is set, the message adds: "pre-commit won't install while core.hooksPath is set; prek will".
+6. **Remove the old hooks:** delete each `commit-msg` and `pre-push` in the hooks folder that holds `# sdlc-managed` and `bin/sdlc`, only now that a tool will install. Their content and mode are kept, and put back if the install fails.
+7. **Install:** run `<tool> install --allow-missing-config`. The hooks folder is shared by every branch and worktree, and a checkout without the config (an older branch, or a worktree made before the config was committed) must still be able to commit. Both tools then skip such a checkout; tested on 2026-11-23 with prek 0.5.11 and pre-commit 4.7.0. On failure, the old hooks are put back and it raises HooksError with the tool's output. When the tool is pre-commit and `core.hooksPath` is set, the message adds: "pre-commit won't install while core.hooksPath is set; prek will".
 
 The report has one line per step taken, such as `config: written`, `config: rev updated to v0.3.0`, `old hooks: removed` and `installed with prek`.
 
@@ -136,9 +136,8 @@ The report has one line per step taken, such as `config: written`, `config: rev 
 
 - `missing`: "sdlc: the git hooks aren't set up here. Run `sdlc hooks install`."
 - `old`: "sdlc: the old git hooks are in place here. Run `sdlc hooks install` to move to the pre-commit config."
+- `other`: no line.
 - `stale`: "sdlc: the hook config's sdlc `rev` isn't the plugin's version (`v0.3.0`). Run `sdlc hooks install`."
-
-**`sdlc/yamlish.py`:** `_dump_str` becomes `dump_str`, with its callers updated. Nothing else changes.
 
 **The init skill**, section 6:
 
@@ -177,12 +176,12 @@ The report has one line per step taken, such as `config: written`, `config: rev 
   - sdlc's repo at `REV` with both ids;
   - one local `pre-push` hook per gate, run as `sh -c <gate>`.
   With no gates, there is no local repo block.
-- **R3.** A gate holding `"`, `\`, `: ` or `&&` reads back from the written file as the same string. Example: `echo "a: b" && true`.
-- **R4.** With prek on the PATH, `install` runs `prek install`. With only pre-commit, it runs `pre-commit install`. With neither:
+- **R3.** A gate holding `"`, `\`, `: ` or `&&` reads back from the written file as the same string. Example: `echo "a: b" && true`. A gate such as `on`, `yes` or `1.0` is written quoted.
+- **R4.** With prek on the PATH, `install` runs `prek install --allow-missing-config`. With only pre-commit, it runs `pre-commit install --allow-missing-config`. With neither:
   - it writes the config;
   - it exits 1, naming prek;
   - it leaves the old hooks in place.
-- **R5.** A failed tool install exits 1 with the tool's output. Only when the failed tool is pre-commit and `core.hooksPath` is set does the message add the line about prek.
+- **R5.** A failed tool install exits 1 with the tool's output, and the old hooks it would have replaced are put back. Only when the failed tool is pre-commit and `core.hooksPath` is set does the message add the line about prek.
 - **R6.** A `.pre-commit-config.yaml` without the marker is left byte for byte:
   - no tool runs;
   - the old hooks stay;
@@ -197,10 +196,11 @@ The report has one line per step taken, such as `config: written`, `config: rev 
 - **R10.** `state`, checked in the order above:
   - `missing` outside a repo;
   - `old` with the old scripts, config or not;
+  - `other` with no config and a lefthook file or `.husky/`;
   - `missing` with no config, a config without both ids, or hooks not in place;
   - `stale` for a marked config with another `rev`;
   - `installed` otherwise.
-- **R11.** The session-start hook says nothing about git hooks when `state` is `installed`, and otherwise prints the line for its state, as above.
+- **R11.** The session-start hook says nothing about git hooks when `state` is `installed` or `other`, and otherwise prints the line for its state, as above.
 - **R12.** Under prek and pre-commit, each skipped when not on the PATH and failing under `SDLC_REQUIRE_HOOK_TOOLS=1`:
   - `install` on a fresh repo leads to a refused non-conventional commit;
   - `status` is `installed`;
@@ -216,7 +216,6 @@ The report has one line per step taken, such as `config: written`, `config: rev 
 - **Files:**
   - `sdlc/githooks.py`;
   - `sdlc/cli.py` (`cmd_hooks`);
-  - `sdlc/yamlish.py` (`dump_str`);
   - `.claude-plugin/plugin.json`;
   - `tests/test_githooks.py` (new);
   - `tests/test_commits.py`: four old installer tests are removed, since the behaviour they pin is gone. They are `test_hooks_install_then_git_runs_them`, `test_hooks_install_leaves_someone_elses_hook_alone`, `test_hooks_install_twice_is_fine` and `test_installed_hooks_serve_a_worktree_too`.
@@ -256,3 +255,5 @@ The report has one line per step taken, such as `config: written`, `config: rev 
 ## Review
 
 Reviewer: 14 findings (0 blockers, 9 majors, 5 nits), 2026-11-23
+
+After the build, `/code-review high` led to changes in R3, R4, R5, R10 and R11: gates always quoted, `--allow-missing-config`, the old hooks put back on a failed install, and the `other` state, the last at the author's word.
