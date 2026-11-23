@@ -106,7 +106,7 @@ def gh(tmp_path: Path, monkeypatch):
     return calls
 
 
-FAKE_HOOK_TOOL = """#!/bin/sh
+FAKE_HOOK_TOOL = r"""#!/bin/sh
 echo "$(basename "$0") $*" >> "$FAKE_TOOL_LOG"
 if [ -n "$FAKE_TOOL_FAIL" ]; then echo "boom from $(basename "$0")" >&2; exit 1; fi
 # Stands in for the project's checks: each line of .fake-checks runs at the pre-push stage.
@@ -124,7 +124,8 @@ exit 0
 
 @pytest.fixture
 def hook_tool(tmp_path: Path, monkeypatch):
-    """`use("prek")` puts fake hook tools first on a PATH that holds no real ones, and returns their log."""
+    """`use("prek")` puts fake hook tools first on a PATH of git and the system's folders, and returns their
+    log. A distro's pre-commit in /usr/bin is still found after the fakes."""
     import shutil
 
     log = tmp_path / "hook-tool.log"

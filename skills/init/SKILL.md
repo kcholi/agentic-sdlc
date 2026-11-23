@@ -42,7 +42,7 @@ Don't ask about anything else. The defaults hold for the rest.
 
 ## 4. Write the settings
 
-Copy `${CLAUDE_PLUGIN_ROOT}/templates/sdlc.yaml` to `.claude/sdlc.yaml` and fill in the answers to questions 1 to 4. Leave `require_ticket: false` and `exempt_branches: []` as the template has them for now: if the rule were on, the edit gate would refuse the files that steps 5 and 6 write, none of which is under `open_paths`. Keep the file in the template's simple form: one line per value, lists in brackets or as `- item` lines, no multi-line text.
+Copy `${CLAUDE_PLUGIN_ROOT}/templates/sdlc.yaml` to `.claude/sdlc.yaml` and fill in the answers to questions 2 to 4. The answer to question 1, the checks, goes to the hook config in section 6, not here. Leave `require_ticket: false` and `exempt_branches: []` as the template has them for now: if the rule were on, the edit gate would refuse the files that steps 5 and 6 write, none of which is under `open_paths`. Keep the file in the template's simple form: one line per value, lists in brackets or as `- item` lines, no multi-line text.
 
 Check that it reads:
 

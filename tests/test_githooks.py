@@ -462,3 +462,26 @@ def test_install_takes_a_leftover_gates_list_when_there_is_no_config(repo: Path,
     assert result.returncode == 0, result.stderr
     assert 'args: ["-c", "uv run pytest -q"]' in config(repo).read_text()
     assert "taken from `gates`" in result.stdout
+
+
+def test_checks_given_to_a_config_that_is_not_ours_are_named(repo: Path, tools):
+    tools("prek")
+    config(repo).write_text("repos: []\n")
+    report = githooks.install(repo, ["npm test"])
+    assert "The checks were not applied" in report and "npm test" in report
+
+
+def test_a_leftover_gates_list_is_not_said_to_move_when_nothing_is_written(repo: Path, tools):
+    tools("prek")
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "sdlc.yaml").write_text("gates:\n  - pnpm test\n")
+    (repo / "lefthook.yml").write_text("pre-commit: {}\n")
+    result = run_sdlc("hooks", "install", cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert "remove the key now" not in result.stdout
+    assert "pnpm test" in result.stdout
+
+
+def test_own_hooks_only_sees_an_id_that_is_not_the_first_key():
+    text = githooks.render([]) + "  - repo: local\n    hooks:\n      - name: tests\n        id: tests\n"
+    assert not githooks.own_hooks_only(text)

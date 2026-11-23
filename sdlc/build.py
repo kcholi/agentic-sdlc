@@ -42,33 +42,38 @@ def run_checks(root: Path) -> list[str]:
     root = Path(root)
     config_path = root / githooks.CONFIG
     if not config_path.is_file():
-        if githooks._other_setup(root):
+        if githooks.other_setup(root):
             raise BuildError(
                 "`batch green` and `ship` run the checks from a .pre-commit-config.yaml, and this project "
                 "uses lefthook or husky. Add a pre-commit config with the checks (`sdlc hooks install "
                 "--check ...` writes one once the lefthook or husky setup is removed), or run them by hand."
             )
+        raise BuildError(
+            "there is no .pre-commit-config.yaml, so there are no checks to run. "
+            'Run `sdlc hooks install --check "<command>"`.'
+        )
     tool = githooks.find_tool()
     if tool is None:
         raise BuildError(
             "the checks run through prek or pre-commit, and neither is on the PATH. "
             "Install prek (`uv tool install prek`)."
         )
-    if not config_path.is_file():
-        raise BuildError(
-            "there is no .pre-commit-config.yaml, so there are no checks to run. "
-            'Run `sdlc hooks install --check "<command>"`.'
-        )
-    # The tools refuse a config with unstaged changes, and the batch's commit stages it anyway.
-    _git(root, "add", "--", githooks.CONFIG)
-    # --all-files lists tracked files only: mark the batch's new files so hooks that take names see them.
-    _git(root, "add", "--intent-to-add", "--", ".")
-    for stage in STAGES:
-        ran = subprocess.run([tool, "run", "--all-files", "--hook-stage", stage], cwd=root, capture_output=True,
-                             text=True, check=False, stdin=subprocess.DEVNULL)  # fmt: skip
-        if ran.returncode != 0:
-            output = (ran.stdout + ran.stderr).strip()[-TAIL:]
-            raise BuildError(f"the {stage} checks failed (`{tool} run --hook-stage {stage}`):\n{output}")
+    # --all-files lists tracked files only: mark the untracked files intent-to-add for the run, so hooks
+    # that take names see a batch's new files, and take the marks off again after it.
+    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout.split("\0")
+    untracked = [path for path in untracked if path]
+    if untracked:
+        _git(root, "add", "--intent-to-add", "--", *untracked)
+    try:
+        for stage in STAGES:
+            ran = subprocess.run([tool, "run", "--all-files", "--hook-stage", stage], cwd=root,
+                                 capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL)  # fmt: skip
+            if ran.returncode != 0:
+                output = (ran.stdout + ran.stderr).strip()[-TAIL:]
+                raise BuildError(f"the {stage} checks failed (`{tool} run --hook-stage {stage}`):\n{output}")
+    finally:
+        if untracked:
+            _git(root, "reset", "-q", "--", *untracked)
     if githooks.own_hooks_only(config_path.read_text(encoding="utf-8")):
         return ["sdlc: .pre-commit-config.yaml has no checks besides sdlc's own, so none were run."]
     return []

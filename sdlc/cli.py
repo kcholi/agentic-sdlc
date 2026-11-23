@@ -280,12 +280,13 @@ def cmd_hooks(args: argparse.Namespace) -> int:
     if args.action == "status":
         print(githooks.state(root))
         return 0
-    checks, given = list(args.check or []), bool(args.check)
+    checks = list(args.check or [])
     legacy = config.load(root).get("legacy_gates", [])
-    if not given and legacy and not (root / githooks.CONFIG).is_file():
-        checks = legacy
+    moving = not checks and bool(legacy) and not (root / githooks.CONFIG).is_file()
+    report = githooks.install(root, legacy if moving else checks)
+    print(report)
+    if moving and "config: written" in report:
         print("checks: taken from `gates` in .claude/sdlc.yaml; remove the key now")
-    print(githooks.install(root, checks, given=given))
     return 0
 
 

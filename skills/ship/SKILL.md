@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Close an sdlc ticket's work - review the diff, write the summary (except at tier 0), fill in the pull request's description from the design, or at tier 0 the issue, and the gate output, and mark the PR ready for the author to merge. Use at the review stage of an sdlc ticket, or when /sdlc:next hands over to it.
+description: Close an sdlc ticket's work - review the diff, write the summary (except at tier 0), fill in the pull request's description from the design, or at tier 0 the issue, and the output of the project's checks, and mark the PR ready for the author to merge. Use at the review stage of an sdlc ticket, or when /sdlc:next hands over to it.
 ---
 
 # Ship: summary, PR description, ready for the author
@@ -46,7 +46,7 @@ Keep each declined finding and its reason for the summary and the PR. At tier 0,
 - **What was built:** one or two lines for each batch.
 - **What changed from the design:** every departure and its reason. Collect them from the commits, not from memory: `git log --format=%B <base>..HEAD | grep '^Departure:'`.
 - **Flags:** each schema or breaking change, each entry in `bypasses` in `status.yaml`, each review finding that was declined, and each blocker or major that the design's review declined, by name.
-- **Evidence:** paste the gate output from above.
+- **Evidence:** paste the checks' output from above.
 
 ## 3. Write the PR's description
 

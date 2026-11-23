@@ -148,7 +148,7 @@ def state(root: Path) -> str:
     path = top / CONFIG
     if not path.is_file():
         # lefthook or husky: sdlc can't tell whether its lines were added (D5), so it doesn't nag.
-        return "other" if _other_setup(top) else "missing"
+        return "other" if other_setup(top) else "missing"
     text = path.read_text(encoding="utf-8")
     if not all(re.search(rf"""id:\s*["']?{hook_id}["']?\s*(?:#.*)?$""", text, re.MULTILINE) for hook_id in IDS):
         return "missing"
@@ -192,7 +192,7 @@ def render(checks: list[str]) -> str:
     )
 
 
-def _other_setup(top: Path) -> str | None:
+def other_setup(top: Path) -> str | None:
     for tool, names in OTHERS.items():
         if any((top / name).exists() for name in names):
             return tool
@@ -214,6 +214,12 @@ def _set_rev(path: Path) -> bool:
     return True
 
 
+def _not_applied(checks: list[str]) -> list[str]:
+    if not checks:
+        return []
+    return ["The checks were not applied, since this config isn't sdlc's: add them yourself: " + "; ".join(checks)]
+
+
 def _remove_old_first(folder: Path, old: list[str]) -> list[str]:
     if not old:
         return []
@@ -230,11 +236,11 @@ def find_tool() -> str | None:
 
 def own_hooks_only(text: str) -> bool:
     """Whether a config names no hooks besides sdlc's own two."""
-    ids = re.findall(r"""^\s*-\s*id:\s*["']?([^\s"'#]+)""", text, re.MULTILINE)
+    ids = re.findall(r"""^\s*(?:-\s*)?id:\s*["']?([^\s"'#]+)""", text, re.MULTILINE)
     return set(ids) <= set(IDS)
 
 
-def install(root: Path, checks: list[str], given: bool = True) -> str:
+def install(root: Path, checks: list[str]) -> str:
     """Set up the hooks and return the report. Raises HooksError, carrying the report, for exit 1."""
     folder = hooks_dir(root)
     top = _repo_root(root)
@@ -250,15 +256,16 @@ def install(root: Path, checks: list[str], given: bool = True) -> str:
             _repo_block(),
             *_remove_old_first(folder, old),
             "Then run `prek install --allow-missing-config` (or `pre-commit install --allow-missing-config`).",
+            *_not_applied(checks),
         ]
         return "\n".join(lines)
-    other = _other_setup(top)
+    other = other_setup(top)
     if other and not path.is_file():
         snippet = LEFTHOOK if other == "lefthook" else HUSKY
-        note = "".join(f"\n{line}" for line in _remove_old_first(folder, old))
+        note = "".join(f"\n{line}" for line in [*_remove_old_first(folder, old), *_not_applied(checks)])
         return f"{other}: yours, unchanged. Add these lines:\n\n{snippet}\n{ON_PATH}{note}"
 
-    if path.is_file() and checks and given:
+    if path.is_file() and checks:
         report.append("config: the config exists, so --check was not applied; add the command to it by hand")
     if not path.is_file():
         path.write_text(render(checks), encoding="utf-8")

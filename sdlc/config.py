@@ -35,6 +35,7 @@ LISTS = (
 NESTED = ("worktrees", "mutation")
 # Removed in #50: the checks run from .pre-commit-config.yaml. Kept only for `sdlc hooks install` to move.
 LEGACY = "gates"
+HOOK_CONFIG = ".pre-commit-config.yaml"  # githooks.CONFIG; not imported, so settings load without it
 _warned = False
 
 
@@ -47,7 +48,7 @@ def _warn_legacy(root: Path) -> None:
     if _warned:
         return
     _warned = True
-    if (Path(root) / ".pre-commit-config.yaml").is_file():
+    if (Path(root) / HOOK_CONFIG).is_file():
         advice = (
             "the checks run from .pre-commit-config.yaml. Add any that are missing there as `repo: local` "
             "hooks, then remove the key."
