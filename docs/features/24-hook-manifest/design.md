@@ -86,10 +86,9 @@ repos:
 
    - `<local sha>` is `PRE_COMMIT_TO_REF`. When that is missing, it is the local ref resolved with `git rev-parse --verify <ref>^{commit}`.
    - `<old tip>` is `PRE_COMMIT_FROM_REF`, or `ZERO` when that is missing. For a new remote branch `FROM_REF` isn't a tip, but `commits.unpushed` can take it as one: the remote has everything it reaches.
-3. Otherwise, if only `PRE_COMMIT_TO_REF` is set, as `pre-commit run --hook-stage pre-push --from-ref A --to-ref B` does in CI, the line is built as a push of `HEAD` to the current branch's ref (`test_pre_push_from_a_run_with_only_from_and_to_refs`).
 
    If the local ref can't be resolved, the push is refused, naming the ref. It never passes silently.
-4. Otherwise there are no lines, and nothing is checked, as today.
+3. Otherwise there are no lines, and nothing is checked, as today. That includes `pre-commit run --hook-stage pre-push --from-ref A --to-ref B`, which names no branches: in CI the commits are already on remote-tracking refs and HEAD may be detached, so a pre-push check would judge nothing. CI checks a PR's commits with `sdlc commit-check --range`.
 
 After that, each line is judged exactly as now: the ticket rules, the `HEAD` resolution from #35, the base-branch rule and the working-commit check.
 
