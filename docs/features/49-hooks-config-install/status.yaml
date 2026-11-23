@@ -7,5 +7,5 @@ accepted:
   design: {hash: 8c22fe0246696071, date: 2026-11-23}
 build: {batch: 2, phase: green, failed: []}
 bypasses: []
-reviewed_patch: null
+reviewed_patch: d51519c52ddd8bfca66bef527d171a35061dfb0f
 brief_url: null
