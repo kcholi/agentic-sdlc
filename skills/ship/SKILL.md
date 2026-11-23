@@ -85,7 +85,7 @@ When it passes, it commits the summary, pushes, sets the PR's description, marks
 
 Two cases are finished by hand, so tell the author the steps:
 
-- it says the commit couldn't be undone, because another commit is on top of it. Push the branch, set the PR's description and mark it ready;
+- it says the commit couldn't be undone, because another commit is on top of it or the checkout is now on another branch. Push the ticket's branch, by its name, set the PR's description and mark it ready;
 - an earlier push had landed but that couldn't be checked, so the next one is rejected as a non-fast-forward and the remote's branch already holds ship's commit. Move `summary.md` aside, pull the remote's commit (the ticket is `done` there), set the PR's description and mark it ready.
 
 In autopilot, fix a failing pre-push check, within the three attempts above. Any other push failure, such as the network, authentication or a non-fast-forward, is a stop: ask the author.

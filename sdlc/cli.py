@@ -6,7 +6,6 @@ import argparse
 import datetime
 import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -500,10 +499,11 @@ def cmd_ship(args: argparse.Namespace) -> int:
     branch = lookup.current_branch(root)
     if not args.no_push:
         made = accept._head(root)  # before the push: a hook or another session may move HEAD during it
-        pushed = _remote_git(root, "push", "-q", "-u", "origin", branch)
+        pushed = build._git(root, "push", "-q", "-u", "origin", branch)
         if pushed.returncode != 0:
             # A pre-push hook's report is on stdout, and git's own error on stderr.
             failure = "\n".join(text for text in (pushed.stdout.strip(), pushed.stderr.strip()) if text)
+            failure = failure[-build.TAIL :]
             _settle_failed_push(root, folder, branch, names, before, head, made, failure)
             print(f"sdlc: the push reported a failure ({failure}), but the remote has the commit.", file=sys.stderr)
     try:
@@ -524,18 +524,13 @@ def cmd_ship(args: argparse.Namespace) -> int:
     return 0
 
 
-def _remote_git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Git that talks to a remote: hooks and servers may print bytes that aren't UTF-8."""
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, errors="replace", check=False)
-
-
 def _landed(root: Path, branch: str, made: str) -> bool | None:
     """Whether the remote's branch holds the commit. None when that can't be told."""
-    url = _remote_git(root, "remote", "get-url", "--push", "origin")
+    url = build._git(root, "remote", "get-url", "--push", "origin")
     if url.returncode != 0:
         return None
     ref = f"refs/heads/{branch}"
-    listed = _remote_git(root, "ls-remote", url.stdout.strip(), ref)
+    listed = build._git(root, "ls-remote", url.stdout.strip(), ref)
     if listed.returncode != 0:
         return None
     # A pattern also matches refs that end with it, so take the exact one.
@@ -544,11 +539,11 @@ def _landed(root: Path, branch: str, made: str) -> bool | None:
         return False
     if tips[0] == made:
         return True
-    fetched = _remote_git(root, "fetch", "-q", "--no-tags", "--no-recurse-submodules", url.stdout.strip(), ref)
-    if fetched.returncode != 0:
-        return None
-    # The tip that was listed, not FETCH_HEAD, which another fetch may have rewritten.
+    # The tip that was listed, not FETCH_HEAD, which another fetch may rewrite.
     ancestor = build._git(root, "merge-base", "--is-ancestor", made, tips[0]).returncode
+    if ancestor not in (0, 1):  # the tip isn't here yet
+        build._git(root, "fetch", "-q", "--no-tags", "--no-recurse-submodules", url.stdout.strip(), ref)
+        ancestor = build._git(root, "merge-base", "--is-ancestor", made, tips[0]).returncode
     return {0: True, 1: False}.get(ancestor)
 
 
@@ -564,26 +559,28 @@ def _settle_failed_push(
     if landed:
         return
 
+    path = folder / status.FILE
     undone = False
     if lookup.current_branch(root) != branch:
         why = f"the checkout is no longer on {branch}"
+    elif accept._head(root) == head:  # a hook or another session has removed it already
+        path.write_bytes(before)
+        undone = True
     elif build._git(root, "rev-list", "--parents", "-n", "1", made).stdout.split()[1:] != [head]:
         why = "HEAD isn't that commit on top of the one before it"
     else:
-        path = folder / status.FILE
         done = path.read_bytes()
         try:
             path.write_bytes(before)  # first, so the ticket is never left at `done` without its commit
             moved = build._git(root, "update-ref", f"refs/heads/{branch}", head, made)
-            why = moved.stderr.strip()
+            undone, why = moved.returncode == 0, moved.stderr.strip()
         finally:
-            undone = accept._head(root) == head  # a hook may have moved it back already
-            if not undone:
+            if not undone and accept._head(root) != head:
                 path.write_bytes(done)
     if not undone:
         raise UsageError(
             f"the push failed ({failure}), and the ship's commit couldn't be undone ({why}). The ticket is at "
-            "`done` and the PR wasn't touched. Push the branch by hand, then set the PR's description and mark it "
+            f"`done` and the PR wasn't touched. Push {branch} by hand, then set the PR's description and mark it "
             "ready."
         )
     build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
