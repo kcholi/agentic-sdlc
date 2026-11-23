@@ -722,6 +722,76 @@ def test_ship_is_undone_when_the_remote_cannot_be_reached(feature: Path, gh, tmp
     assert gh() == []
 
 
+def test_ship_names_the_failing_pre_push_check(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    hook_script(tmp_path / "no-hooks" / "pre-push", "echo ruff found 2 errors\nexit 1\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "ruff found 2 errors" in result.stderr
+
+
+def test_ship_is_undone_when_the_failed_push_prints_bytes_that_are_not_utf8(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    head = git(repo, "rev-parse", "HEAD")
+    hook_script(tmp_path / "no-hooks" / "pre-push", "printf 'caf\\351' >&2\nexit 1\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "The ship was undone" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert status.load(feature)["stage"] == "review"
+
+
+def test_ship_is_undone_when_a_hook_already_removed_its_commit(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    head = git(repo, "rev-parse", "HEAD")
+    hook_script(tmp_path / "no-hooks" / "pre-push", "git reset -q --soft HEAD^\nexit 1\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "The ship was undone" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert status.load(feature)["stage"] == "review"
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+
+
+def test_ship_touches_no_other_branch_when_it_was_switched_during_the_push(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    with_remote(repo, tmp_path)
+    (feature / "summary.md").write_text("# Summary\n")
+    hook_script(tmp_path / "no-hooks" / "pre-push", "git switch -q -c other\nexit 1\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "couldn't be undone" in result.stderr
+    assert git(repo, "rev-parse", "other") == git(repo, "rev-parse", "34-build-mode")
+    assert git(repo, "status", "--porcelain") == ""
+    assert gh() == []
+
+
+def test_ship_is_sure_the_push_did_not_land_when_the_remote_lacks_the_branch(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    remote = with_remote(repo, tmp_path)
+    git(remote, "update-ref", "-d", "refs/heads/34-build-mode")
+    (feature / "summary.md").write_text("# Summary\n")
+    hook_script(remote / "hooks" / "pre-receive", "exit 1\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "couldn't be checked" not in result.stderr
+
+
+def test_ship_is_unsure_when_there_is_no_remote(feature: Path, gh):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "couldn't be checked" in result.stderr
+    assert status.load(feature)["stage"] == "review"
+
+
 @pytest.mark.parametrize("removed", [False, True])
 def test_ship_interrupted_in_its_undo_agrees_with_head(feature: Path, gh, tmp_path: Path, monkeypatch, removed):
     repo = at_review(feature)

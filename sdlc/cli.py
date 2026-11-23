@@ -6,6 +6,7 @@ import argparse
 import datetime
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -499,9 +500,10 @@ def cmd_ship(args: argparse.Namespace) -> int:
     branch = lookup.current_branch(root)
     if not args.no_push:
         made = accept._head(root)  # before the push: a hook or another session may move HEAD during it
-        pushed = build._git(root, "push", "-q", "-u", "origin", branch)
+        pushed = _remote_git(root, "push", "-q", "-u", "origin", branch)
         if pushed.returncode != 0:
-            failure = pushed.stderr.strip()
+            # A pre-push hook's report is on stdout, and git's own error on stderr.
+            failure = "\n".join(text for text in (pushed.stdout.strip(), pushed.stderr.strip()) if text)
             _settle_failed_push(root, folder, branch, names, before, head, made, failure)
             print(f"sdlc: the push reported a failure ({failure}), but the remote has the commit.", file=sys.stderr)
     try:
@@ -522,6 +524,34 @@ def cmd_ship(args: argparse.Namespace) -> int:
     return 0
 
 
+def _remote_git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Git that talks to a remote: hooks and servers may print bytes that aren't UTF-8."""
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, errors="replace", check=False)
+
+
+def _landed(root: Path, branch: str, made: str) -> bool | None:
+    """Whether the remote's branch holds the commit. None when that can't be told."""
+    url = _remote_git(root, "remote", "get-url", "--push", "origin")
+    if url.returncode != 0:
+        return None
+    ref = f"refs/heads/{branch}"
+    listed = _remote_git(root, "ls-remote", url.stdout.strip(), ref)
+    if listed.returncode != 0:
+        return None
+    # A pattern also matches refs that end with it, so take the exact one.
+    tips = [line.split("\t")[0] for line in listed.stdout.splitlines() if line.endswith(f"\t{ref}")]
+    if not tips:
+        return False
+    if tips[0] == made:
+        return True
+    fetched = _remote_git(root, "fetch", "-q", "--no-tags", "--no-recurse-submodules", url.stdout.strip(), ref)
+    if fetched.returncode != 0:
+        return None
+    # The tip that was listed, not FETCH_HEAD, which another fetch may have rewritten.
+    ancestor = build._git(root, "merge-base", "--is-ancestor", made, tips[0]).returncode
+    return {0: True, 1: False}.get(ancestor)
+
+
 def _settle_failed_push(
     root: Path, folder: Path, branch: str, names: list[str], before: bytes, head: str, made: str, failure: str
 ) -> None:
@@ -530,25 +560,25 @@ def _settle_failed_push(
     A rejected push may need a change, and so the review stage: the ticket can't stay at `done`. Only
     ship's own commit, directly on `head`, is ever removed.
     """
-    url = build._git(root, "remote", "get-url", "--push", "origin").stdout.strip()
-    fetched = build._git(root, "fetch", "-q", "--no-tags", url, f"refs/heads/{branch}")
-    if fetched.returncode == 0:
-        landed = build._git(root, "merge-base", "--is-ancestor", made, "FETCH_HEAD")
-        if landed.returncode == 0:
-            return
+    landed = _landed(root, branch, made)
+    if landed:
+        return
 
-    path = folder / status.FILE
-    done = path.read_bytes()
-    parents = build._git(root, "rev-list", "--parents", "-n", "1", made).stdout.split()[1:]
-    why = "HEAD isn't that commit on top of the one before it"
     undone = False
-    if parents == [head]:
+    if lookup.current_branch(root) != branch:
+        why = f"the checkout is no longer on {branch}"
+    elif build._git(root, "rev-list", "--parents", "-n", "1", made).stdout.split()[1:] != [head]:
+        why = "HEAD isn't that commit on top of the one before it"
+    else:
+        path = folder / status.FILE
+        done = path.read_bytes()
         try:
             path.write_bytes(before)  # first, so the ticket is never left at `done` without its commit
-            moved = build._git(root, "update-ref", "HEAD", head, made)
-            undone, why = moved.returncode == 0, moved.stderr.strip()
+            moved = build._git(root, "update-ref", f"refs/heads/{branch}", head, made)
+            why = moved.stderr.strip()
         finally:
-            if not undone and accept._head(root) != head:
+            undone = accept._head(root) == head  # a hook may have moved it back already
+            if not undone:
                 path.write_bytes(done)
     if not undone:
         raise UsageError(
@@ -559,7 +589,7 @@ def _settle_failed_push(
     build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
     unsure = (
         ""
-        if fetched.returncode == 0
+        if landed is False
         else " Whether the remote has the commit couldn't be checked. If the next push is rejected as a "
         "non-fast-forward, look at the remote's branch first."
     )
