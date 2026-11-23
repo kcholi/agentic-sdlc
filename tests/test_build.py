@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from sdlc import build, status, tiers
+from sdlc import accept, build, cli, status, tiers
 from tests.conftest import FAKE_HOOK_TOOL, git, hook_config
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -494,6 +494,120 @@ def test_ship_goes_on_when_github_is_unreachable(feature: Path, monkeypatch, tmp
     assert result.returncode == 0, result.stderr
     assert status.load(feature)["stage"] == "done"
     assert "offline" in result.stderr
+
+
+def test_ship_puts_the_status_back_when_its_commit_fails(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    remote = tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "push", "-q", "-u", "origin", "34-build-mode")
+    (feature / "summary.md").write_text("# Summary\n")
+    head, before = git(repo, "rev-parse", "HEAD"), (feature / "status.yaml").read_bytes()
+    hook = tmp_path / "no-hooks" / "pre-commit"
+    hook.parent.mkdir()
+    hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n")
+    hook.chmod(0o755)
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "hook says no" in result.stderr
+    assert (feature / "status.yaml").read_bytes() == before
+    assert (feature / "summary.md").read_text() == "# Summary\n"
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert git(remote, "rev-parse", "34-build-mode") == head
+    assert gh() == []
+    hook.unlink()
+    ok("ship", cwd=repo)
+    assert status.load(feature)["stage"] == "done"
+    assert git(remote, "rev-parse", "34-build-mode") == git(repo, "rev-parse", "HEAD") != head
+
+
+def test_ship_puts_the_status_back_when_the_index_is_locked(feature: Path, gh):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    before = (feature / "status.yaml").read_bytes()
+    lock = repo / ".git" / "index.lock"
+    lock.write_text("")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "index.lock" in result.stderr
+    assert (feature / "status.yaml").read_bytes() == before
+    lock.unlink()
+    ok("ship", "--no-push", cwd=repo)
+    assert status.load(feature)["stage"] == "done"
+
+
+@pytest.fixture
+def interrupted_ship(feature: Path, gh, monkeypatch):
+    """Ship in this process, interrupted as its commit starts or just after it is made."""
+
+    def run(committed: bool) -> Path:
+        repo = at_review(feature)
+        (feature / "summary.md").write_text("# Summary\n")
+        commit = accept._commit
+
+        def interrupt(*args):
+            if committed:
+                commit(*args)
+            else:  # git was stopped in a commit hook, after the files were staged
+                git(repo, "add", "--", str(feature))
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(accept, "_commit", interrupt)
+        monkeypatch.chdir(repo)
+        with pytest.raises(KeyboardInterrupt):
+            cli.main(["ship", "--no-push"])
+        return repo
+
+    return run
+
+
+def test_ship_interrupted_before_its_commit_puts_the_status_back(feature: Path, interrupted_ship):
+    repo = interrupted_ship(committed=False)
+    assert status.load(feature)["stage"] == "review"
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+    assert git(repo, "status", "--porcelain", "--", str(feature / "status.yaml")) == ""
+
+
+def test_ship_puts_the_status_back_when_another_commit_lands_as_its_own_fails(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    before = (feature / "status.yaml").read_bytes()
+    hook = tmp_path / "no-hooks" / "pre-commit"
+    hook.parent.mkdir()
+    hook.write_text(
+        "#!/bin/sh\n"
+        "git update-ref HEAD $(git commit-tree -p HEAD -m 'chore: other' 'HEAD^{tree}')\n"
+        "echo hook says no >&2\nexit 1\n"
+    )
+    hook.chmod(0o755)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "hook says no" in result.stderr
+    assert git(repo, "log", "-1", "--format=%s") == "chore: other"
+    assert (feature / "status.yaml").read_bytes() == before
+    assert git(repo, "diff", "--cached", "--name-only") == ""
+
+
+def test_ship_puts_the_status_back_when_the_last_commit_already_says_done(feature: Path, gh, tmp_path: Path):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    before = (feature / "status.yaml").read_bytes()
+    ok("ship", "--no-push", cwd=repo)
+    (feature / "status.yaml").write_bytes(before)
+    hook = tmp_path / "no-hooks" / "pre-commit"
+    hook.parent.mkdir()
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    assert sdlc("ship", "--no-push", cwd=repo).returncode == 1
+    assert (feature / "status.yaml").read_bytes() == before
+
+
+def test_ship_interrupted_after_its_commit_stays_done(feature: Path, interrupted_ship):
+    repo = interrupted_ship(committed=True)
+    assert status.load(feature)["stage"] == "done"
+    assert git(repo, "status", "--porcelain") == ""
 
 
 def test_every_stage_of_every_tier_leads_somewhere():

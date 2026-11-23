@@ -185,6 +185,26 @@ def test_ship_at_tier_zero_refuses_uncommitted_changes(repo: Path, gh, hook_tool
     assert gh() == []
 
 
+def test_ship_at_tier_zero_puts_the_status_back_when_its_commit_fails(repo: Path, gh, tmp_path: Path):
+    folder = tier_zero(repo)
+    to_review(folder)
+    head, before = git(repo, "rev-parse", "HEAD"), (folder / status.FILE).read_bytes()
+    hook = tmp_path / "no-hooks" / "pre-commit"
+    hook.parent.mkdir()
+    hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n")
+    hook.chmod(0o755)
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "hook says no" in result.stderr
+    assert (folder / status.FILE).read_bytes() == before
+    assert git(repo, "status", "--porcelain") == ""
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert gh() == []
+    hook.unlink()
+    ok("ship", "--no-push", cwd=repo)
+    assert status.load(folder)["stage"] == "done"
+
+
 def test_retier_raises_a_tier_zero_ticket_to_design(repo: Path):
     folder = tier_zero(repo)
     out = ok("retier", "--tier", "1", "--reason", "it grew", cwd=repo)
