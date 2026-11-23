@@ -478,10 +478,21 @@ def cmd_ship(args: argparse.Namespace) -> int:
     for note in build.run_checks(root):
         print(note, file=sys.stderr)
 
-    status.set_stage(data, "done")
-    status.save(folder, data)
+    names = ["summary.md", status.FILE]
     message = "docs: summary of the work\n" if has_summary else "docs: ship the tier-0 work\n"
-    accept._commit(root, folder, ["summary.md", status.FILE], message, data["issue"])
+    before = (folder / status.FILE).read_bytes()
+    head = accept._head(root)
+    status.set_stage(data, "done")
+    try:
+        status.save(folder, data)
+        accept._commit(root, folder, names, message, data["issue"])
+    except BaseException:
+        # Else the ticket would be done with nothing committed or pushed, and shipping again refused.
+        if accept._head(root) not in ("", head):  # interrupted after the commit was made
+            raise
+        (folder / status.FILE).write_bytes(before)
+        build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
+        raise
     branch = lookup.current_branch(root)
     if not args.no_push:
         pushed = build._git(root, "push", "-q", "-u", "origin", branch)
