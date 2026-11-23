@@ -1,0 +1,12 @@
+issue: "63"
+slug: test-git-env
+tier: 0
+tier_reasons: ["blast radius 0: only test tooling changes", "newness 0: the product's behaviour doesn't change", "reversibility 0: a small change in the test setup"]
+scores: [0, 0, 0]
+autopilot: true
+stage: build
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
