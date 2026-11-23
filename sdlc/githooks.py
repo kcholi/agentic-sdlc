@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 import json
 import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -52,7 +53,9 @@ def __getattr__(name: str) -> str:
 # The repo line of sdlc's hooks in a config, and the rev line that follows it. A local copy of this repo
 # (as tests use) counts too: it is matched by its last path segment. Quotes and a trailing comment,
 # as `pre-commit autoupdate --freeze` leaves, are allowed.
-_OUR_REPO = re.compile(r"""^\s*-\s*repo:\s*["']?\S*/agentic-sdlc(?:\.git)?["']?\s*(?:#.*)?$""")
+_OUR_REPO = re.compile(r"""^\s*-\s*repo:\s*["']?\S*/agentic-sdlc(?:\.git)?/?["']?\s*(?:#.*)?$""")
+_ANY_REPO = re.compile(r"^\s*-\s*repo:")
+_FROZEN = re.compile(r"#\s*frozen:\s*(\S+)")
 _REV = re.compile(r"""^(\s*rev:\s*)(["']?)([^\s"'#]+)\2(\s*(?:#.*)?)$""")
 
 LEFTHOOK = """commit-msg:
@@ -74,7 +77,7 @@ sdlc pre-push "$@"
 BIN = Path(__file__).resolve().parent.parent / "bin" / "sdlc"
 ON_PATH = (
     "These call `sdlc` directly, so it must be on the PATH: link it from the plugin, for example "
-    f"`ln -s {BIN} ~/.local/bin/sdlc`. The link breaks when the plugin updates to a new folder."
+    f"`ln -s {shlex.quote(str(BIN))} ~/.local/bin/sdlc`. The link breaks when the plugin updates to a new folder."
 )
 
 
@@ -113,6 +116,8 @@ def _rev_line(lines: list[str]) -> int | None:
     for index, line in enumerate(lines):
         if _OUR_REPO.match(line.rstrip("\n")):
             for at in range(index + 1, min(index + 4, len(lines))):
+                if _ANY_REPO.match(lines[at]):
+                    return None
                 if _REV.match(lines[at].rstrip("\n")):
                     return at
             return None
@@ -123,7 +128,12 @@ def _our_rev(text: str) -> str | None:
     """The `rev:` of sdlc's repo in a config, or None when it has no such pair of lines."""
     lines = text.splitlines()
     at = _rev_line(lines)
-    return None if at is None else _REV.match(lines[at]).group(3)
+    if at is None:
+        return None
+    found = _REV.match(lines[at])
+    # `pre-commit autoupdate --freeze` writes a sha and names the tag in a comment.
+    frozen = _FROZEN.search(found.group(4))
+    return frozen.group(1) if frozen else found.group(3)
 
 
 def state(root: Path) -> str:
@@ -140,7 +150,7 @@ def state(root: Path) -> str:
         # lefthook or husky: sdlc can't tell whether its lines were added (D5), so it doesn't nag.
         return "other" if _other_setup(top) else "missing"
     text = path.read_text(encoding="utf-8")
-    if not all(re.search(rf"id:\s*{hook_id}\s*$", text, re.MULTILINE) for hook_id in IDS):
+    if not all(re.search(rf"""id:\s*["']?{hook_id}["']?\s*(?:#.*)?$""", text, re.MULTILINE) for hook_id in IDS):
         return "missing"
     if not all((folder / name).is_file() for name in HOOK_NAMES):
         return "missing"
@@ -159,7 +169,7 @@ def _gate_hooks(gates: list[str]) -> str:
     lines = ["  - repo: local\n", "    hooks:\n"]
     for number, gate in enumerate(gates, start=1):
         # Always double-quoted: a YAML 1.1 reader takes a plain `on` or `1.0` for a bool or a number.
-        quoted = json.dumps(gate)
+        quoted = json.dumps(gate, ensure_ascii=False)
         lines += [
             f"      - id: gate-{number}\n",
             f"        name: {quoted}\n",
@@ -198,9 +208,19 @@ def _set_rev(path: Path) -> bool:
     found = _REV.match(lines[at].rstrip("\n"))
     ending = "\n" if lines[at].endswith("\n") else ""
     quote = found.group(2)
-    lines[at] = f"{found.group(1)}{quote}{_rev()}{quote}{found.group(4)}{ending}"
+    comment = "" if _FROZEN.search(found.group(4)) else found.group(4)  # the tag replaces a frozen sha
+    lines[at] = f"{found.group(1)}{quote}{_rev()}{quote}{comment}{ending}"
     path.write_text("".join(lines), encoding="utf-8")
     return True
+
+
+def _remove_old_first(folder: Path, old: list[str]) -> list[str]:
+    if not old:
+        return []
+    paths = ", ".join(str(folder / name) for name in old)
+    return [
+        f"First remove sdlc's old hook scripts ({paths}): otherwise the tool keeps them as `.legacy` and runs both."
+    ]
 
 
 def install(root: Path, gates: list[str]) -> str:
@@ -217,18 +237,15 @@ def install(root: Path, gates: list[str]) -> str:
         lines = [
             f"config: yours, unchanged. Add sdlc's hooks to the `repos:` of {CONFIG}:\n",
             _repo_block(),
+            *_remove_old_first(folder, old),
             "Then run `prek install --allow-missing-config` (or `pre-commit install --allow-missing-config`).",
         ]
-        if old:
-            lines.append(
-                f"First remove sdlc's old hook scripts ({', '.join(str(folder / name) for name in old)}): "
-                "otherwise the tool keeps them as `.legacy` and runs both."
-            )
         return "\n".join(lines)
     other = _other_setup(top)
     if other and not path.is_file():
         snippet = LEFTHOOK if other == "lefthook" else HUSKY
-        return f"{other}: yours, unchanged. Add these lines:\n\n{snippet}\n{ON_PATH}"
+        note = "".join(f"\n{line}" for line in _remove_old_first(folder, old))
+        return f"{other}: yours, unchanged. Add these lines:\n\n{snippet}\n{ON_PATH}{note}"
 
     if not path.is_file():
         path.write_text(render(gates), encoding="utf-8")
@@ -247,8 +264,6 @@ def install(root: Path, gates: list[str]) -> str:
 
     # Kept until the tool has installed, and put back if it fails, so the user is never left with none.
     saved = {name: ((folder / name).read_bytes(), (folder / name).stat().st_mode) for name in old}
-    for name in old:
-        (folder / name).unlink()
 
     def restore(reason: str) -> HooksError:
         for name, (content, mode) in saved.items():
@@ -259,6 +274,12 @@ def install(root: Path, gates: list[str]) -> str:
         report.append(reason)
         return HooksError("\n".join(report))
 
+    try:
+        for name in old:
+            (folder / name).unlink()
+    except OSError as error:
+        raise restore(f"the old hooks couldn't be removed: {error}") from error
+
     # --allow-missing-config: the hooks folder is shared by every branch and worktree, and a checkout
     # without the config (an older branch, or a worktree made before it was committed) must still commit.
     try:
@@ -266,6 +287,9 @@ def install(root: Path, gates: list[str]) -> str:
                                 text=True, check=False, timeout=TIMEOUT)  # fmt: skip
     except (OSError, subprocess.TimeoutExpired) as error:
         raise restore(f"`{tool} install` couldn't run: {error}") from error
+    except BaseException:  # Ctrl-C during the install: never leave the user with no hooks
+        restore("interrupted")
+        raise
     if result.returncode != 0:
         reason = f"`{tool} install` failed:\n{(result.stdout + result.stderr).strip()}"
         if tool == "pre-commit" and _git(top, "config", "core.hooksPath").stdout.strip():

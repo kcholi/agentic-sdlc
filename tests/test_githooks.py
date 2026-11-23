@@ -322,9 +322,10 @@ def test_their_config_with_the_old_hooks_says_to_remove_them(repo: Path, tools):
 
 @pytest.mark.parametrize(
     "rev_line, expected",
-    [("    rev: v0.0.1  # frozen: v0.0.1\n", f"    rev: {githooks.REV}  # frozen: v0.0.1\n"),
+    [("    rev: v0.0.1  # a note\n", f"    rev: {githooks.REV}  # a note\n"),
+     ("    rev: 3f2a9c1  # frozen: v0.0.1\n", f"    rev: {githooks.REV}\n"),
      ("    rev: 'v0.0.1'\n", f"    rev: '{githooks.REV}'\n")],
-    ids=["comment", "quoted"],
+    ids=["comment", "frozen", "quoted"],
 )  # fmt: skip
 def test_install_updates_a_rev_with_quotes_or_a_comment(repo: Path, tools, rev_line, expected):
     tools("prek")
@@ -359,3 +360,67 @@ def test_the_lefthook_note_names_a_way_to_put_sdlc_on_the_path(repo: Path, tools
     report = githooks.install(repo, [])
     assert "uv tool install" not in report
     assert str(ROOT / "bin" / "sdlc") in report
+
+
+# Fixes from the re-review.
+
+
+def test_a_gate_outside_the_bmp_is_written_as_itself(repo: Path, tools):
+    tools("prek")
+    githooks.install(repo, ["echo 🚀 done"])
+    assert 'name: "echo 🚀 done"' in config(repo).read_text(encoding="utf-8")
+
+
+def test_a_config_frozen_at_the_plugins_tag_is_installed(repo: Path):
+    config(repo).write_text(ours("v0.0.1").replace("rev: v0.0.1", f"rev: 3f2a9c1  # frozen: {githooks.REV}", 1))
+    put_tool_hooks(repo)
+    assert githooks.state(repo) == "installed"
+
+
+def test_lefthook_with_the_old_hooks_says_to_remove_them(repo: Path, tools):
+    tools("prek")
+    (repo / "lefthook.yml").write_text("pre-commit: {}\n")
+    put_old_hooks(repo)
+    report = githooks.install(repo, [])
+    assert "remove sdlc's old hook scripts" in report
+
+
+def test_the_removal_note_comes_before_the_install_line(repo: Path, tools):
+    tools("prek")
+    config(repo).write_text("repos: []\n")
+    put_old_hooks(repo)
+    report = githooks.install(repo, [])
+    assert report.index("remove sdlc's old hook scripts") < report.index("prek install")
+
+
+def test_the_rev_search_stops_at_the_next_repo(repo: Path, tools):
+    tools("prek")
+    text = (
+        f"{githooks.MARKER}\n"
+        "repos:\n"
+        f"  - repo: {githooks.HOOKS_REPO}\n"
+        "    hooks: [{id: sdlc-commit-msg}, {id: sdlc-pre-push}]\n"
+        "  - repo: https://github.com/x/y\n"
+        "    rev: v1.2\n"
+    )
+    config(repo).write_text(text)
+    githooks.install(repo, [])
+    assert config(repo).read_text() == text
+
+
+@pytest.mark.parametrize("form", ['"sdlc-{}"', "sdlc-{}  # a note"], ids=["quoted", "comment"])
+def test_hook_ids_may_be_quoted_or_commented(repo: Path, form):
+    text = ours(githooks.REV)
+    for name in ("commit-msg", "pre-push"):
+        text = text.replace(f"id: sdlc-{name}\n", f"id: {form.format(name)}\n")
+    config(repo).write_text(text)
+    put_tool_hooks(repo)
+    assert githooks.state(repo) == "installed"
+
+
+def test_a_repo_url_with_a_trailing_slash_is_sdlcs(repo: Path, tools):
+    tools("prek")
+    text = ours("v0.0.1").replace(f"repo: {githooks.HOOKS_REPO}", f"repo: {githooks.HOOKS_REPO}/")
+    config(repo).write_text(text)
+    githooks.install(repo, [])
+    assert f"rev: {githooks.REV}" in config(repo).read_text()
