@@ -24,7 +24,7 @@ dependency that is down. Delete this section at tier 1 unless an interface chang
 
 ## Decisions
 
-<!-- Tier 2. One line each: "D1. X over Y, because ...". Name the alternative that was set aside. -->
+<!-- Tier 2, and tier 1 in autopilot. One line each: "D1. X over Y, because ...". Name the alternative that was set aside. One that autopilot took is "D1 (autopilot).". -->
 
 ## Behaviour
 

@@ -17,6 +17,7 @@ STAGES = ("triage", "design", "build", "review", "done")
 ARTIFACTS = ("design",)
 PHASES = ("red", "green", "done")
 MAX_TIER = 2
+RISKY_SCORE = 3  # a rubric score that always goes to the author
 
 # Read from tickets started before issue #40, which had three documents and tiers up to 3.
 LEGACY_ARTIFACTS = ("intent", "spec", "plan")
@@ -35,6 +36,8 @@ def new(issue: str, slug: str, tier: int, reasons: list[str]) -> dict[str, Any]:
         "slug": slug,
         "tier": tier,
         "tier_reasons": list(reasons),
+        "scores": None,
+        "autopilot": False,
         "stage": "triage",
         "accepted": {},
         "build": {},
@@ -65,6 +68,8 @@ def load(folder: Path) -> dict[str, Any]:
     data["bypasses"] = raw.get("bypasses") or []
     data["reviewed_patch"] = raw.get("reviewed_patch")
     data["brief_url"] = raw.get("brief_url")
+    data["autopilot"] = raw.get("autopilot") is True
+    data["scores"] = raw.get("scores") if valid_scores(raw.get("scores")) else None
     for entry in data["accepted"].values():
         if isinstance(entry, dict) and "hash" in entry:
             entry["hash"] = str(entry["hash"])
@@ -75,6 +80,15 @@ def save(folder: Path, data: dict[str, Any]) -> None:
     _check_tier(data["tier"])
     _check_stage(data["stage"])
     (Path(folder) / FILE).write_text(yamlish.dumps(data), encoding="utf-8")
+
+
+def valid_scores(scores: Any) -> bool:
+    """Whether these are the rubric's three scores: blast radius, newness, reversibility."""
+    return (
+        isinstance(scores, list)
+        and len(scores) == 3
+        and all(isinstance(score, int) and not isinstance(score, bool) and 0 <= score <= 3 for score in scores)
+    )
 
 
 def set_stage(data: dict[str, Any], stage: str) -> None:
@@ -88,13 +102,16 @@ def content_hash(path: Path) -> str:
     return hashlib.sha256(text).hexdigest()[:16]
 
 
-def record_acceptance(data: dict[str, Any], folder: Path, artifact: str, date: str) -> None:
+def record_acceptance(data: dict[str, Any], folder: Path, artifact: str, date: str, by: str | None = None) -> None:
     if artifact not in ARTIFACTS + LEGACY_ARTIFACTS:
         raise StatusError(f"`{artifact}` is not an artifact that is accepted: {ARTIFACTS}")
     path = Path(folder) / f"{artifact}.md"
     if not path.is_file():
         raise StatusError(f"{path.name} is not in {folder}")
-    data["accepted"][artifact] = {"hash": content_hash(path), "date": date}
+    entry = {"hash": content_hash(path), "date": date}
+    if by is not None:
+        entry["by"] = by
+    data["accepted"][artifact] = entry
 
 
 def is_accepted(data: dict[str, Any], artifact: str) -> bool:

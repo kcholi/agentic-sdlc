@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Fresh-context reviewer for an sdlc design. Reads a ticket's design.md before it is accepted and checks it against the code - whether it matches the code, how it fails, which behaviours have no test, and what is over-built. Read-only. Used by the sdlc design skill at tier 2.
+description: Fresh-context reviewer for an sdlc design. Reads a ticket's design.md before it is accepted and checks it against the code - whether it matches the code, how it fails, which behaviours have no test, and what is over-built. Read-only. Used by the sdlc design skill at tier 2, and at tier 1 in autopilot.
 tools: Read, Grep, Glob
 model: inherit
 ---

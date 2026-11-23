@@ -6,7 +6,7 @@ argument-hint: <issue number, or a description of the work>
 
 # Triage: give an issue a tier and a place to work
 
-You are starting a piece of work. Nothing is built in this skill. It ends with a branch, a feature folder and a draft PR, and hands over to `/sdlc:next`.
+You are starting a piece of work. Nothing is built in this skill. It ends with a branch, a feature folder and a draft PR, and hands over to `/sdlc:next`. In autopilot, it runs the next stage itself (section 6).
 
 The author asked for: **$ARGUMENTS**
 
@@ -92,7 +92,12 @@ Show the author, briefly:
 - any hard rule that raised the tier;
 - the tier, and what it means here: whether a design is needed, and whether it is reviewed.
 
-Ask them to confirm or to choose another tier. Use the question dialog, with the proposed tier first.
+Ask them two things in the question dialog:
+
+- **The tier:** confirm it or choose another, with the proposed tier first.
+- **How to run:** stage by stage (first), or autopilot. Autopilot runs the ticket to a PR that is ready to merge, without the routine questions. If a score is 3 or a protected path is touched, say that it will still stop for them to accept the design.
+
+About the tier:
 
 - They may **raise** the tier freely.
 - If they choose a tier **below** what a hard rule gives, say which rule that overrides and ask for the reason. Record it as a reason that starts with `author override:`.
@@ -100,8 +105,10 @@ Ask them to confirm or to choose another tier. Use the question dialog, with the
 Propose a slug: two to four lower-case words joined by `-`. Then run:
 
 ```sh
-sdlc start --ticket <number> --slug <slug> --tier <T> --reason "<reason>" --reason "<reason>"
+sdlc start --ticket <number> --slug <slug> --tier <T> --scores <blast>,<newness>,<reversibility> --reason "<reason>" --reason "<reason>" [--autopilot]
 ```
+
+Pass `--autopilot` only when the author picks it in that dialog.
 
 Give each score's reason and each hard rule as its own `--reason`. The command makes the branch, in the main checkout or in a worktree as the project's policy says, and the folder and `status.yaml`. Read what it prints.
 
@@ -119,13 +126,17 @@ Finish by telling the author:
 - where the work happens. If a worktree was made, they must open a session in that folder: say so plainly, with the path;
 - that `/sdlc:next` carries on from here.
 
+In autopilot, with no worktree made, don't end there: run `sdlc:next` with the Skill tool. If a worktree was made, end as above: the new session's `/sdlc:next` carries on in autopilot.
+
 ## 7. Re-triage
 
 When the issue already has a folder, the author is changing its tier. Run the rubric and the rules again as above, with what is now known about the work. Then:
 
 ```sh
-sdlc retier --tier <T> --reason "<why it changed>"            # raising
-sdlc retier --tier <T> --reason "<why it changed>" --lower    # lowering: only when the author asks
+sdlc retier --tier <T> --scores <B,N,R> --reason "<why it changed>"            # raising, or new scores at the same tier
+sdlc retier --tier <T> --scores <B,N,R> --reason "<why it changed>" --lower    # lowering: only when the author asks
 ```
+
+`--lower` is also needed to lower any score, or to record scores that are all below 3 on a ticket that has none: both are the author's call. Without `--scores`, the recorded scores are cleared, and autopilot then needs the author to accept the design.
 
 Raising from tier 0 makes the design mandatory and moves the stage back to `design`. Raising from 1 to 2 keeps the stage: if the design is already accepted, tell the author it had no review pass, and offer one. Commit `status.yaml` with `docs: re-triage as tier <T>`, run `sdlc labels sync`, and tell the author what is now owed.

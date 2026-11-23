@@ -189,3 +189,27 @@ def test_a_legacy_document_can_still_be_recorded(tmp_path: Path):
     data = status.new(issue="34", slug="x", tier=1, reasons=[])
     status.record_acceptance(data, tmp_path, "plan", date="2026-11-18")
     assert "plan" in data["accepted"]
+
+
+def test_autopilot_and_scores_round_trip(tmp_path: Path):
+    data = status.new(issue="34", slug="x", tier=1, reasons=[])
+    assert data["autopilot"] is False
+    assert data["scores"] is None
+    data["autopilot"], data["scores"] = True, [1, 2, 0]
+    status.save(tmp_path, data)
+    loaded = status.load(tmp_path)
+    assert loaded["autopilot"] is True
+    assert loaded["scores"] == [1, 2, 0]
+    (tmp_path / "status.yaml").write_text("issue: 34\ntier: 1\nstage: build\n")
+    loaded = status.load(tmp_path)
+    assert loaded["autopilot"] is False
+    assert loaded["scores"] is None
+
+
+@pytest.mark.parametrize("mode", ["yes", "1", '"true"', "[true]", "null"])
+@pytest.mark.parametrize("scores", ["[3, 3]", "[4, 0, 0]", "[-1, 0, 0]", "[true, 0, 0]", '["1", 0, 0]', "high", "3"])
+def test_malformed_autopilot_or_scores_load_as_unset(tmp_path: Path, mode, scores):
+    (tmp_path / "status.yaml").write_text(f"issue: 34\ntier: 1\nstage: build\nautopilot: {mode}\nscores: {scores}\n")
+    data = status.load(tmp_path)
+    assert data["autopilot"] is False
+    assert data["scores"] is None

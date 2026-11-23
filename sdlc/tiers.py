@@ -102,17 +102,33 @@ def owed(data: dict[str, Any], tier: int) -> list[str]:
     return [] if status.design_accepted(data) else artifacts_for(tier)
 
 
-def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False) -> None:
-    """Change a started ticket's tier, and move its stage to where the new tier's work begins."""
+def retier(data: dict[str, Any], tier: int, reason: str, lower: bool = False, scores: list[int] | None = None) -> None:
+    """Change a started ticket's tier, and move its stage to where the new tier's work begins.
+
+    New scores may keep the tier. A new tier without scores clears the old ones, which described
+    the work as it was.
+    """
     _check(tier, "the tier")
     old = data["tier"]
     if not reason.strip():
         raise TierError("a change of tier needs a reason")
-    if tier == old:
+    if tier == old and scores is None:
         raise TierError(f"the ticket is already tier {tier}")
     if tier < old and not lower:
         raise TierError(f"going from T{old} down to T{tier} is the author's call: run it again with --lower")
+    old_scores = data["scores"]
+    if scores is not None and not lower:
+        if old_scores is None:
+            lowered = status.RISKY_SCORE not in scores  # a 3 lets nothing through
+        else:
+            lowered = any(new < before for new, before in zip(scores, old_scores, strict=True))
+        if lowered:
+            raise TierError(
+                "lowering a score, or recording scores that are all below 3 where there are none, "
+                "is the author's call: run it again with --lower"
+            )
     data["tier"] = tier
+    data["scores"] = scores
     data["tier_reasons"].append(f"re-triaged from T{old} to T{tier}: {reason.strip()}")
 
     stages = stages_for(tier)

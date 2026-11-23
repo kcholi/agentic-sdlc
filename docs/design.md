@@ -70,6 +70,8 @@ issue: 34
 slug: build-mode
 tier: 2
 tier_reasons: [new behaviour, one package]
+scores: [2, 2, 1]    # blast radius, newness, reversibility; null when not known (#55)
+autopilot: false
 stage: design        # triage, design, build, review, done
 accepted:
   design: {hash: 3f9a1c0e, date: 2026-11-15}   # the document's content hash, not a commit
@@ -112,7 +114,7 @@ The design stage ends when the author accepts `design.md`. Acceptance is one com
 
 ## Skills
 
-All are namespaced `sdlc:`. Each decision point asks the author with the question dialog, not a typed reply: confirming the tier, accepting the design, a review finding the agent disputes, and the end of the build. Acceptance is always the author's choice in that dialog, never the agent's.
+All are namespaced `sdlc:`. Each decision point asks the author with the question dialog, not a typed reply: confirming the tier, accepting the design, a review finding the agent disputes, and the end of the build. Acceptance is always the author's choice in that dialog, never the agent's, except `sdlc accept design --auto` in autopilot (see Autopilot).
 
 **`init`** sets up a project once:
 
@@ -159,6 +161,21 @@ If the work is in a worktree, it says how to remove it once the PR merges.
 **`next`** reads `status.yaml` and calls the skill for the current stage. It also re-syncs the issue's labels with the file.
 
 **`bypass <reason>`** opens the gate for the current session and appends a record to `bypasses`. It is marked so that only the author can invoke it, never the model.
+
+**`autopilot on|off`** switches the mode mid-ticket. Like `bypass`, only the author can invoke it.
+
+## Autopilot
+
+The author can choose autopilot when confirming the tier (#55). The stage skills then run to a PR that is ready to merge, without their routine questions. `status.yaml` records it, so a new session carries on in the same mode. The author still merges.
+
+- **Decisions:** a choice with a clear recommendation that is easy to undo is taken, marked `(autopilot)` in the design, and listed in the PR.
+- **The design review** runs at T1 as well as T2.
+- **Acceptance** is `sdlc accept design --auto`, recorded as `by: autopilot`. It is refused when the mode is off, when a score is missing or is 3, when the document names a protected path anywhere or has a path with a `..` part, when the files can't be read for certain, when there is no review, and when the design was accepted before. The author then accepts as usual.
+- **Risk that rises later:** if the scores become missing or hold a 3 after an automatic acceptance, `next` says so and `ship` refuses until the author accepts.
+- **Scores** are raised freely. Lowering one, or recording scores that are all below 3 where there are none, needs `retier --lower`, which is the author's call.
+- **Stops:** each skill names what still goes to the author. A stop leaves the mode on.
+
+What the files list says is enforced; what the build then touches is not. A departure into a protected path is stopped by the build skill's text.
 
 ## Design review
 
