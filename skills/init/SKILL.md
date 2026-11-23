@@ -77,7 +77,11 @@ In `REVIEW.md`, fill in two parts from what you know of the repo, and show them 
   sdlc hooks install
   ```
 
-  If it says the project already has its own hook, show the author its message and leave their hook alone.
+  It writes `.pre-commit-config.yaml`, with sdlc's hooks and the project's `gates`, and installs it with prek or pre-commit. List the file among those to commit.
+
+  - If it says no tool was found, tell the author to install prek (`uv tool install prek`) and run it again. The config is already written.
+  - If the project has its own pre-commit config, or uses lefthook or husky, it prints the lines to add and changes nothing. Show them to the author.
+  - Running it again after the plugin updates moves the config's `rev` to the new version.
 - Add the block from `${CLAUDE_PLUGIN_ROOT}/templates/agents-block.md` to `AGENTS.md` if the project has one, otherwise to `CLAUDE.md`, creating it if needed. Don't add it twice.
 
 ## 7. Turn on the ticket rule

@@ -181,3 +181,59 @@ def test_the_hooks_work_under_the_tool(tool, tmp_path: Path):
     unticketed = box.git("push", "-q", "origin", "fix-wheels")
     assert unticketed.returncode != 0
     assert "/sdlc:triage" in output(unticketed)
+
+
+# #49 R12: `sdlc hooks install` under the real tools.
+
+SDLC = ROOT / "bin" / "sdlc"
+
+
+@pytest.mark.parametrize("tool", ["prek", "pre-commit"])
+def test_hooks_install_under_the_tool(tool, tmp_path: Path):
+    import sys
+
+    from sdlc import githooks
+
+    if shutil.which(tool) is None:
+        if os.environ.get("SDLC_REQUIRE_HOOK_TOOLS") == "1":
+            pytest.fail(f"{tool} isn't on the PATH, and SDLC_REQUIRE_HOOK_TOOLS is 1")
+        pytest.skip(f"{tool} isn't on the PATH")
+    box = Sandbox(tmp_path, tool)
+    # Named like the real repo, so `state` takes it for sdlc's repo; tagged as the release would be.
+    box.hooks = tmp_path / "agentic-sdlc"
+    box.make_hook_repo()
+    box.ok("tag", githooks.REV, cwd=box.hooks)
+    # Only this tool is found: the PATH holds a wrapper for it, git, uvx (which a wrapper may call) and
+    # the system's folders, and not the folder where both tools are installed side by side.
+    only = tmp_path / "only-this-tool"
+    only.mkdir()
+    (only / tool).write_text(f'#!/bin/sh\nexec "{shutil.which(tool)}" "$@"\n')
+    (only / tool).chmod(0o755)
+    needed = [shutil.which(name) for name in ("git", "uvx")]
+    box.env["PATH"] = os.pathsep.join([str(only), *(str(Path(p).parent) for p in needed if p), "/usr/bin", "/bin"])
+
+    def sdlc(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
+        return box.run(sys.executable, str(SDLC), *args, cwd=cwd)
+
+    box.init(box.project)
+    box.commit("chore: start", verify=False)
+    installed = sdlc("hooks", "install", cwd=box.project)
+    assert installed.returncode == 0, output(installed)
+    assert f"installed with {tool}" in installed.stdout
+    path = box.project / githooks.CONFIG
+    path.write_text(path.read_text().replace(githooks.HOOKS_REPO, str(box.hooks)))
+    assert sdlc("hooks", "status", cwd=box.project).stdout.strip() == "installed"
+
+    box.ok("switch", "-q", "-c", "12-x")
+    refused = box.commit("not conventional")
+    assert refused.returncode != 0
+    assert "sdlc: this commit message was refused" in output(refused)
+
+    if tool == "prek":
+        elsewhere = tmp_path / "with-hooks-path"
+        box.init(elsewhere)
+        box.ok("config", "core.hooksPath", ".githooks", cwd=elsewhere)
+        result = sdlc("hooks", "install", cwd=elsewhere)
+        assert result.returncode == 0, output(result)
+        for name in ("commit-msg", "pre-push"):
+            assert (elsewhere / ".githooks" / name).is_file(), name

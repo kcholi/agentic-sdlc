@@ -8,6 +8,7 @@ into `.git/hooks` are removed only when a tool is about to install in their plac
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 import shutil
@@ -24,9 +25,31 @@ IDS = ("sdlc-commit-msg", "sdlc-pre-push")
 HOOK_NAMES = ("commit-msg", "pre-push")
 TIMEOUT = 300
 
-_MANIFEST = json.loads((Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json").read_text())
-HOOKS_REPO: str = _MANIFEST["repository"]
-REV = f"v{_MANIFEST['version']}"
+PLUGIN_MANIFEST = Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json"
+
+
+@functools.cache
+def _manifest() -> dict:
+    return json.loads(PLUGIN_MANIFEST.read_text(encoding="utf-8"))
+
+
+def _hooks_repo() -> str:
+    return _manifest()["repository"]
+
+
+def _rev() -> str:
+    return f"v{_manifest()['version']}"
+
+
+def __getattr__(name: str) -> str:
+    """`HOOKS_REPO` and `REV`, read from plugin.json when first used. Reading it at import would break
+    every `sdlc` command in a copy of this repo without the plugin's folder, such as a hook tool's."""
+    if name == "HOOKS_REPO":
+        return _hooks_repo()
+    if name == "REV":
+        return _rev()
+    raise AttributeError(name)
+
 
 # The repo line of sdlc's hooks in a config, and the rev line that follows it. A local copy of this repo
 # (as tests use) counts too: it is matched by its name.
@@ -49,7 +72,10 @@ sdlc commit-msg "$1"
 .husky/pre-push:
 sdlc pre-push "$@"
 """
-ON_PATH = f"These call `sdlc` directly, so it must be on the PATH, for example with `uv tool install git+{HOOKS_REPO}`."
+ON_PATH = (
+    "These call `sdlc` directly, so it must be on the PATH, for example with "
+    "`uv tool install git+<this plugin's repository>`."
+)
 
 
 class HooksError(RuntimeError):
@@ -112,13 +138,13 @@ def state(root: Path) -> str:
         return "missing"
     if not all((folder / name).is_file() for name in HOOK_NAMES):
         return "missing"
-    if text.startswith(MARKER) and _our_rev(text) != REV:
+    if text.startswith(MARKER) and _our_rev(text) != _rev():
         return "stale"
     return "installed"
 
 
 def _repo_block() -> str:
-    return f"  - repo: {HOOKS_REPO}\n    rev: {REV}\n    hooks:\n" + "".join(f"      - id: {i}\n" for i in IDS)
+    return f"  - repo: {_hooks_repo()}\n    rev: {_rev()}\n    hooks:\n" + "".join(f"      - id: {i}\n" for i in IDS)
 
 
 def _gate_hooks(gates: list[str]) -> str:
@@ -166,7 +192,7 @@ def _set_rev(path: Path) -> bool:
             found = _REV.match(lines[at].rstrip("\n"))
             if found:
                 ending = "\n" if lines[at].endswith("\n") else ""
-                lines[at] = f"{found.group(1)}{REV}{ending}"
+                lines[at] = f"{found.group(1)}{_rev()}{ending}"
                 path.write_text("".join(lines), encoding="utf-8")
                 return True
         return False
@@ -196,10 +222,10 @@ def install(root: Path, gates: list[str]) -> str:
     if not path.is_file():
         path.write_text(render(gates), encoding="utf-8")
         report.append("config: written")
-    elif _our_rev(path.read_text(encoding="utf-8")) == REV:
-        report.append(f"config: already at {REV}")
+    elif _our_rev(path.read_text(encoding="utf-8")) == _rev():
+        report.append(f"config: already at {_rev()}")
     elif _set_rev(path):
-        report.append(f"config: rev updated to {REV}")
+        report.append(f"config: rev updated to {_rev()}")
     else:
         report.append("config: has no `rev:` under sdlc's repo, so it was left as it is")
 
