@@ -428,6 +428,10 @@ def cmd_ship(args: argparse.Namespace) -> int:
             f"if they aren't the ticket's: {', '.join(dirty)}. The checks run on the working tree, "
             "and only what is committed is pushed."
         )
+    try:  # read before anything is written: a wrong path must not leave a ticket done and its PR a draft
+        pr_body = Path(args.pr_body).read_text(encoding="utf-8") if args.pr_body else None
+    except (OSError, UnicodeDecodeError) as error:
+        raise UsageError(f"the PR body {args.pr_body} can't be read: {error}") from error
     if data["tier"] != 0:
         _check_review(root, folder, data)
     for note in build.run_checks(root):
@@ -445,8 +449,8 @@ def cmd_ship(args: argparse.Namespace) -> int:
                   file=sys.stderr)  # fmt: skip
     try:
         remote = tracker.get(cfg, root)
-        if args.pr_body:
-            remote.set_pr_body(branch, Path(args.pr_body).read_text(encoding="utf-8"))
+        if pr_body is not None:
+            remote.set_pr_body(branch, pr_body)
         remote.mark_ready(branch)
         remote.set_labels(data["issue"], data["tier"], data["stage"])
         print(f"pr: {remote.pr_url(branch)}")

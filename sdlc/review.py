@@ -68,7 +68,8 @@ def _outside(root: Path, folder: Path) -> list[str]:
 
 
 def _changed(root: Path, *pathspec: str) -> list[str]:
-    listed = _run(root, "status", "--porcelain", "-z", "--untracked-files=all", *pathspec)
+    # --ignore-submodules=none: a user's or project's setting must not hide a changed submodule.
+    listed = _run(root, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none", *pathspec)
     if listed.returncode != 0:
         raise _failed("`git status`", listed)
     entries = iter(listed.stdout.decode(errors="replace").split("\0"))

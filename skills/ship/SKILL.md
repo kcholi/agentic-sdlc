@@ -68,8 +68,9 @@ It refuses, and says why, when:
 
 - a check fails, or prek and pre-commit are both missing, or there is no `.pre-commit-config.yaml`;
 - an accepted document has changed since it was accepted;
-- the branch still holds a working commit;
-- at every tier, there are uncommitted changes outside the ticket's folder: staged, unstaged or untracked. Commit the ones that belong to the ticket. Ask the author about any this session didn't make, and never delete or revert them: the author may want them ignored, moved out of the repo or stashed. At tiers 1 and 2, what you commit needs section 1a's review, then `sdlc review` again;
+- the branch still holds a working commit. `sdlc tidy` folds everything uncommitted in with it, so look at `git status` first and ask the author about anything that isn't the ticket's;
+- at every tier, there are uncommitted changes outside the ticket's folder: staged, unstaged or untracked. Commit the ones that belong to the ticket. Ask the author about any others, and never delete or revert those this session didn't make: the author may want them ignored, moved out of the repo or stashed. Files that the checks leave behind are usually best ignored. At tiers 1 and 2, what you commit needs section 1a's review, then `sdlc review` again;
+- the file given as `--pr-body` can't be read;
 - at tiers 1 and 2, the code review isn't recorded, or the diff changed since it was. Run section 1a's review on what changed, then `sdlc review`.
 
 Fix the cause and run it again.

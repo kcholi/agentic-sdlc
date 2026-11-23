@@ -587,3 +587,19 @@ def test_uncommitted_lists_a_worktree_rename_once(repo: Path):
     (repo / "old.py").rename(repo / "new.py")
     git(repo, "add", "--intent-to-add", "new.py")
     assert review.uncommitted(repo, repo / FOLDER) == ["new.py"]
+
+
+def test_uncommitted_lists_a_submodule_that_settings_hide(repo: Path, tmp_path: Path):
+    sub = tmp_path / "sub-origin"
+    sub.mkdir()
+    git(sub, "init", "-q")
+    (sub / "lib.py").write_text("x = 1\n")
+    git(sub, "add", ".")
+    git(sub, "-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-q", "-m", "chore: lib")
+    git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(sub), "sub")
+    git(repo, "commit", "-q", "-m", "chore: a submodule")
+    git(repo, "config", "diff.ignoreSubmodules", "all")
+    git(repo, "config", "submodule.sub.ignore", "all")
+    assert review.uncommitted(repo, repo / FOLDER) == []
+    (repo / "sub" / "lib.py").write_text("x = 2\n")
+    assert review.uncommitted(repo, repo / FOLDER) == ["sub"]

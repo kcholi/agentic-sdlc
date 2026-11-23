@@ -411,6 +411,19 @@ def test_ship_refuses_an_untracked_pr_body_in_the_repo(feature: Path, gh):
     assert gh() == []
 
 
+def test_ship_refuses_a_pr_body_it_cannot_read(feature: Path, gh):
+    repo = at_review(feature)
+    (feature / "summary.md").write_text("# Summary\n")
+    head = git(repo, "rev-parse", "HEAD")
+    result = sdlc("ship", "--pr-body", "missing.md", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "missing.md" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert status.load(feature)["stage"] == "review"
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert gh() == []
+
+
 def test_ship_refuses_a_failing_gate(feature: Path, gh):
     repo = at_review(feature, gates=["echo tests broke >&2; exit 2"])
     (feature / "summary.md").write_text("# Summary\n")
