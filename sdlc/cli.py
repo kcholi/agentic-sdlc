@@ -270,8 +270,11 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
         if local_name is None and remote_name is None:
             continue
         ticket = lookup.ticket_from_branch(local_name, cfg["ticket_pattern"]) if local_name else None
-        if cfg["require_ticket"] and remote_name is not None:
-            remote_ticket = lookup.ticket_from_branch(remote_name, cfg["ticket_pattern"])
+        remote_ticket = lookup.ticket_from_branch(remote_name, cfg["ticket_pattern"]) if remote_name else None
+        if remote_name is not None and remote_ticket is None:
+            # A branch with no ticket, such as `main` or `release`, is shared: its commits are for many tickets.
+            ticket = None
+        elif cfg["require_ticket"] and remote_name is not None:
             if ticket and remote_ticket and ticket != remote_ticket:
                 problems.append(
                     f"`{local_name}` is being pushed as `{remote_name}`: its commits are for "
@@ -281,9 +284,6 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
                 )
                 continue
             ticket = ticket or remote_ticket
-        if remote_ref in commits.BASE_REFS:
-            # A push to a base branch is judged as a push of that branch: its commits are for many tickets.
-            ticket = None
         shas = commits.unpushed(root, local_sha, local_ref, remote_ref, old_tip=remote_sha)
         for sha in shas:
             problems += commits.check_commit(root, sha, ticket, cfg)

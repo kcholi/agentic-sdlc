@@ -857,3 +857,99 @@ def test_pre_push_with_nothing_judges_nothing(feature: Path):
     repo = feature.parents[2]
     commit(repo, "test: red\n\nWorking: red\nRefs: #34")
     assert sdlc("pre-push", cwd=repo).returncode == 0
+
+
+# #45: which ticket a push is judged against when the local and remote names differ.
+
+SHARED = "require_ticket: true\nexempt_branches: [release]\n"
+
+
+@pytest.mark.parametrize("setting", ["", SHARED], ids=["off", "on"])
+@pytest.mark.parametrize("local", ["refs/heads/34-x", "HEAD"])
+@pytest.mark.parametrize("message", ["feat: other\n\nRefs: #12", "feat: bare"], ids=["other-ticket", "no-footer"])
+def test_pre_push_of_a_branch_to_a_shared_branch_judges_no_footer(repo: Path, setting, local, message):
+    settings(repo, setting)
+    head = branch_with_commit(repo, "34-x", message)
+    result = sdlc("pre-push", cwd=repo, stdin=push_line(local, head, "refs/heads/release"))
+    assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_to_a_shared_branch_with_the_setting_on_is_refused_by_name_only(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    head = branch_with_commit(repo, "34-x", "feat: other\n\nRefs: #12")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/release"))
+    assert result.returncode == 1
+    assert "branch `release` has no ticket" in result.stderr
+    assert commits.WRONG_TICKET not in result.stderr
+
+
+def test_pre_push_to_a_name_with_a_ticket_past_its_start_judges_no_footer(repo: Path):
+    head = branch_with_commit(repo, "34-x", "feat: other\n\nRefs: #12")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/me/34-x"))
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("message", "problem"),
+    [("not conventional\n\nRefs: #34", "conventional form"), ("feat: a\n\nWorking: wip\nRefs: #34", "working commit")],
+)
+def test_pre_push_of_a_branch_to_a_shared_branch_still_judges_form(repo: Path, message, problem):
+    settings(repo, SHARED)
+    head = branch_with_commit(repo, "34-x", message)
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/release"))
+    assert result.returncode == 1
+    assert problem in result.stderr
+
+
+def test_pre_push_of_main_to_a_ticket_branch_judges_its_ticket(repo: Path):
+    settings(repo, "require_ticket: true\n")
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, "main", old)
+
+    def push(sha: str):
+        return sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/main", sha, "refs/heads/34-x"))
+
+    own = push(commit(repo, "feat: a thing\n\nRefs: #34"))
+    assert own.returncode == 0, own.stderr
+    other = push(commit(repo, "feat: other\n\nRefs: #12"))
+    assert other.returncode == 1
+    assert f"{commits.WRONG_TICKET}, #34" in other.stderr
+
+
+def test_pre_push_of_main_to_a_ticket_branch_with_the_setting_off_judges_form(repo: Path):
+    remote(repo, "main", git(repo, "rev-parse", "HEAD"))
+
+    def push(sha: str):
+        return sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/main", sha, "refs/heads/34-x"))
+
+    other = push(commit(repo, "feat: other\n\nRefs: #12"))
+    assert other.returncode == 0, other.stderr
+    bad = push(commit(repo, "not conventional"))
+    assert bad.returncode == 1
+    assert "conventional form" in bad.stderr
+
+
+@pytest.mark.parametrize("base", ["main", "master"])
+@pytest.mark.parametrize("exempt", [True, False])
+def test_pre_push_to_a_base_with_the_setting_on(repo: Path, base: str, exempt: bool):
+    settings(repo, "require_ticket: true\n" + (f"exempt_branches: [{base}]\n" if exempt else ""))
+    old = git(repo, "rev-parse", "HEAD")
+    remote(repo, base, old)
+
+    def push(sha: str):
+        return sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", sha, f"refs/heads/{base}", old))
+
+    other = push(branch_with_commit(repo, "34-x", "feat: other\n\nRefs: #12"))
+    assert other.returncode == (0 if exempt else 1), other.stderr
+    assert (f"branch `{base}` has no ticket" in other.stderr) is not exempt
+    assert commits.WRONG_TICKET not in other.stderr
+    bad = push(commit(repo, "not conventional"))
+    assert bad.returncode == 1
+    assert "conventional form" in bad.stderr
+
+
+def test_pre_push_to_a_non_branch_ref_keeps_the_branchs_ticket(repo: Path):
+    head = branch_with_commit(repo, "34-x", "feat: other\n\nRefs: #12")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/for/main"))
+    assert result.returncode == 1
+    assert commits.WRONG_TICKET in result.stderr
