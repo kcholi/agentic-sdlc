@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -31,3 +36,12 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REF: ${{ github.head_ref }}
         run: python3 bin/sdlc commit-check --range "origin/$BASE_REF..$HEAD_SHA" --branch "$HEAD_REF"
+      - name: Ticket
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 bin/sdlc pr-check --branch "$HEAD_REF" --body-file "$RUNNER_TEMP/pr-body.md"

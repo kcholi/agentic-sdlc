@@ -7,6 +7,7 @@ treats a ticket's id as text, so another tracker is one more class in this file.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,9 @@ TIER_LABELS = {
     "tier:2": ("5319e7", "A full design.md and one review pass"),
 }
 STAGE_COLOR = "0e8a16"
+# What `gh issue view` says for a number that is neither an issue nor a PR. Older gh versions say
+# "Could not resolve to an Issue with the number of N", newer ones "... an issue or pull request ...".
+UNKNOWN_NUMBER = re.compile(r"Could not resolve to an issue", re.IGNORECASE)
 
 
 class TrackerError(RuntimeError):
@@ -98,6 +102,15 @@ class GitHub:
         except (ValueError, KeyError, TypeError) as error:
             message = f"`gh issue view` gave a reply that can't be read: {error}"
             raise TrackerError(message) from error
+
+    def find_issue(self, issue: str) -> Issue | None:
+        """The issue, or None when GitHub has no issue with that number. Any other failure raises."""
+        try:
+            return self.get_issue(issue)
+        except TrackerError as error:
+            if UNKNOWN_NUMBER.search(str(error)):
+                return None
+            raise
 
     def search_issues(self, query: str, limit: int = 10) -> list[Issue]:
         """Open issues that GitHub's issue search matches for `query`, best match first."""

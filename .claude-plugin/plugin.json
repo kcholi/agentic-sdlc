@@ -1,7 +1,7 @@
 {
   "name": "sdlc",
   "description": "An AI-native SDLC for Claude Code: tiered issues, one design document with a fresh-context review for risky work, red tests first, and code review before ship",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "repository": "https://github.com/kcholi/agentic-sdlc",
   "author": {
     "name": "Itamar Kcholi"

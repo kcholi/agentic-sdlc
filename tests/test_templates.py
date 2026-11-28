@@ -100,3 +100,15 @@ def test_file_only_with_a_number_or_nothing():
     assert "`--file-only` with a number: the issue already exists" in text
     assert "stops without starting it" in text
     assert "`--file-only` alone: ask what the idea is, then go on file-only" in text
+
+
+def test_init_offers_the_ticket_check_without_overwriting():
+    text = (ROOT / "skills" / "init" / "SKILL.md").read_text()
+    assert "sdlc ci-workflow" in text
+    assert ".github/workflows/sdlc-ticket.yml" in text
+    assert "CI ticket check" in text
+    # The exempt-branches question is asked when the CI check is chosen, whatever require_ticket is.
+    assert re.search(r"question 6.{0,200}CI ticket check", text, re.IGNORECASE | re.DOTALL)
+    # A refresh offers it when the file is missing.
+    assert re.search(r"refresh.{0,300}sdlc-ticket\.yml.{0,40}missing", text, re.IGNORECASE | re.DOTALL)
+    assert re.search(r"sdlc-ticket\.yml.{0,80}only if (that|the) file doesn't exist", text, re.DOTALL)

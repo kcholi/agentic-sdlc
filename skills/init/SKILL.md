@@ -36,7 +36,8 @@ One question each, with what you found as the recommended answer:
 3. The paths that raise a ticket to tier 2 (others depend on them: schemas, stored formats, public interfaces), and whether the same paths must be marked breaking in commits.
 4. The protected paths, if you found candidates.
 5. Whether to require every branch to start from a ticket (default no). Say what this does: a branch has a ticket when its name begins with a ticket id, then `-` or the end of the name (`11-fix-wheels`). When the rule is on, a source edit on any other branch, `main` included, is refused by the edit gate, and so is a push of such a branch, unless the branch is listed as exempt. The settings file `.claude/sdlc.yaml` is under the same gate, so on a branch with no ticket it can be edited only after the author runs `/sdlc:bypass`. Every place that uses the file must have the updated plugin, because an older plugin rejects the two new keys. The answers are written to `.claude/sdlc.yaml`.
-6. Only if the answer to 5 is yes: which branches need no ticket (default none), as globs on the whole branch name. `*` stays inside one `/` and `**` crosses it, so `release/*` does not cover `release/1.2/rc` but `release/**` does. `main` is refused for source edits and for pushes unless it is listed. Recommend `sdlc-init` as the first choice, because it is the branch this setup works on and a push of a branch with no ticket is refused while the rule is on (`/sdlc:bypass` does not cover a push).
+6. Whether to add the CI ticket check (default yes). Say what it does: a workflow, `.github/workflows/sdlc-ticket.yml`, that fails a PR unless its branch starts with an open issue's number, that issue has a tier label, and the PR's description closes it (`Closes #N`, or another of GitHub's closing keywords). It re-runs when the PR is edited, not when the issue's labels change, so after labelling an issue the author re-runs the job. It pins the plugin's version and checks out the plugin's repo, which must be public, or the project adds a read-only `SDLC_PLUGIN_TOKEN` secret. It applies whatever the answer to 5.
+7. Only if the answer to 5 is yes, or to question 6 (the CI ticket check) is yes: which branches need no ticket (default none), as globs on the whole branch name. `*` stays inside one `/` and `**` crosses it, so `release/*` does not cover `release/1.2/rc` but `release/**` does. `main` is refused for source edits and for pushes unless it is listed. Recommend `sdlc-init` as the first choice, because it is the branch this setup works on and a push of a branch with no ticket is refused while the rule is on (`/sdlc:bypass` does not cover a push). The CI ticket check honours the same list, so without `sdlc-init` in it, the setup PR fails its own check.
 
 Don't ask about anything else. The defaults hold for the rest.
 
@@ -57,6 +58,10 @@ If that prints an error, fix the file and run it again.
 ```sh
 sdlc labels ensure
 ```
+
+If the author chose the CI ticket check (question 6), run `sdlc ci-workflow` and write its output to `.github/workflows/sdlc-ticket.yml`, only if that file doesn't exist.
+
+On a refresh, which skips step 3: if `.github/workflows/sdlc-ticket.yml` is missing, ask question 6 now. On a yes, write the file as above, and if `exempt_branches` is empty, ask question 7 too and set it in step 7.
 
 Then copy these, each only if the project doesn't have one:
 
@@ -93,7 +98,7 @@ In `REVIEW.md`, fill in two parts from what you know of the repo, and show them 
 
 ## 7. Turn on the ticket rule
 
-If the author answered yes to question 5, set `require_ticket: true` in `.claude/sdlc.yaml` and set `exempt_branches` to their answer to question 6. Do this as the last edit of the run, after every other file is written.
+If question 7 was answered, set `exempt_branches` in `.claude/sdlc.yaml` to the answer. If the author answered yes to question 5, also set `require_ticket: true`. With `require_ticket` false, `exempt_branches` only affects the CI ticket check. Do this as the last edit of the run, after every other file is written.
 
 ## 8. Report
 
@@ -102,5 +107,6 @@ Tell the author:
 - what was written, as a short list of files;
 - if the ticket rule is on: that the answers are written to `.claude/sdlc.yaml`, and that the first push of `sdlc-init` is refused unless it is listed in `exempt_branches`;
 - anything that was skipped because it existed;
+- if the CI ticket check was added: the file, and that it pins this plugin's version. After the plugin updates, delete `.github/workflows/sdlc-ticket.yml` and run `sdlc ci-workflow` again;
 - that CI can run the same commit-message check (`sdlc commit-check --range <base>..<head> --branch <branch>`), which needs the plugin's repo checked out in the workflow. Offer to add that step; don't add it unasked.
 - the next step: commit these files with `chore: set up the sdlc plugin`, open the PR, and after it merges start the first piece of work with `/sdlc:triage`.
