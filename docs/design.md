@@ -131,6 +131,8 @@ All are namespaced `sdlc:`. Each decision point asks the author with the questio
 - the folder with `status.yaml`;
 - a draft PR that links the issue.
 
+With `--file-only`, or when the author chooses "file it, don't start", it only creates the issue, after `sdlc issue search` has looked for an open issue that already covers the idea. It makes no branch, folder or PR, and doesn't change the checkout.
+
 **`design`** writes `design.md` from the issue and the code in one go, from the template. The issue is the intent, so the document links it and doesn't restate it.
 
 A choice the repo can't settle is written as `[NEEDS DECISION]` and put to the author. `sdlc accept` refuses the document while one is left outside code. At T2 the skill then runs the reviewer (see Design review). It asks for acceptance once.

@@ -73,3 +73,30 @@ def test_the_old_skills_are_gone():
     assert "design" in SKILLS
     assert "brainstorm" not in SKILLS
     assert "grill" not in SKILLS
+
+
+def triage_text() -> str:
+    return " ".join((ROOT / "skills" / "triage" / "SKILL.md").read_text().split())
+
+
+def test_triage_can_file_an_issue_without_starting_it():
+    text = triage_text()
+    front = (ROOT / "skills" / "triage" / "SKILL.md").read_text().split("---")[1]
+    assert "--file-only" in re.search(r"^argument-hint: .*$", front, re.MULTILINE).group(0)
+    assert re.search(r"^description: .*file an issue without starting it", front, re.MULTILINE)
+    for rule in [
+        "**File it, don't start**",
+        "sdlc issue search",
+        "names it",
+        "Create nothing unless the author says",
+        "and stop. The skill runs no other command: no `git`, no `sdlc start`, no `sdlc pr`, no `sdlc labels`",
+    ]:
+        assert rule in text, rule
+    assert text.index("sdlc issue search") < text.index("Show the draft")
+
+
+def test_file_only_with_a_number_or_nothing():
+    text = triage_text()
+    assert "`--file-only` with a number: the issue already exists" in text
+    assert "stops without starting it" in text
+    assert "`--file-only` alone: ask what the idea is, then go on file-only" in text
