@@ -1,0 +1,12 @@
+issue: "14"
+slug: ci-ticket-check
+tier: 2
+tier_reasons: ["blast 3: a new surface other projects' CI calls (workflow template, sdlc subcommand, init offer)", "newness 2: new behaviour inside the existing require_ticket and tier-label design", "reversibility 3: projects copy the workflow and depend on the command's name and output"]
+scores: [3, 2, 3]
+autopilot: false
+stage: design
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
