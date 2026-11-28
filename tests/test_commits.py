@@ -953,3 +953,27 @@ def test_pre_push_to_a_non_branch_ref_keeps_the_branchs_ticket(repo: Path):
     result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/for/main"))
     assert result.returncode == 1
     assert commits.WRONG_TICKET in result.stderr
+
+
+@pytest.mark.parametrize("base", ["main", "master"])
+def test_pre_push_to_a_base_is_shared_even_when_the_pattern_matches_its_name(repo: Path, base: str):
+    settings(repo, "ticket_pattern: '[a-z]+'\n")
+    head = branch_with_commit(repo, "abc-x", "feat: other\n\nRefs: xyz")
+    result = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/abc-x", head, f"refs/heads/{base}"))
+    assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_from_the_environment_to_a_shared_branch_judges_no_footer(repo: Path):
+    base = git(repo, "rev-parse", "main")
+    head = branch_with_commit(repo, "34-x", "feat: other\n\nRefs: #12")
+    result = sdlc("pre-push", cwd=repo, env=tool_env("refs/heads/34-x", "refs/heads/release", head, base))
+    assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_of_commits_already_pushed_under_a_shared_name_does_not_judge_them_again(repo: Path):
+    """The known cost of #45's D1: once pushed as `wip`, the commits count as known to the remote."""
+    head = branch_with_commit(repo, "34-x", "feat: other\n\nRefs: #12")
+    assert sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/wip")).returncode == 0
+    remote(repo, "wip", head)
+    again = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/34-x"))
+    assert again.returncode == 0, again.stderr
