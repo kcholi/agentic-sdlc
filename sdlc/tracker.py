@@ -45,6 +45,8 @@ def _issue(raw: Any) -> Issue:
         raise TypeError("an issue is not an object")
     if not isinstance(raw["state"], str):
         raise TypeError("`state` is not text")
+    if not isinstance(raw["title"], str):
+        raise TypeError("`title` is not text")
     return Issue(
         id=str(raw["number"]),
         title=raw["title"],

@@ -247,3 +247,16 @@ def test_issue_view_takes_one_id(gh, repo: Path, ids):
     one = run_sdlc("issue", "view", "34", cwd=repo)
     assert one.returncode == 0, one.stderr
     assert "title: Build mode" in one.stdout
+
+
+def test_issue_create_needs_a_title(gh, repo: Path):
+    ran = run_sdlc("issue", "create", "--body", "Four parts.", cwd=repo)
+    assert ran.returncode == 1
+    assert "`issue create` needs `--title`" in ran.stderr
+    assert gh() == []
+
+
+def test_a_search_hit_without_a_text_title_is_a_tracker_error(gh, tmp_path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_SEARCH", '[{"number": 42, "title": null, "state": "OPEN", "labels": []}]')
+    with pytest.raises(tracker.TrackerError, match="title"):
+        tracker.get(cfg(), tmp_path).search_issues("triage")

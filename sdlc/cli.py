@@ -316,11 +316,13 @@ def cmd_issue(args: argparse.Namespace) -> int:
         raise UsageError("give the words to search the open issues for")
     if args.action == "view" and len(args.terms) != 1:
         raise UsageError("`issue view` takes one issue id")
+    if args.action == "create" and args.terms:
+        raise UsageError("`issue create` takes `--title` and `--body`, not words")
+    if args.action == "create" and not args.title:
+        raise UsageError("`issue create` needs `--title`")
     root = _root()
     remote = tracker.get(config.load(root), root)
     if args.action == "create":
-        if args.terms:
-            raise UsageError("`issue create` takes `--title` and `--body`, not words")
         print(remote.create_issue(args.title, args.body or ""))
         return 0
     if args.action == "search":
