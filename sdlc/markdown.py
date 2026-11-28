@@ -13,8 +13,10 @@ cross a line break, and maps what is hidden back to the lines.
 
 from __future__ import annotations
 
+import bisect
 import re
 import string
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 _TAB = 4
@@ -27,6 +29,22 @@ _DELIMITER = re.compile(r" {0,3}\|? *:?-+:? *(?:\| *:?-+:? *)*\|? *$")
 _COMMENT = re.compile(r" {0,3}<!--")
 _QUOTE = re.compile(r" {0,3}>")
 _PUNCTUATION = frozenset(string.punctuation)
+_LINE_BREAK = re.compile(r"\r\n|\r|\n")  # GitHub's line breaks, not every one that `str.splitlines` knows
+_WHITESPACE = " \t"  # CommonMark's, not every space that `str.strip` knows
+_CELL = re.compile(r"(?<!\\)\|")
+_BACKTICKS = re.compile(r"`+")
+_ATTRIBUTE = r"""\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?"""
+# An HTML tag or an autolink, which comes before a code span that starts inside it.
+_TAG_OR_LINK = re.compile(
+    rf"<[A-Za-z][A-Za-z0-9-]*(?:{_ATTRIBUTE})*\s*/?>"
+    r"|</[A-Za-z][A-Za-z0-9-]*\s*>"
+    r"|<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^\s<>]*>"
+    r"|<[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*>"
+)
+# The other raw HTML forms, each to the text that ends it.
+_RAW_ENDS = (("<?", "?>"), ("<![CDATA[", "]]>"))
+_DECLARATION = re.compile(r"<![A-Za-z]")
 
 Interval = tuple[int, int]
 
@@ -62,7 +80,10 @@ def prose_lines(text: str) -> list[tuple[int, str]]:
 
 
 def _read(text: str) -> list[tuple[int, _Line]]:
-    lines = [_Line(raw) for raw in text.splitlines()]
+    raws = _LINE_BREAK.split(text)
+    if raws[-1] == "":
+        raws.pop()
+    lines = [_Line(raw) for raw in raws]
     _Blocks(lines).run()
     return [(number, line) for number, line in enumerate(lines, 1) if line.shown]
 
@@ -98,15 +119,25 @@ def _opens_fence(rest: str) -> tuple[str, int] | None:
 
 def _closes_fence(rest: str, fence: tuple[str, int]) -> bool:
     found = _FENCE.match(rest)
-    return (
-        bool(found) and found.group(1)[0] == fence[0] and len(found.group(1)) >= fence[1] and not found.group(2).strip()
-    )
+    return bool(found) and found.group(1)[0] == fence[0] and len(found.group(1)) >= fence[1] and _blank(found.group(2))
 
 
 def _can_interrupt(found: re.Match[str], rest: str) -> bool:
     """Whether a list item can interrupt a paragraph: a bullet, or an ordered item from 1, with content."""
     number = found.group(2)
-    return (number is None or int(number) == 1) and bool(rest[found.end() :].strip())
+    return (number is None or int(number) == 1) and not _blank(rest[found.end() :])
+
+
+def _blank(text: str) -> bool:
+    return not text.strip(_WHITESPACE)
+
+
+def _cells(row: str) -> int:
+    """How many cells a table row has, its outer pipes left out."""
+    row = row.strip(_WHITESPACE)
+    row = row[1:] if row.startswith("|") else row
+    row = row[:-1] if row.endswith("|") and not row.endswith("\\|") else row
+    return len(_CELL.split(row))
 
 
 def _interrupts(rest: str) -> bool:
@@ -125,6 +156,7 @@ class _Blocks:
     def __init__(self, lines: list[_Line]) -> None:
         self.lines = lines
         self.stack: list[int | None] = []  # None for a block quote, else a list item's content column
+        self.empty: set[int] = set()  # the list items, by depth, that have held only a blank line so far
         self.leaf: str | None = None  # "para", "fence", "code", "comment" or "table"
         self.depth = 0  # how many containers hold the leaf
         self.fence: tuple[str, int] = ("`", 3)
@@ -154,7 +186,7 @@ class _Blocks:
         s, at = _expand(line.raw)
         pos, matched = self._match(s)
         rest = s[pos:]
-        blank = not rest.strip()
+        blank = _blank(rest)
         line.start = at[pos]
         if matched == len(self.stack) and self._continues(index, line, s, at, pos, blank):
             return
@@ -163,13 +195,15 @@ class _Blocks:
                 self.unit.lines.append(index)  # a lazy line continues the paragraph
                 return
             del self.stack[matched:]
+            self.empty = {depth for depth in self.empty if depth < matched}
             if self.leaf is not None and self.depth > matched:
                 self._close()
         if self.leaf == "para" and self.unit is not None:
             if _SETEXT.match(rest):
                 self._one_line(index)
                 return
-            if "|" in rest and _DELIMITER.match(rest) and "|" in self.lines[self.unit.lines[-1]].raw:
+            above = self.lines[self.unit.lines[-1]].raw
+            if "|" in rest and "|" in above and _DELIMITER.match(rest) and _cells(rest) == _cells(above):
                 header = self.unit.lines.pop()
                 if not self.unit.lines:
                     self.units.remove(self.unit)
@@ -184,13 +218,17 @@ class _Blocks:
         pos = 0
         for matched, column in enumerate(self.stack):
             if column is None:
-                if not _QUOTE.match(s, pos) or _indent(s, pos) > 3:
+                if not _QUOTE.match(s, pos):
                     return pos, matched
                 pos += _indent(s, pos) + 1
                 pos += s[pos : pos + 1] == " "
-            elif s[pos:].strip():
+            elif _blank(s[pos:]):
+                if matched in self.empty:  # an item begins with at most one blank line
+                    return pos, matched
+            else:
                 if pos + _indent(s, pos) < column:
                     return pos, matched
+                self.empty.discard(matched)
                 pos = column
         return pos, len(self.stack)
 
@@ -236,7 +274,7 @@ class _Blocks:
         while True:
             rest = s[pos:]
             indent = _indent(s, pos)
-            if not rest.strip():
+            if _blank(rest):
                 if self.leaf == "para":
                     self._close()
                 return
@@ -262,7 +300,11 @@ class _Blocks:
                 self._close()
                 marker = pos + item.end()
                 spaces = _indent(s, marker)
-                column = marker + 1 if not s[marker:].strip() or spaces >= 5 else marker + spaces
+                empty = _blank(s[marker:])
+                column = marker + 1 if empty or spaces >= 5 else marker + spaces
+                self.empty.discard(len(self.stack))
+                if empty:
+                    self.empty.add(len(self.stack))
                 self.stack.append(column)
                 pos = min(column, len(s))
                 continue
@@ -322,10 +364,8 @@ class _Inline:
             return
         self.open = False
         line = self.lines[unit.lines[-1]]
-        tail = line.raw[unit.end :]
-        for start, end in _comments(tail):
-            line.comments.append((unit.end + start, unit.end + end))
-        cut = _unclosed(tail)
+        closed, cut = _raw_comments(line.raw[unit.end :])
+        line.comments += [(unit.end + start, unit.end + end) for start, end in closed]
         if cut is not None:
             line.comments.append((unit.end + cut, len(line.raw)))
             self.open = True
@@ -335,83 +375,119 @@ class _Inline:
         text = "\n".join(part for _, part in parts)
         code, comments = _spans(text)
         if self.open:
+            # Everything up to the first comment's `-->` is hidden; the spans in it with it.
             cut = comments[0][1] if comments else len(text)
             self.open = not comments
-            comments = [(0, cut), *comments]
-        offset = 0
-        for line, part in parts:
-            for start, end in comments:
-                _clip(line.comments, line.start, offset, len(part), start, end)
-            for start, end in code:
-                _clip(line.code, line.start, offset, len(part), start, end)
-            offset += len(part) + 1
+            comments = [(0, cut), *(span for span in comments if span[0] >= cut)]
+            code = [span for span in code if span[0] >= cut]
+        _place(comments, parts, lambda line: line.comments)
+        _place(code, parts, lambda line: line.code)
 
 
-def _clip(out: list[Interval], base: int, offset: int, size: int, start: int, end: int) -> None:
-    """Add the part of [start, end) that falls in the line at `offset`, as an interval of its raw text."""
-    low, high = max(start, offset), min(end, offset + size)
-    if low < high:
-        out.append((base + low - offset, base + high - offset))
+def _place(spans: list[Interval], parts: list[tuple[_Line, str]], into: Callable[[_Line], list[Interval]]) -> None:
+    """Add each part of the spans, which are in order and don't overlap, to the line it falls in."""
+    first, offset = 0, 0
+    for line, part in parts:
+        end = offset + len(part)
+        while first < len(spans) and spans[first][1] <= offset:
+            first += 1
+        k = first
+        while k < len(spans) and spans[k][0] < end:
+            low, high = max(spans[k][0], offset), min(spans[k][1], end)
+            if low < high:
+                into(line).append((line.start + low - offset, line.start + high - offset))
+            k += 1
+        offset = end + 1
+
+
+class _Next:
+    """`str.find` for a scan that only moves forward: a search reuses the last answer while it holds,
+    so text with many unclosed openers is still read in linear time."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.last: dict[str, tuple[int, int]] = {}
+
+    def find(self, sub: str, start: int) -> int:
+        known = self.last.get(sub)
+        if known is not None and known[0] <= start and (known[1] < 0 or start <= known[1]):
+            return known[1]
+        found = self.text.find(sub, start)
+        self.last[sub] = (start, found)
+        return found
 
 
 def _spans(text: str) -> tuple[list[Interval], list[Interval]]:
-    """The code spans and the HTML comments, whichever starts first winning."""
+    """The code spans and the HTML comments. Of those, raw HTML and autolinks, whichever starts first wins."""
     code: list[Interval] = []
     comments: list[Interval] = []
+    runs: dict[int, list[int]] = {}  # where each backtick run starts, by its length
+    for run in _BACKTICKS.finditer(text):
+        runs.setdefault(run.end() - run.start(), []).append(run.start())
+    find = _Next(text).find
     i = 0
     while i < len(text):
         char = text[i]
         if char == "\\" and i + 1 < len(text) and text[i + 1] in _PUNCTUATION:
             i += 2
         elif char == "`":
-            run = i
-            while run < len(text) and text[run] == "`":
-                run += 1
-            closer = re.compile(rf"(?<!`)`{{{run - i}}}(?!`)").search(text, run)
-            if closer:
-                code.append((i, closer.end()))
-                i = closer.end()
+            end = i
+            while end < len(text) and text[end] == "`":
+                end += 1
+            starts = runs.get(end - i, [])
+            k = bisect.bisect_left(starts, end)
+            if k < len(starts):
+                closed = starts[k] + (end - i)  # the closing run is as long as the opening one
+                code.append((i, closed))
+                i = closed
             else:
-                i = run
-        elif text.startswith("<!--", i) and (end := _comment_end(text, i)) is not None:
-            comments.append((i, end))
-            i = end
+                i = end
+        elif char == "<":
+            if text.startswith("<!--", i) and (end := _comment_end(text, i, find)) is not None:
+                comments.append((i, end))
+                i = end
+            else:
+                i = _raw_end(text, i, find)
         else:
             i += 1
     return code, comments
 
 
-def _comment_end(text: str, start: int) -> int | None:
+def _raw_end(text: str, start: int, find: Callable[[str, int], int]) -> int:
+    """Where the raw HTML or autolink at `start` ends, or the next character when there is none."""
+    found = _TAG_OR_LINK.match(text, start)
+    if found:
+        return found.end()
+    for opener, closer in _RAW_ENDS:
+        if text.startswith(opener, start):
+            end = find(closer, start + len(opener))
+            return start + 1 if end < 0 else end + len(closer)
+    if _DECLARATION.match(text, start):
+        end = find(">", start)
+        return start + 1 if end < 0 else end + 1
+    return start + 1
+
+
+def _comment_end(text: str, start: int, find: Callable[[str, int], int] | None = None) -> int | None:
     """Where an HTML comment at `start` ends: `<!-->`, `<!--->`, or `<!--` up to the next `-->`."""
     for whole in ("<!-->", "<!--->"):
         if text.startswith(whole, start):
             return start + len(whole)
-    end = text.find("-->", start + 4)
+    end = (find or text.find)("-->", start + 4)
     return None if end < 0 else end + 3
 
 
-def _comments(raw: str) -> list[Interval]:
-    """The closed comments in raw HTML, where code spans are not code."""
+def _raw_comments(raw: str) -> tuple[list[Interval], int | None]:
+    """The closed comments in raw HTML, where code spans are not code, and where an unclosed one starts."""
     out = []
     i = raw.find("<!--")
     while i >= 0:
         end = _comment_end(raw, i)
         if end is None:
-            break
+            return out, i
         out.append((i, end))
         i = raw.find("<!--", end)
-    return out
-
-
-def _unclosed(raw: str) -> int | None:
-    """Where an unclosed `<!--` starts in raw HTML, if one does."""
-    i = raw.find("<!--")
-    while i >= 0:
-        end = _comment_end(raw, i)
-        if end is None:
-            return i
-        i = raw.find("<!--", end)
-    return None
+    return out, None
 
 
 def _cut(raw: str, hidden: list[Interval]) -> str:

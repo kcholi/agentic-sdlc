@@ -330,3 +330,101 @@ def test_the_reader_never_raises(text):
 
     assert isinstance(markdown.source_lines(text), list)
     assert isinstance(markdown.prose_lines(text), list)
+
+
+# Found by the code review of #67, each checked against GitHub's renderer.
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("```\nx\n``` \nCloses #14\n```", False),
+        ("Run `x\n \nCloses #14` now", False),
+        ("- Closes #14", True),
+    ],
+)
+def test_only_spaces_and_tabs_are_whitespace(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("`a ## h Closes #14`", False),
+        ("`a\x0c## h\x0cCloses #14`", False),
+        ("Run `x\r\nCloses #14` now", False),
+        ("Run `x\rCloses #14` now", False),
+    ],
+)
+def test_lines_break_only_at_cr_and_lf(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+def test_line_numbers_count_only_cr_and_lf():
+    from sdlc import markdown
+
+    assert [number for number, _ in markdown.prose_lines("a\x0cb\nc\r\nd\re\n")] == [1, 2, 3, 4]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("See <https://x.y/`a> Closes #14 `z` here", True),
+        ('<a title="`"> Closes #14 `x`', True),
+        ("Mail <a`b@x.y> Closes #14 `z`", True),
+        ("</a `> Closes #14 `", False),
+        ("<? ` ?> Closes #14 `x`", True),
+        ("<!DOCTYPE ` > Closes #14 `x`", True),
+        ("<![CDATA[ ` ]]> Closes #14 `x`", True),
+        ("`<https://x.y/` Closes #14 `>`", True),
+    ],
+)
+def test_an_autolink_or_html_tag_comes_before_a_code_span(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("a | b\n|-|\nRun `x\nCloses #14` now", False),
+        ("a | b\n|-|-|\nRun `x\nCloses #14` now", True),
+        ("| a | b |\n| - | - |\n| `x | y |\n| Closes #14` | z |", True),
+    ],
+)
+def test_a_table_needs_as_many_cells_as_its_header(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("-\n\n    Closes #14", False),
+        ("-\n\n  Closes #14", True),
+        ("-\n  a\n\n      Closes #14", False),
+        ("-\n  a\n\n  Closes #14", True),
+        ("- a\n  -\n\n      Closes #14", False),
+    ],
+)
+def test_an_empty_item_ends_at_a_blank_line(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "".join("`" * n + "x" for n in range(1, 1500)),
+        "<!-- " * 200_000,
+        "<? " * 200_000,
+        "<!A " * 200_000,
+        "<![CDATA[ " * 100_000,
+        "`a`\n" * 100_000,
+    ],
+)
+def test_the_reader_takes_linear_time(text):
+    import time
+
+    from sdlc import markdown
+
+    start = time.monotonic()
+    markdown.prose_lines(text)
+    assert time.monotonic() - start < 5
