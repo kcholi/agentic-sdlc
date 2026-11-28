@@ -21,9 +21,11 @@ Non-goals:
 ```python
 # sdlc/markdown.py: Markdown as GitHub shows it, read with the standard library only.
 
+
 def source_lines(text: str) -> list[tuple[int, str]]:
     """Each line outside code blocks and HTML comment blocks, numbered from 1. The text is as
     written, including any `>` or list marker, with code spans kept and HTML comments removed."""
+
 
 def prose_lines(text: str) -> list[tuple[int, str]]:
     """The same lines with their code spans removed as well."""
