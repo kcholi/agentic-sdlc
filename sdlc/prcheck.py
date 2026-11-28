@@ -25,7 +25,7 @@ def closes(body: str, ticket: str) -> bool:
     Code and HTML comments don't count, as GitHub doesn't read them. The prose is found by the same
     reader that `sdlc accept` uses for a design's open decisions: fences, comment blocks and code spans.
     """
-    pattern = re.compile(rf"(?<![\w/`]){_KEYWORDS}:?[ \t]+#{re.escape(ticket)}(?!\d)", re.IGNORECASE)
+    pattern = re.compile(rf"(?<![\w/]){_KEYWORDS}:?[ \t]+#{re.escape(ticket)}(?!\d)", re.IGNORECASE)
     return any(pattern.search(line) for _, line in accept._prose_lines(body))
 
 

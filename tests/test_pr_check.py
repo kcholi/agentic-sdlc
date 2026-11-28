@@ -239,3 +239,7 @@ def test_a_branch_with_leading_zeros_passes_through_the_tracker(gh, repo, monkey
     assert run(repo, monkeypatch, "034-build-mode", "Closes #34") == 0
     assert "#34 is open" in capsys.readouterr().out
     assert gh()[0][:3] == ["issue", "view", "034"]
+
+
+def test_an_unmatched_backtick_before_the_keyword_does_not_hide_it():
+    assert prcheck.closes("a `Closes #14", "14") is True
