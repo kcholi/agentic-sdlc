@@ -149,3 +149,101 @@ def test_a_label_edit_that_fails_for_another_reason_is_not_retried(gh, tmp_path:
     with pytest.raises(tracker.TrackerError, match="403"):
         tracker.get(cfg(), tmp_path).set_labels("34", tier=2, stage="design")
     assert not [call for call in gh() if call[:2] == ["label", "create"]]
+
+
+HITS = (
+    '[{"number": 42, "title": "Triage: file an issue without starting it", "body": "b", "state": "OPEN",'
+    ' "labels": [{"name": "tier:2"}]},'
+    ' {"number": 12, "title": "Capture an idea", "body": "", "state": "OPEN", "labels": []}]'
+)
+
+
+def run_sdlc(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(SDLC), *args], cwd=cwd, capture_output=True, text=True)
+
+
+def test_searching_lists_the_open_issues_that_match(gh, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_SEARCH", HITS)
+    hits = tracker.get(cfg(), tmp_path).search_issues("triage file")
+    assert gh()[0] == [
+        "issue", "list", "--state", "open", "--search", "triage file",
+        "--json", "number,title,body,state,labels", "--limit", "10",
+    ]  # fmt: skip
+    assert [(hit.id, hit.title) for hit in hits] == [
+        ("42", "Triage: file an issue without starting it"),
+        ("12", "Capture an idea"),
+    ]
+    assert hits[0].labels == ["tier:2"]
+
+
+@pytest.mark.parametrize("reply", ["not json", "{}", "null", '[{"title": "no number"}]', "[1]"])
+def test_an_unreadable_search_reply_is_a_tracker_error(gh, tmp_path, monkeypatch, reply):
+    monkeypatch.setenv("FAKE_GH_SEARCH", reply)
+    with pytest.raises(tracker.TrackerError, match="`gh issue list`.*can't be read"):
+        tracker.get(cfg(), tmp_path).search_issues("triage")
+
+
+def test_a_failing_search_is_an_error_with_its_message(gh, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_FAIL", "1")
+    with pytest.raises(tracker.TrackerError, match="could not reach github.com"):
+        tracker.get(cfg(), tmp_path).search_issues("triage")
+
+
+def test_issue_search_prints_each_hit(gh, repo: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_SEARCH", HITS)
+    ran = run_sdlc("issue", "search", "triage", "file", cwd=repo)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.splitlines() == ["#42 Triage: file an issue without starting it", "#12 Capture an idea"]
+    assert gh()[0][gh()[0].index("--search") + 1] == "triage file"
+
+
+def test_issue_search_with_no_hit_says_so(gh, repo: Path):
+    ran = run_sdlc("issue", "search", "nothing", "like", "it", cwd=repo)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stdout.strip() == "no open issue matches"
+
+
+def test_issue_search_needs_words(gh, repo: Path):
+    ran = run_sdlc("issue", "search", cwd=repo)
+    assert ran.returncode == 1
+    assert "give the words to search the open issues for" in ran.stderr
+    assert gh() == []
+
+
+def checkout(repo: Path) -> tuple[str, ...]:
+    return (
+        git(repo, "branch", "--show-current"),
+        git(repo, "rev-parse", "HEAD"),
+        git(repo, "status", "--porcelain", "--untracked-files=all"),
+        git(repo, "worktree", "list", "--porcelain"),
+    )
+
+
+@pytest.mark.parametrize("branch", ["main", "51-other-work"])
+def test_the_issue_commands_leave_the_checkout_alone(gh, repo: Path, monkeypatch, branch):
+    monkeypatch.setenv("FAKE_GH_SEARCH", HITS)
+    if branch != "main":
+        git(repo, "switch", "-q", "-c", branch)
+    (repo / "README.md").write_text("changed\n")
+    (repo / "new.txt").write_text("untracked\n")
+    git(repo, "add", "new.txt")
+    (repo / "other.txt").write_text("untracked too\n")
+    before = checkout(repo)
+    for args in (
+        ("issue", "create", "--title", "An idea", "--body", "Four parts."),
+        ("issue", "view", "34"),
+        ("issue", "search", "an", "idea"),
+    ):
+        ran = run_sdlc(*args, cwd=repo)
+        assert ran.returncode == 0, (args, ran.stderr)
+        assert checkout(repo) == before, args
+
+
+@pytest.mark.parametrize("ids", [(), ("34", "35")])
+def test_issue_view_takes_one_id(gh, repo: Path, ids):
+    ran = run_sdlc("issue", "view", *ids, cwd=repo)
+    assert ran.returncode == 1
+    assert "`issue view` takes one issue id" in ran.stderr
+    one = run_sdlc("issue", "view", "34", cwd=repo)
+    assert one.returncode == 0, one.stderr
+    assert "title: Build mode" in one.stdout
