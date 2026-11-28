@@ -5,21 +5,15 @@ The commit is found later by its `Accepted:` footer, whatever SHA a rebase has g
 
 from __future__ import annotations
 
-import re
 import subprocess
 from pathlib import Path
 from typing import Any
 
-from sdlc import commits, status, tiers
+from sdlc import commits, markdown, status, tiers
 
 MARKER = "[NEEDS DECISION]"
 REVIEW_HEADING = "## Review"
 REVIEWER_LINE = "Reviewer:"
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-_COMMENT_END = "-->"
-_CLOSED_COMMENT = re.compile(r"<!--.*?-->")
-_BLOCK_COMMENT = re.compile(r"^ {0,3}<!--")
-_CODE_SPAN = re.compile(r"(`+).*?\1")
 
 
 class AcceptError(RuntimeError):
@@ -47,75 +41,15 @@ def _commit(root: Path, folder: Path, names: list[str], message: str, ticket: st
     _git(root, "commit", "-q", "-m", commits.add_refs(message, ticket), "--", *paths)
 
 
-def _opens_fence(line: str) -> str | None:
-    """The fence a line opens, as CommonMark reads it: up to three spaces of indent, and a
-    backtick fence's info string holds no backtick."""
-    found = _FENCE.match(line)
-    if not found:
-        return None
-    fence = found.group(1)
-    if fence[0] == "`" and "`" in line[found.end() :]:
-        return None
-    return fence
-
-
-def _closes_fence(line: str, fence: str) -> bool:
-    found = _FENCE.match(line)
-    return (
-        bool(found)
-        and found.group(1)[0] == fence[0]
-        and len(found.group(1)) >= len(fence)
-        and not line.strip(f"{fence[0]} \t")
-    )
-
-
-def source_lines(text: str) -> list[tuple[int, str]]:
-    """Each line outside fenced code and comment blocks, numbered from 1, with its inline code.
-
-    A fence closes only on the same character, at least as long, as the one that opened it.
-    Code spans are removed before comments, so a `<!--` in code opens nothing. A comment that
-    spans lines starts only at the start of a line; an unclosed `<!--` inside a line is text.
-    """
-    out: list[tuple[int, str]] = []
-    fence: str | None = None
-    commented = False
-    for number, line in enumerate(text.splitlines(), 1):
-        if fence is not None:
-            if _closes_fence(line, fence):
-                fence = None
-            continue
-        if commented:
-            end = line.find(_COMMENT_END)
-            if end < 0:
-                continue
-            commented, line = False, line[end + len(_COMMENT_END) :]
-        elif _opens_fence(line):
-            fence = _opens_fence(line)
-            continue
-        if _BLOCK_COMMENT.match(_without_code(line)):
-            commented, line = True, ""
-        out.append((number, line))
-    return out
-
-
-def _without_code(line: str) -> str:
-    return _CLOSED_COMMENT.sub("", _CODE_SPAN.sub("", line))
-
-
-def _prose_lines(text: str) -> list[tuple[int, str]]:
-    """The source lines without their inline code and HTML comments."""
-    return [(number, _without_code(line)) for number, line in source_lines(text)]
-
-
 def open_decisions(text: str) -> list[int]:
     """The line numbers that still hold the open-decision marker outside code."""
-    return [number for number, line in _prose_lines(text) if MARKER in line]
+    return [number for number, line in markdown.prose_lines(text) if MARKER in line]
 
 
 def has_review(text: str) -> bool:
     """Whether a `## Review` section holds a line that starts `Reviewer:`."""
     inside = False
-    for _, line in _prose_lines(text):
+    for _, line in markdown.prose_lines(text):
         if line.startswith("## "):
             inside = line.strip() == REVIEW_HEADING
         elif inside and line.strip().startswith(REVIEWER_LINE):

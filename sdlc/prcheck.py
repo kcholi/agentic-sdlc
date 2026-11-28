@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sdlc import accept, paths, tracker
+from sdlc import markdown, paths, tracker
 
 # GitHub's closing keywords, as whole words, an optional colon, then the short `#N` form.
 _KEYWORDS = r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)"
@@ -23,10 +23,10 @@ def closes(body: str, ticket: str) -> bool:
     """Whether a line of the description closes `#<ticket>` with one of GitHub's keywords.
 
     Code and HTML comments don't count, as GitHub doesn't read them. The prose is found by the same
-    reader that `sdlc accept` uses for a design's open decisions: fences, comment blocks and code spans.
+    reader that `sdlc accept` uses for a design's open decisions, in `sdlc.markdown`.
     """
     pattern = re.compile(rf"(?<![\w/]){_KEYWORDS}:?[ \t]+#{re.escape(ticket)}(?!\d)", re.IGNORECASE)
-    return any(pattern.search(line) for _, line in accept._prose_lines(body))
+    return any(pattern.search(line) for _, line in markdown.prose_lines(body))
 
 
 def problems(cfg: dict[str, Any], branch: str, body: str, issue: tracker.Issue | None, ticket: str | None) -> list[str]:

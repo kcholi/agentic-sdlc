@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from sdlc import accept, paths, status
+from sdlc import accept, markdown, paths, status
 
 NAME = "autopilot"
 _HEADING = re.compile(r"^ {0,3}(#{1,6})(?:\s+(.*))?$")
@@ -87,7 +87,7 @@ def files(text: str) -> tuple[list[str], list[str]]:
     They are read twice, and both must be certain: once with the lines in comments and code fences,
     so nothing is hidden from this, and once without, so a hidden entry can't stand in for a real one.
     """
-    visible = [line for _, line in accept.source_lines(text)]
+    visible = [line for _, line in markdown.source_lines(text)]
     every, problems = _read(text.splitlines())
     shown, more = _read(visible)
     return list(dict.fromkeys(every + shown)), list(dict.fromkeys(problems + more))
