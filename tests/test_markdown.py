@@ -370,12 +370,19 @@ def test_line_numbers_count_only_cr_and_lf():
     ("text", "shown"),
     [
         ("See <https://x.y/`a> Closes #14 `z` here", True),
-        ('<a title="`"> Closes #14 `x`', True),
+        ("x <https://x\u00a0`y> Closes #14 `z`", True),
+        ('x <a title="`"> Closes #14 `y`', True),
+        ('x <a\nb="`"> Closes #14 `', True),
+        ('x <a b\x0cc="`"> Closes #14 `', True),
+        ('x <a b\u00a0c="`"> Closes #14 `', False),
         ("Mail <a`b@x.y> Closes #14 `z`", True),
-        ("</a `> Closes #14 `", False),
-        ("<? ` ?> Closes #14 `x`", True),
-        ("<!DOCTYPE ` > Closes #14 `x`", True),
-        ("<![CDATA[ ` ]]> Closes #14 `x`", True),
+        ("x </a `> Closes #14 `", False),
+        ("x <? ` ?> Closes #14 `y`", True),
+        ("x <!DOCTYPE ` > Closes #14 `y`", True),
+        ("x <!A ` > Closes #14 `y`", True),
+        ("x <!A> ` Closes #14 `y`", False),
+        ("x <!a ` > Closes #14 `y`", False),
+        ("x <![CDATA[ ` ]]> Closes #14 `y`", True),
         ("`<https://x.y/` Closes #14 `>`", True),
     ],
 )
@@ -389,6 +396,8 @@ def test_an_autolink_or_html_tag_comes_before_a_code_span(text, shown):
         ("a | b\n|-|\nRun `x\nCloses #14` now", False),
         ("a | b\n|-|-|\nRun `x\nCloses #14` now", True),
         ("| a | b |\n| - | - |\n| `x | y |\n| Closes #14` | z |", True),
+        ("> | a | b |\n> |---|---|\n> | `x | y |\n> | Closes #14` | z |", True),
+        ("- | a | b |\n  |---|---|\n  | `x | y |\n  | Closes #14` | z |", True),
     ],
 )
 def test_a_table_needs_as_many_cells_as_its_header(text, shown):
@@ -410,21 +419,31 @@ def test_an_empty_item_ends_at_a_blank_line(text, shown):
 
 
 @pytest.mark.parametrize(
-    "text",
+    "make",
     [
-        "".join("`" * n + "x" for n in range(1, 1500)),
-        "<!-- " * 200_000,
-        "<? " * 200_000,
-        "<!A " * 200_000,
-        "<![CDATA[ " * 100_000,
-        "`a`\n" * 100_000,
+        lambda n: "".join("`" * k + "x" for k in range(1, n // 100)),
+        lambda n: "a " + "<!-- " * n,
+        lambda n: "a " + "<? " * n,
+        lambda n: "a " + "<!A " * n,
+        lambda n: "a " + "<![CDATA[ " * n,
+        lambda n: "`a`\n" * n,
+        lambda n: "> `a\n" * n,
     ],
 )
-def test_the_reader_takes_linear_time(text):
+def test_the_reader_takes_linear_time(make):
+    """Four times the text takes well under sixteen times as long, as it would if the reader were quadratic."""
     import time
 
     from sdlc import markdown
 
-    start = time.monotonic()
-    markdown.prose_lines(text)
-    assert time.monotonic() - start < 5
+    def took(n: int) -> float:
+        text = make(n)
+        best = float("inf")
+        for _ in range(2):
+            start = time.perf_counter()
+            markdown.prose_lines(text)
+            best = min(best, time.perf_counter() - start)
+        return best
+
+    small, large = took(20_000), took(80_000)
+    assert large < 8 * small + 0.05

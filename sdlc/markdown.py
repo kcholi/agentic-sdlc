@@ -33,18 +33,22 @@ _LINE_BREAK = re.compile(r"\r\n|\r|\n")  # GitHub's line breaks, not every one t
 _WHITESPACE = " \t"  # CommonMark's, not every space that `str.strip` knows
 _CELL = re.compile(r"(?<!\\)\|")
 _BACKTICKS = re.compile(r"`+")
-_ATTRIBUTE = r"""\s+[A-Za-z_:][A-Za-z0-9_.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?"""
+_SPACE = "[ \t\n\x0b\x0c\r]"  # whitespace inside raw HTML, as cmark-gfm reads it: ASCII only
+_ATTRIBUTE = (
+    rf"{_SPACE}+[A-Za-z_:][A-Za-z0-9_.:-]*"
+    rf"""(?:{_SPACE}*={_SPACE}*(?:[^ \t\n\x0b\x0c\r"'=<>`]+|'[^']*'|"[^"]*"))?"""
+)
 # An HTML tag or an autolink, which comes before a code span that starts inside it.
 _TAG_OR_LINK = re.compile(
-    rf"<[A-Za-z][A-Za-z0-9-]*(?:{_ATTRIBUTE})*\s*/?>"
-    r"|</[A-Za-z][A-Za-z0-9-]*\s*>"
-    r"|<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^\s<>]*>"
+    rf"<[A-Za-z][A-Za-z0-9-]*(?:{_ATTRIBUTE})*{_SPACE}*/?>"
+    rf"|</[A-Za-z][A-Za-z0-9-]*{_SPACE}*>"
+    r"|<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^ \t\n\x0b\x0c\r<>]*>"
     r"|<[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
     r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*>"
 )
-# The other raw HTML forms, each to the text that ends it.
+# The other raw HTML forms, each to the text that ends it. A declaration is upper case, then whitespace.
 _RAW_ENDS = (("<?", "?>"), ("<![CDATA[", "]]>"))
-_DECLARATION = re.compile(r"<![A-Za-z]")
+_DECLARATION = re.compile(rf"<![A-Z]+{_SPACE}")
 
 Interval = tuple[int, int]
 
@@ -79,13 +83,18 @@ def prose_lines(text: str) -> list[tuple[int, str]]:
     return [(number, _cut(line.raw, line.comments + line.code)) for number, line in _read(text)]
 
 
+def lines(text: str) -> list[str]:
+    """The text's lines, broken only where GitHub breaks them: at CR, LF and CR LF."""
+    out = _LINE_BREAK.split(text)
+    if out[-1] == "":
+        out.pop()
+    return out
+
+
 def _read(text: str) -> list[tuple[int, _Line]]:
-    raws = _LINE_BREAK.split(text)
-    if raws[-1] == "":
-        raws.pop()
-    lines = [_Line(raw) for raw in raws]
-    _Blocks(lines).run()
-    return [(number, line) for number, line in enumerate(lines, 1) if line.shown]
+    read = [_Line(raw) for raw in lines(text)]
+    _Blocks(read).run()
+    return [(number, line) for number, line in enumerate(read, 1) if line.shown]
 
 
 def _expand(raw: str) -> tuple[str, list[int]]:
@@ -202,12 +211,13 @@ class _Blocks:
             if _SETEXT.match(rest):
                 self._one_line(index)
                 return
-            above = self.lines[self.unit.lines[-1]].raw
+            header = self.lines[self.unit.lines[-1]]
+            above = header.raw[header.start :]
             if "|" in rest and "|" in above and _DELIMITER.match(rest) and _cells(rest) == _cells(above):
-                header = self.unit.lines.pop()
+                first = self.unit.lines.pop()
                 if not self.unit.lines:
                     self.units.remove(self.unit)
-                self._one_line(header)
+                self._one_line(first)
                 self._one_line(index)
                 self.leaf, self.depth = "table", len(self.stack)
                 return
@@ -468,12 +478,12 @@ def _raw_end(text: str, start: int, find: Callable[[str, int], int]) -> int:
     return start + 1
 
 
-def _comment_end(text: str, start: int, find: Callable[[str, int], int] | None = None) -> int | None:
+def _comment_end(text: str, start: int, find: Callable[[str, int], int]) -> int | None:
     """Where an HTML comment at `start` ends: `<!-->`, `<!--->`, or `<!--` up to the next `-->`."""
     for whole in ("<!-->", "<!--->"):
         if text.startswith(whole, start):
             return start + len(whole)
-    end = (find or text.find)("-->", start + 4)
+    end = find("-->", start + 4)
     return None if end < 0 else end + 3
 
 
@@ -482,7 +492,7 @@ def _raw_comments(raw: str) -> tuple[list[Interval], int | None]:
     out = []
     i = raw.find("<!--")
     while i >= 0:
-        end = _comment_end(raw, i)
+        end = _comment_end(raw, i, raw.find)
         if end is None:
             return out, i
         out.append((i, end))

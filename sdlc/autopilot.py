@@ -88,7 +88,7 @@ def files(text: str) -> tuple[list[str], list[str]]:
     so nothing is hidden from this, and once without, so a hidden entry can't stand in for a real one.
     """
     visible = [line for _, line in markdown.source_lines(text)]
-    every, problems = _read(text.splitlines())
+    every, problems = _read(markdown.lines(text))
     shown, more = _read(visible)
     return list(dict.fromkeys(every + shown)), list(dict.fromkeys(problems + more))
 
