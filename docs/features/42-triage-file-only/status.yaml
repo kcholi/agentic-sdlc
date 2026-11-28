@@ -4,7 +4,7 @@ tier: 2
 tier_reasons: ["blast 2: a new mode of /sdlc:triage that authors use, and likely a new sdlc issue search command", "newness 2: new behaviour inside the existing triage design", "reversibility 1: a revert undoes it"]
 scores: [2, 2, 1]
 autopilot: true
-stage: review
+stage: done
 accepted:
   design: {hash: f9b7d28a80922624, date: 2026-11-28, by: autopilot}
 build: {batch: 2, phase: green, failed: []}
