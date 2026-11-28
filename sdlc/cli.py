@@ -270,20 +270,22 @@ def cmd_pre_push(args: argparse.Namespace) -> int:
         if local_name is None and remote_name is None:
             continue
         ticket = lookup.ticket_from_branch(local_name, cfg["ticket_pattern"]) if local_name else None
-        if cfg["require_ticket"] and remote_name is not None:
+        if remote_name is not None:
             remote_ticket = lookup.ticket_from_branch(remote_name, cfg["ticket_pattern"])
-            if ticket and remote_ticket and ticket != remote_ticket:
-                problems.append(
-                    f"`{local_name}` is being pushed as `{remote_name}`: its commits are for "
-                    f"{commits.ref_text(ticket)} and the branch is for "
-                    f"{commits.ref_text(remote_ticket)}. Push it under a name for "
-                    f"{commits.ref_text(ticket)}, or fix the footers and the branch name"
-                )
-                continue
-            ticket = ticket or remote_ticket
-        if remote_ref in commits.BASE_REFS:
-            # A push to a base branch is judged as a push of that branch: its commits are for many tickets.
-            ticket = None
+            if remote_ticket is None or remote_ref in commits.BASE_REFS:
+                # A shared branch, such as `main` or `release`: its commits are for many tickets. A base
+                # branch is shared even when a loose ticket_pattern matches its name.
+                ticket = None
+            elif cfg["require_ticket"]:
+                if ticket and ticket != remote_ticket:
+                    problems.append(
+                        f"`{local_name}` is being pushed as `{remote_name}`: its commits are for "
+                        f"{commits.ref_text(ticket)} and the branch is for "
+                        f"{commits.ref_text(remote_ticket)}. Push it under a name for "
+                        f"{commits.ref_text(ticket)}, or fix the footers and the branch name"
+                    )
+                    continue
+                ticket = remote_ticket
         shas = commits.unpushed(root, local_sha, local_ref, remote_ref, old_tip=remote_sha)
         for sha in shas:
             problems += commits.check_commit(root, sha, ticket, cfg)

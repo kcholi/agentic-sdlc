@@ -32,7 +32,7 @@ worktrees:
   # never: branch in the main checkout.
   # when-busy: a worktree only if the checkout is dirty or on an unfinished ticket.
   # always: a worktree for every ticket.
-  mode: never
+  mode: always
   # {repo} is the main checkout's folder name.
   dir: ../{repo}-worktrees
   # Commands run in a new worktree. {main} is the main checkout's path.

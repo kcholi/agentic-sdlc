@@ -253,6 +253,19 @@ Refs: #34
 - `commit-msg` adds the `Refs:` footer from the branch's name, then rejects a message that isn't in the conventional form or that names another ticket.
 - `pre-push` rejects a push that holds a working commit, or a commit that fails the message check.
 
+**Which ticket a push is judged against** (#34, #45). Each pushed ref is judged by the ticket ids at the start of its local and remote branch names. A side that isn't a branch has none, and a local `HEAD` is the current branch.
+
+| Remote ref | `require_ticket` off | `require_ticket` on |
+| --- | --- | --- |
+| A branch with no ticket, such as `main` or `release` | no ticket | no ticket; also refused by name unless it is in `exempt_branches` |
+| A branch with a ticket, and no local ticket (`main:34-x`, a sha) | no ticket | the remote ticket |
+| A branch with a ticket, and the same local ticket | that ticket | that ticket |
+| A branch with a ticket, and a different local ticket (`34-x:12-y`) | the local ticket | refused: pushed under another ticket |
+| Not a branch, such as `refs/for/main`, pushed from a branch | the local ticket | the local ticket |
+| Not a branch, pushed from something that isn't one either, such as a tag to a tag | not judged | not judged |
+
+A push to `main` or `master` is shared even when a loose `ticket_pattern` matches the name. A deletion isn't judged either. "No ticket" means that commits are judged for the form, the breaking mark and working commits, but not for the `Refs:` footer. Commits pushed under a name with no ticket, such as `34-x:wip`, then count as known to the remote, so a later push to `34-x` doesn't judge their footers: `commit-msg` and CI's check on the PR do.
+
 The message check also runs in CI on the PR, since a local hook can be skipped. On a branch with no ticket, only the conventional form is checked.
 
 **How the hooks are installed** (#24, #49). The plugin's repo publishes a hook manifest, `.pre-commit-hooks.yaml`, with `sdlc-commit-msg` and `sdlc-pre-push`. `sdlc hooks install`, which `init` runs:
