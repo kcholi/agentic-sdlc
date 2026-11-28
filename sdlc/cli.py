@@ -19,6 +19,7 @@ from sdlc import (
     gate,
     githooks,
     lookup,
+    prcheck,
     review,
     session,
     status,
@@ -677,6 +678,34 @@ def cmd_pr(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pr_check(args: argparse.Namespace) -> int:
+    root = _root()
+    cfg = config.load(root)
+    try:
+        body = Path(args.body_file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise UsageError(f"can't read the PR's description from `{args.body_file}`: {error}") from error
+    branch = args.branch
+    if prcheck.exempt(cfg, branch):
+        print(f"sdlc: branch `{branch}` is exempt from the ticket check")
+        return 0
+    ticket = lookup.ticket_from_branch(branch, cfg["ticket_pattern"])
+    issue = None
+    if ticket is not None:
+        try:
+            issue = tracker.get(cfg, root).find_issue(ticket)
+        except tracker.TrackerError as error:
+            raise tracker.TrackerError(f"could not read issue #{ticket}: {error}") from error
+    found = prcheck.problems(cfg, branch, body, issue, ticket)
+    if found:
+        print("sdlc: this PR can't merge as it is.", file=sys.stderr)
+        for problem in found:
+            print(f"  - {problem}", file=sys.stderr)
+        return 1
+    print(f"sdlc: PR check passed: #{ticket} is open, has {prcheck.tier_of(issue)}, and this PR closes it.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sdlc", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -769,6 +798,10 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--reason", required=True)
     sub.add_argument("--lower", action="store_true", help="allow a lower tier or score: the author's call")
     sub.add_argument("--scores", help="the rubric's new scores, such as 1,2,1; left out, the old ones are cleared")
+
+    sub = add("pr-check", cmd_pr_check, "CI: the PR's branch names an open, tiered issue and the PR closes it")
+    sub.add_argument("--branch", required=True, help="the PR's head branch")
+    sub.add_argument("--body-file", required=True, help="a file with the PR's description")
 
     sub = add("pr", cmd_pr, "open a draft PR for the current branch")
     sub.add_argument("--title", required=True)

@@ -21,6 +21,8 @@ TIER_LABELS = {
     "tier:2": ("5319e7", "A full design.md and one review pass"),
 }
 STAGE_COLOR = "0e8a16"
+# What `gh issue view` says for a number that is neither an issue nor a PR.
+UNKNOWN_NUMBER = "Could not resolve to an issue or pull request"
 
 
 class TrackerError(RuntimeError):
@@ -98,6 +100,15 @@ class GitHub:
         except (ValueError, KeyError, TypeError) as error:
             message = f"`gh issue view` gave a reply that can't be read: {error}"
             raise TrackerError(message) from error
+
+    def find_issue(self, issue: str) -> Issue | None:
+        """The issue, or None when GitHub has no issue with that number. Any other failure raises."""
+        try:
+            return self.get_issue(issue)
+        except TrackerError as error:
+            if UNKNOWN_NUMBER in str(error):
+                return None
+            raise
 
     def search_issues(self, query: str, limit: int = 10) -> list[Issue]:
         """Open issues that GitHub's issue search matches for `query`, best match first."""

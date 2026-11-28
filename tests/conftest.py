@@ -84,11 +84,16 @@ if args[:2] == ["issue", "create"]:
     print("https://github.com/acme/app/issues/34")
 elif args[:2] == ["issue", "view"] and "FAKE_GH_ISSUE_RAW" in os.environ:
     print(os.environ["FAKE_GH_ISSUE_RAW"])
+elif args[:2] == ["issue", "view"] and os.environ.get("FAKE_GH_ISSUE_MISSING"):
+    sys.stderr.write("GraphQL: Could not resolve to an issue or pull request "
+                     f"with the number of {args[2]}. (repository.issue)\\n")
+    sys.exit(1)
 elif args[:2] == ["issue", "view"]:
+    labels = json.loads(os.environ.get("FAKE_GH_ISSUE_LABELS", '["tier:1", "stage:triage", "bug"]'))
     print(json.dumps({
         "number": 34, "title": "Build mode", "body": "The phone shows steps.",
         "state": os.environ.get("FAKE_GH_ISSUE_STATE", "OPEN"),
-        "labels": [{"name": "tier:1"}, {"name": "stage:triage"}, {"name": "bug"}],
+        "labels": [{"name": name} for name in labels],
     }))
 elif args[:2] == ["issue", "list"]:
     print(os.environ.get("FAKE_GH_SEARCH", "[]"))
