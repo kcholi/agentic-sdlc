@@ -4,10 +4,10 @@ tier: 2
 tier_reasons: ["blast 3: a new surface other projects' CI calls (workflow template, sdlc subcommand, init offer)", "newness 2: new behaviour inside the existing require_ticket and tier-label design", "reversibility 3: projects copy the workflow and depend on the command's name and output"]
 scores: [3, 2, 3]
 autopilot: false
-stage: build
+stage: review
 accepted:
   design: {hash: 12350cd374832125, date: 2026-11-28}
-build: {batch: 1, phase: green, failed: []}
+build: {batch: 2, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null

@@ -330,7 +330,7 @@ def test_session_line_has_no_grill_count(feature: Path):
         ("other", None),
         ("missing", "the git hooks aren't set up here. Run `sdlc hooks install`."),
         ("old", "the old git hooks are in place here. Run `sdlc hooks install` to move to the pre-commit config."),
-        ("stale", "the hook config's sdlc `rev` isn't the plugin's version (`v0.5.0`). Run `sdlc hooks install`."),
+        ("stale", "the hook config's sdlc `rev` isn't the plugin's version (`v0.6.0`). Run `sdlc hooks install`."),
     ],
 )  # fmt: skip
 def test_session_start_names_the_hook_state(feature: Path, state, expected):

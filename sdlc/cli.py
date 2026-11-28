@@ -706,6 +706,17 @@ def cmd_pr_check(args: argparse.Namespace) -> int:
     return 0
 
 
+TICKET_WORKFLOW = Path(__file__).resolve().parent.parent / "templates" / "ticket-check.yml"
+
+
+def cmd_ci_workflow(args: argparse.Namespace) -> int:
+    # Replaced literally: the template's `${{ ... }}` expressions must come through as they are.
+    repository = githooks.HOOKS_REPO.removeprefix("https://github.com/").removesuffix(".git").strip("/")
+    text = TICKET_WORKFLOW.read_text(encoding="utf-8")
+    print(text.replace("{repository}", repository).replace("{rev}", githooks.REV), end="")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="sdlc", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -802,6 +813,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = add("pr-check", cmd_pr_check, "CI: the PR's branch names an open, tiered issue and the PR closes it")
     sub.add_argument("--branch", required=True, help="the PR's head branch")
     sub.add_argument("--body-file", required=True, help="a file with the PR's description")
+
+    add("ci-workflow", cmd_ci_workflow, "print the CI workflow that runs pr-check, pinned to this plugin")
 
     sub = add("pr", cmd_pr, "open a draft PR for the current branch")
     sub.add_argument("--title", required=True)

@@ -1,0 +1,37 @@
+# Written by `sdlc ci-workflow`. It pins the sdlc plugin at {rev}: after the plugin updates, delete
+# this file and run `sdlc ci-workflow` again.
+#
+# It fails a PR unless its branch starts with an open issue's number, that issue has a tier label,
+# and the PR's description closes it. It re-runs when the PR is edited, not when the issue's labels
+# change: re-run the job after labelling the issue.
+name: sdlc ticket
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  ticket:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: {repository}
+          ref: {rev}
+          path: .sdlc/plugin
+          # A private plugin repo needs a read-only token in this secret; a public one needs nothing.
+          token: ${{ secrets.SDLC_PLUGIN_TOKEN || github.token }}
+      - name: The PR names an open, tiered issue and closes it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          python3 .sdlc/plugin/bin/sdlc pr-check --branch "$HEAD_REF" --body-file "$RUNNER_TEMP/pr-body.md"

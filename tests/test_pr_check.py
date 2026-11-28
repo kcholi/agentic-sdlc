@@ -127,3 +127,56 @@ def test_an_empty_or_missing_body_file(gh, repo, monkeypatch, capsys):
     err = capsys.readouterr().err
     assert str(missing) in err
     assert "Traceback" not in err
+
+
+# Batch 2: the workflow a project adds, init's offer, and this repo's own CI.
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def workflow(capsys) -> str:
+    assert cli.main(["ci-workflow"]) == 0
+    return capsys.readouterr().out
+
+
+def test_the_workflow_pins_the_plugins_repository_and_version(capsys):
+    import json
+
+    manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+    text = workflow(capsys)
+    assert "repository: kcholi/agentic-sdlc\n" in text
+    assert f"ref: v{manifest['version']}\n" in text
+    assert "{repository}" not in text and "{rev}" not in text
+    assert "types: [opened, edited, reopened, synchronize]" in text
+    for permission in ("contents: read", "issues: read", "pull-requests: read"):
+        assert permission in text
+    assert "write" not in text
+    assert "path: .sdlc/plugin" in text
+    assert "token: ${{ secrets.SDLC_PLUGIN_TOKEN || github.token }}" in text
+
+
+def test_the_workflow_passes_the_pr_only_through_env(capsys):
+    text = workflow(capsys)
+    for line in (
+        "GH_TOKEN: ${{ github.token }}",
+        "HEAD_REF: ${{ github.head_ref }}",
+        "PR_BODY: ${{ github.event.pull_request.body }}",
+    ):
+        assert line in text
+    run = text[text.index("run: |") :]
+    assert "${{" not in run
+    assert 'printf \'%s\' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"' in run
+    assert 'python3 .sdlc/plugin/bin/sdlc pr-check --branch "$HEAD_REF" --body-file "$RUNNER_TEMP/pr-body.md"' in run
+
+
+def test_this_repos_ci_runs_the_ticket_check():
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    assert "permissions:" in text
+    for permission in ("contents: read", "issues: read", "pull-requests: read"):
+        assert permission in text
+    step = text[text.index("name: Ticket") :]
+    assert "if: github.event_name == 'pull_request'" in step
+    assert "GH_TOKEN: ${{ github.token }}" in step
+    assert "HEAD_REF: ${{ github.head_ref }}" in step
+    assert "PR_BODY: ${{ github.event.pull_request.body }}" in step
+    assert 'python3 bin/sdlc pr-check --branch "$HEAD_REF" --body-file' in step
