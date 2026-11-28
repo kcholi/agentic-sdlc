@@ -59,3 +59,274 @@ def test_todays_readings_hold(text, shown):
 
 def test_the_reader_is_a_protected_path():
     assert "sdlc/markdown.py" in config.load(ROOT)["protected_paths"]
+
+
+# Each example below was checked against GitHub's renderer (`gh api markdown`) before the code.
+
+
+def test_source_lines_keep_code_spans_and_drop_comments():
+    from sdlc import markdown
+
+    text = "Use `a.py` <!-- note --> here\n\n```\ncode\n```\nend"
+    assert markdown.source_lines(text) == [(1, "Use `a.py`  here"), (2, ""), (6, "end")]
+    assert markdown.prose_lines(text) == [(1, "Use   here"), (2, ""), (6, "end")]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Text <!-- a\nCloses #14 -->\nmore", False),
+        ("x <!-- see --help\nCloses #14 -->", False),
+        ("x <!--> Closes #14", True),
+        ("x <!---> Closes #14", True),
+        ("An arrow <!-- here\n\nCloses #14", True),
+        ("`x` <!-- note\nCloses #14", True),
+    ],
+)
+def test_a_comment_opened_mid_line_hides_to_its_close(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+def test_a_comment_opened_mid_line_hides_the_lines_it_spans():
+    text = "Text <!-- a\nCloses #14\n[NEEDS DECISION] -->\nmore"
+    assert prose(text) == ["Text ", "", "", "more"]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Run `sdlc\nCloses #14` now", False),
+        ("Run ``sdlc\n`Closes #14` ``", False),
+        ("a `Closes #14", True),
+        ("a ``Closes #14` b", True),
+        ("a `x`` Closes #14 `", False),
+    ],
+)
+def test_a_code_span_crosses_a_line_break(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("a `C:\\` Closes #14 `x`", True),
+        ("a \\`Closes #14` b", True),
+        ("a \\\\`Closes #14` b", False),
+    ],
+)
+def test_backslashes_outside_and_inside_a_span(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("a <!-- `x --> Closes #14` b", True),
+        ("Use `<!--` here\nCloses #14 -->", True),
+    ],
+)
+def test_the_span_or_comment_that_starts_first_wins(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Intro\n\n    Closes #14", False),
+        ("\tCloses #14", False),
+        ("  \tCloses #14", False),
+        ("Intro\n    Closes #14", True),
+        ("    code\n\n    Closes #14\nafter", False),
+        ("    code\nCloses #14", True),
+        ("# Title\n    Closes #14", False),
+    ],
+)
+def test_indented_code_unless_it_continues_a_paragraph(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("> ```\n> Closes #14\n> ```", False),
+        ("> a\n>\n>     Closes #14", False),
+        (">```\n>Closes #14", False),
+        ("   > > ~~~\n   > > Closes #14", False),
+        ("> <!--\n> Closes #14\n> -->", False),
+        ("> Closes #14", True),
+    ],
+)
+def test_code_inside_a_block_quote(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("> ```\n> code\n\nCloses #14", True),
+        ("> a\n>\n>     code\nCloses #14", True),
+    ],
+)
+def test_a_quote_s_code_ends_with_the_quote(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("> <!--\n> note\n\nCloses #14", False),
+        ("- <!--\n  note\n\nCloses #14", False),
+        ("> <!--\n\nCloses #14 -->\n\nmore Closes #14", False),
+        ("> <!--\n\nx `-->` Closes #14", False),
+        ("> <!--\n\n```\n-->\n```\n\nCloses #14", False),
+        ("> <!--\n\n<!-- y -->\nCloses #14", True),
+        ("> <!--\n\n<!-- y\nz --> Closes #14", True),
+        ("> <!--\n\nx <!-- a --> Closes #14", True),
+        ("> <!--\n\n> <!-- y --> Closes #14", True),
+        ("> <!-- a -->\n\nCloses #14", True),
+    ],
+)
+def test_a_cut_off_comment_hides_to_the_next_raw_close(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("> Run `x\nCloses #14` now", False),
+        ("> Run <!-- x\nCloses #14 -->", False),
+        ("> ```\n> x\nCloses #14", True),
+        ("> a\n\nRun `x\n> Closes #14`", True),
+    ],
+)
+def test_a_lazy_line_continues_a_quote_s_paragraph_only(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("- a\n\n  ```\n  Closes #14\n  ```", False),
+        ("- a\n\n      Closes #14", False),
+        ("-      Closes #14", False),
+        ("1. a\n\n    Closes #14", True),
+        ("10) a\n\n        Closes #14", False),
+        ("- a\n\n  > ```\n  > Closes #14", False),
+        ("> - a\n>\n>       Closes #14", False),
+        ("- a\n\n  ```\nCloses #14", True),
+        ("- a\n\n  b\n\nCloses #14", True),
+        ("-\n  Closes #14", True),
+        ("- a\n  - b\n\n        Closes #14", False),
+    ],
+)
+def test_code_inside_a_list_item(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("- Uses `x\nCloses #14` here", False),
+        ("- ```\n  x\nCloses #14", True),
+        ("- a\n\n      x\nCloses #14", True),
+    ],
+)
+def test_a_lazy_line_continues_an_item_s_paragraph_only(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize("text", ["- **Files:** `a.py`,\n`b.py`", "- **Files:** `a.py`,\n  `b.py`"])
+def test_a_files_entry_s_next_line_stays_in_the_item(text):
+    from sdlc import markdown
+
+    assert [number for number, _ in markdown.source_lines(text)] == [1, 2]
+    assert "`b.py`" in markdown.source_lines(text)[1][1]
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Intro `x\n2. Closes #14` y", False),
+        ("Intro `x\n-\nCloses #14` y", True),
+        ("Intro `x\n- Closes #14` y", True),
+        ("Intro `x\n1. Closes #14` y", True),
+        ("Intro `x\n> Closes #14` y", True),
+        ("Intro `x\n```\nCloses #14` y", False),
+        ("Intro `x\n<!--\nCloses #14` y", False),
+    ],
+)
+def test_what_may_interrupt_a_paragraph(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Intro `x\n* * *\nCloses #14` y", True),
+        ("- - -\n\n    Closes #14", False),
+        ("* * *\n  Closes #14", True),
+    ],
+)
+def test_a_thematic_break_is_not_a_list_item(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Uses `a\n## Decisions\nCloses #14` one", True),
+        ("Uses `a\n***\nCloses #14` b", True),
+        ("Uses `a\n===\nCloses #14` b", True),
+        ("Uses `a\n---\nCloses #14` b", True),
+        ("| a `x |\n| - |\n| Closes #14` |", True),
+        ("# `Closes #14", True),
+        ("## `x`Closes #14`", True),
+    ],
+)
+def test_one_line_blocks_end_a_paragraph(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("<!-->\n\nCloses #14\n\n<!-- x -->", True),
+        ("<!--->\n\nCloses #14\n\n<!-- x -->", True),
+        ("<!-- note `-->`\n\nCloses #14", True),
+        ("<!-- a --> b\nCloses #14", True),
+        ("<!--\nCloses #14", False),
+    ],
+)
+def test_a_comment_block_can_end_on_its_first_line(text, shown):
+    assert counts(text, "Closes #14") is shown
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "\n",
+        ">",
+        "> > >\n>\n> >",
+        "- > " * 50 + "x",
+        "> - " * 50 + "```",
+        "<!--",
+        "`",
+        "``````",
+        "`" * 1000,
+        "\t\t\t",
+        "\r",
+        "\r\n\r\n",
+        "1.",
+        "-",
+        "|",
+        "    ",
+        "~~~",
+        "<!-->",
+    ],
+)
+def test_the_reader_never_raises(text):
+    from sdlc import markdown
+
+    assert isinstance(markdown.source_lines(text), list)
+    assert isinstance(markdown.prose_lines(text), list)

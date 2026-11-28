@@ -4,10 +4,10 @@ tier: 2
 tier_reasons: ["blast 2: changes what accept, autopilot and pr-check read as prose, across three modules", "newness 1: corrects how existing CommonMark forms are read; the new module is a move", "reversibility 1: a revert undoes it", "rule: sdlc/accept.py is a protected path (tier 2 minimum)"]
 scores: [2, 1, 1]
 autopilot: true
-stage: build
+stage: review
 accepted:
   design: {hash: b941edd2ae39ad42, date: 2026-11-28}
-build: {batch: 1, phase: green, failed: []}
+build: {batch: 2, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null

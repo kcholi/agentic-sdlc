@@ -48,7 +48,8 @@ It makes two passes over the text, and the builder decides how to write them:
 
 The reader never raises (R12). Unclosed constructs fall back as CommonMark says:
 
-- An unclosed fence or comment block runs to the end of its container.
+- An unclosed fence runs to the end of its container.
+- A comment block cut off before its `-->` hides the rest of the text, up to a later raw `-->` (R14).
 - An unmatched backtick run is literal text.
 - An unclosed inline `<!--` is literal text.
 
@@ -66,6 +67,7 @@ Misreading prose as code can't be ruled out, and it would hide a marker from `sd
 - **D4 (autopilot).** Each line's text stays as written, with its `>` and list markers, rather than being cut to the container's content. The callers match whole lines: `## ` at the start, and `**Files:**` with its indent. pr-check also finds `> Closes #14` today. Cutting the markers would change all three readers beyond this issue.
 - **D5 (autopilot).** Markdown the reader doesn't model reads as prose, not as hidden text. That is how it reads today, and it keeps this change to the forms the issue names, plus the paragraph ends that D2 needs.
 - **D6 (autopilot).** `sdlc/markdown.py` joins the protected paths. The alternative is to leave it out because the callers are protected. But the reader now decides what `sdlc accept` and autopilot see, so a ticket that touches only the reader could otherwise be tier 1 and accepted by autopilot. That ticket could weaken the gate's own checks.
+- **D7.** A cut-off comment block hides up to a later comment's `-->` (R14), rather than ending with its container or modelling every kind of HTML block. The author decided this during the build, when GitHub's renderer showed that R6 as first written was wrong. GitHub's sanitizer hides past the container. Modelling every kind of HTML block would add rules that the non-goals leave out. Where the two readings differ, the reader hides more, which fails pr-check closed.
 
 ## Behaviour
 
@@ -92,7 +94,7 @@ Each example is a document. "Hidden" means the line, or the named part of it, is
 - **R5.** A line indented 4 or more columns past its container's content, which doesn't continue a paragraph, opens an indented code block. That line is hidden, and so is each following line that is blank or indented as far. `Intro\n\n    Closes #14`: hidden. `\tCloses #14`: hidden. `Intro\n    Closes #14`: counts, because it continues the paragraph.
 - **R6.** In a block quote, each line's `>` markers (up to 3 spaces before, one optional space after) are matched first. Fences, indented code, comment blocks and paragraphs are read against what follows them.
   - `> ```\n> Closes #14\n> ````: hidden. `>     Closes #14` after a blank `>` line: hidden.
-  - A code or comment block inside a quote ends when the quote does. In `> ```\n> code\n\nCloses #14`, line 4 counts.
+  - A code block inside a quote ends when the quote does. In `> ```\n> code\n\nCloses #14`, line 4 counts. A comment block that the quote cuts off doesn't end like this: see R14.
   - A line without `>` continues an open paragraph in the quote, so a span or comment can cross it. ``> Run `x\nCloses #14` now``: hidden. It never continues a code block. In `> ```\n> x\nCloses #14`, line 3 counts.
 - **R7.** A list item starts with a bullet (`-`, `+`, `*`) or with 1 to 9 digits and `.` or `)`. Then come 1 to 4 spaces, or the end of the line. The content column is after those spaces. When 5 or more spaces follow the marker, it is one column past the marker, and the rest of the line is indented code. A following line that is blank, or indented at least to the content column, belongs to the item and is read against that column. A non-blank line that is indented less continues an open paragraph in the item, lazily, but never a code block. Items and quotes nest.
   - `- a\n\n  ```\n  Closes #14\n  ````: hidden.
@@ -105,7 +107,7 @@ Each example is a document. "Hidden" means the line, or the named part of it, is
   - Only a bullet item, or an ordered item that starts at 1, and only one with content, can interrupt a paragraph. ``Intro `x\n2. Closes #14` y``: hidden, as one paragraph.
   - `* * *` and `- - -` are thematic breaks, not items.
 - **R8.** `accept.open_decisions` and `accept.has_review` read through `markdown.prose_lines`, and so does `prcheck.closes`. `autopilot.files` takes its visible view from `markdown.source_lines`. `accept` no longer defines `source_lines` or `_prose_lines`. Neither `prcheck.py` nor `autopilot.py` names a private attribute of `accept`.
-- **R9.** For each caller, the forms in R3 to R7, R10 and R11 change the result:
+- **R9.** For each caller, the forms in R3 to R7, R10, R11 and R14 change the result:
   - a `[NEEDS DECISION]` that is hidden no longer refuses `sdlc accept`, and one that counts still does;
   - a `## Review` section whose `Reviewer:` line is hidden doesn't count as a review;
   - a closing line that is hidden fails `sdlc pr-check`;
@@ -118,10 +120,15 @@ Each example is a document. "Hidden" means the line, or the named part of it, is
 - **R11.** A comment block ends on the first line, the opening line included, whose text from the `<!--` onward holds `-->`. Code spans are ignored inside it. The lines after it are read as usual. `<!-->\n\n[NEEDS DECISION]\n\n<!-- x -->`: line 3 counts. ``<!-- note `-->`\n\n[NEEDS DECISION]``: line 3 counts. Both are hidden today.
 - **R12.** The reader returns a list for any text and never raises. Examples: an empty text; only `>` markers; a list and quote nested 50 deep; a lone `<!--`; only backticks; only tabs; a lone `\r`.
 - **R13.** `.claude/sdlc.yaml` lists `sdlc/markdown.py` in `protected_paths`.
+- **R14.** A comment block that its container, or the end of the text, cuts off before its `-->` leaves a raw `<!--` in GitHub's output, and GitHub's HTML sanitizer hides everything after it. So the reader hides every later line, in any container, up to the first later `-->` that GitHub passes through raw: one in a comment block, or one that closes an inline comment. Text after that `-->` counts. A `-->` in prose or in a code span is escaped, and ends nothing. A `-->` in another kind of raw HTML, such as `<div>-->`, isn't modelled, so there the reader hides more than GitHub does (D7).
+  - `> <!--\n> note\n\nCloses #14`: hidden. So is `- <!--\n  note\n\nCloses #14`.
+  - `> <!--\n\nCloses #14 -->\n\nmore`: all hidden.
+  - `> <!--\n\nCloses #14\n\n<!-- y -->\nshown`: `Closes #14` hidden, `shown` counts.
+  - `> <!--\n\nCloses #14 <!-- a --> shown`: `shown` counts. In `` > <!--\n\nCloses #14 `<!-- a -->` gone `` nothing counts.
 
 ## Plan
 
-Before the code of batch 2, the builder renders the reading examples in R2 to R7, R10 and R11 once with GitHub's renderer: `gh api markdown -f mode=gfm -f text=...`. The tests' expected values must match what GitHub shows. If GitHub reads an example differently from the R, that departure changes an R: the build stops, and the design goes back to the author. The tests themselves run offline.
+Before the code of batch 2, the builder renders the reading examples in R2 to R7, R10, R11 and R14 once with GitHub's renderer: `gh api markdown -f mode=gfm -f text=...`. The tests' expected values must match what GitHub shows. If GitHub reads an example differently from the R, that departure changes an R: the build stops, and the design goes back to the author. The tests themselves run offline.
 
 ### Batch 1: move the reader into `sdlc/markdown.py`, and protect it
 
@@ -149,6 +156,8 @@ Before the code of batch 2, the builder renders the reading examples in R2 to R7
   - `tests/test_markdown.py::test_a_lazy_line_continues_a_quote_s_paragraph_only` (R6)
   - `tests/test_markdown.py::test_code_inside_a_list_item` (R7)
   - `tests/test_markdown.py::test_a_lazy_line_continues_an_item_s_paragraph_only` (R7)
+  - `tests/test_markdown.py::test_a_files_entry_s_next_line_stays_in_the_item` (R7)
+  - `tests/test_markdown.py::test_a_cut_off_comment_hides_to_the_next_raw_close` (R14)
   - `tests/test_markdown.py::test_what_may_interrupt_a_paragraph` (R7)
   - `tests/test_markdown.py::test_a_thematic_break_is_not_a_list_item` (R7)
   - `tests/test_markdown.py::test_one_line_blocks_end_a_paragraph` (R10)
