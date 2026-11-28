@@ -90,6 +90,8 @@ elif args[:2] == ["issue", "view"]:
         "state": os.environ.get("FAKE_GH_ISSUE_STATE", "OPEN"),
         "labels": [{"name": "tier:1"}, {"name": "stage:triage"}, {"name": "bug"}],
     }))
+elif args[:2] == ["issue", "list"]:
+    print(os.environ.get("FAKE_GH_SEARCH", "[]"))
 elif args[:2] == ["pr", "create"]:
     print("https://github.com/acme/app/pull/40")
 elif args[:2] == ["pr", "view"]:

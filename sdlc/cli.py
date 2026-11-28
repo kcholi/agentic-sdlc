@@ -312,12 +312,24 @@ def cmd_hooks(args: argparse.Namespace) -> int:
 
 
 def cmd_issue(args: argparse.Namespace) -> int:
+    if args.action == "search" and not args.terms:
+        raise UsageError("give the words to search the open issues for")
+    if args.action == "view" and len(args.terms) != 1:
+        raise UsageError("`issue view` takes one issue id")
+    if args.action == "create" and args.terms:
+        raise UsageError("`issue create` takes `--title` and `--body`, not words")
+    if args.action == "create" and not args.title:
+        raise UsageError("`issue create` needs `--title`")
     root = _root()
     remote = tracker.get(config.load(root), root)
     if args.action == "create":
         print(remote.create_issue(args.title, args.body or ""))
         return 0
-    issue = remote.get_issue(args.id)
+    if args.action == "search":
+        hits = remote.search_issues(" ".join(args.terms))
+        print("\n".join(f"#{hit.id} {hit.title}" for hit in hits) or "no open issue matches")
+        return 0
+    issue = remote.get_issue(args.terms[0])
     print(f"id: {issue.id}\ntitle: {issue.title}\nstate: {issue.state}")
     print(f"labels: {', '.join(issue.labels) or 'none'}")
     print(f"\n{issue.body}")
@@ -714,8 +726,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--check", action="append", help="a check command for a new hook config; repeatable")
 
     sub = add("issue", cmd_issue, "create or read a ticket")
-    sub.add_argument("action", choices=["create", "view"])
-    sub.add_argument("id", nargs="?")
+    sub.add_argument("action", choices=["create", "view", "search"])
+    sub.add_argument("terms", nargs="*", help="view: the issue's id; search: the words to search for")
     sub.add_argument("--title")
     sub.add_argument("--body")
 

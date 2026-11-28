@@ -36,6 +36,26 @@ class Issue:
     labels: list[str]
 
 
+ISSUE_FIELDS = "number,title,body,state,labels"
+
+
+def _issue(raw: Any) -> Issue:
+    """One issue from gh's JSON. Raises ValueError, KeyError or TypeError when it can't be read."""
+    if not isinstance(raw, dict):
+        raise TypeError("an issue is not an object")
+    if not isinstance(raw["state"], str):
+        raise TypeError("`state` is not text")
+    if not isinstance(raw["title"], str):
+        raise TypeError("`title` is not text")
+    return Issue(
+        id=str(raw["number"]),
+        title=raw["title"],
+        body=raw.get("body") or "",
+        state=raw["state"],
+        labels=[label["name"] for label in raw.get("labels") or []],
+    )
+
+
 def get(cfg: dict[str, Any], root: Path) -> GitHub:
     if cfg["tracker"] != "github":
         raise TrackerError(f"the tracker `{cfg['tracker']}` isn't built. Only `github` is.")
@@ -72,20 +92,26 @@ class GitHub:
         return url.splitlines()[-1].rstrip("/").rsplit("/", 1)[-1]
 
     def get_issue(self, issue: str) -> Issue:
-        reply = self._run("issue", "view", issue, "--json", "number,title,body,state,labels")
+        reply = self._run("issue", "view", issue, "--json", ISSUE_FIELDS)
         try:
-            raw = json.loads(reply)
-            if not isinstance(raw["state"], str):
-                raise TypeError("`state` is not text")
-            return Issue(
-                id=str(raw["number"]),
-                title=raw["title"],
-                body=raw.get("body") or "",
-                state=raw["state"],
-                labels=[label["name"] for label in raw.get("labels") or []],
-            )
+            return _issue(json.loads(reply))
         except (ValueError, KeyError, TypeError) as error:
             message = f"`gh issue view` gave a reply that can't be read: {error}"
+            raise TrackerError(message) from error
+
+    def search_issues(self, query: str, limit: int = 10) -> list[Issue]:
+        """Open issues that GitHub's issue search matches for `query`, best match first."""
+        reply = self._run(
+            "issue", "list", "--state", "open", "--search", query,
+            "--json", ISSUE_FIELDS, "--limit", str(limit),
+        )  # fmt: skip
+        try:
+            raw = json.loads(reply)
+            if not isinstance(raw, list):
+                raise TypeError("it is not a list")
+            return [_issue(entry) for entry in raw]
+        except (ValueError, KeyError, TypeError) as error:
+            message = f"`gh issue list` gave a reply that can't be read: {error}"
             raise TrackerError(message) from error
 
     def set_labels(self, issue: str, tier: int, stage: str) -> None:

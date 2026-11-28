@@ -1,12 +1,14 @@
 ---
 name: triage
-description: Start work on a GitHub issue the sdlc way. Gives the issue a tier (0, 1 or 2), which decides whether it needs a design and a review, then makes its branch, feature folder and draft PR. Use when the author wants to start a feature, fix or chore, names an issue number to work on, or asks what tier something is.
-argument-hint: <issue number, or a description of the work>
+description: Start work on a GitHub issue the sdlc way. Gives the issue a tier (0, 1 or 2), which decides whether it needs a design and a review, then makes its branch, feature folder and draft PR. It can also file an issue without starting it, after checking the open issues for one that already covers the idea. Use when the author wants to start a feature, fix or chore, names an issue number to work on, asks what tier something is, or wants an idea filed for later.
+argument-hint: <issue number, or a description of the work> [--file-only]
 ---
 
 # Triage: give an issue a tier and a place to work
 
 You are starting a piece of work. Nothing is built in this skill. It ends with a branch, a feature folder and a draft PR, and hands over to `/sdlc:next`. In autopilot, it runs the next stage itself (section 6).
+
+Or the author only wants an idea filed: then it ends with an open issue and nothing else, no branch, no folder, no change to the checkout (section 2).
 
 The author asked for: **$ARGUMENTS**
 
@@ -18,9 +20,23 @@ If `.claude/sdlc.yaml` doesn't exist, stop and tell the author to run `/sdlc:ini
 
 ## 2. Find or create the issue
 
+Take `--file-only` out of the arguments first, and read what is left as a number, a description or nothing.
+
 - **A number was given:** run `sdlc issue view <number>` and read it.
-- **A description was given:** draft a title and a body with four short parts (what is wanted, why now, what it touches, done when). Show the draft. When the author agrees, run `sdlc issue create --title "<title>" --body "<body>"`. It prints the new issue's number.
+- **A description was given:**
+  1. Draft a title and a body with four short parts (what is wanted, why now, what it touches, done when), from the description and the code. No interview.
+  2. Search the open issues: `sdlc issue search "<a few key words from the draft>"`. Use plain words: no `:`, no leading `-`, no `OR` or `NOT`, which GitHub's search reads as qualifiers and operators. Read a likely hit with `sdlc issue view <number>` before judging it. If a hit covers the idea, the work goes there: say so, with the issue as the search names it, number and title. Create nothing unless the author says the new issue is still wanted. If the author still wants the new issue, go on to step 3. Otherwise, without `--file-only`, offer to start the covering issue instead: on their word, go on as if its number was given. With `--file-only`, stop there. If the search fails, say so, and ask whether to create the issue anyway.
+  3. Show the draft. In the question dialog, the author chooses **Create it and start** (first), **File it, don't start**, or **Change it**. With `--file-only`, offer only **File it, don't start** and **Change it**. After **Change it**, search again if the change moved the draft's subject.
+  4. On **Create it and start**, run `sdlc issue create --title "<title>" --body "<body>"`. It prints the new issue's number. Go on to section 3.
+  5. On **File it, don't start**, run the same `sdlc issue create`, tell the author the new number and that `/sdlc:triage <number>` starts it later, and stop. The skill runs no other command: no `git`, no `sdlc start`, no `sdlc pr`, no `sdlc labels`. So filing can happen in the middle of other work, on any branch, in any checkout.
 - **Nothing was given:** ask what the work is.
+
+With `--file-only`:
+
+- `--file-only` with a number: the issue already exists, so there is nothing to file. Say so and name the issue; the skill stops without starting it.
+- `--file-only` alone: ask what the idea is, then go on file-only.
+
+GitHub's search can miss an issue created a moment ago, so an idea filed twice within that window may not be caught. Don't wait or retry for it.
 
 If the folder for this issue already exists, this is a re-triage: go to section 7.
 
