@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from sdlc import paths, tracker
+from sdlc import accept, paths, tracker
 
 # GitHub's closing keywords, as whole words, an optional colon, then the short `#N` form.
 _KEYWORDS = r"(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)"
@@ -20,9 +20,13 @@ def exempt(cfg: dict[str, Any], branch: str) -> bool:
 
 
 def closes(body: str, ticket: str) -> bool:
-    """Whether the description closes `#<ticket>` with one of GitHub's keywords."""
-    pattern = rf"(?<![\w/]){_KEYWORDS}:?\s+#{re.escape(ticket)}(?!\d)"
-    return re.search(pattern, body, re.IGNORECASE) is not None
+    """Whether a line of the description closes `#<ticket>` with one of GitHub's keywords.
+
+    Code and HTML comments don't count, as GitHub doesn't read them. The prose is found by the same
+    reader that `sdlc accept` uses for a design's open decisions: fences, comment blocks and code spans.
+    """
+    pattern = re.compile(rf"(?<![\w/`]){_KEYWORDS}:?[ \t]+#{re.escape(ticket)}(?!\d)", re.IGNORECASE)
+    return any(pattern.search(line) for _, line in accept._prose_lines(body))
 
 
 def problems(cfg: dict[str, Any], branch: str, body: str, issue: tracker.Issue | None, ticket: str | None) -> list[str]:
@@ -32,6 +36,8 @@ def problems(cfg: dict[str, Any], branch: str, body: str, issue: tracker.Issue |
             f"branch `{branch}` doesn't start with a ticket id (ticket_pattern `{cfg['ticket_pattern']}`). "
             "Start the work with /sdlc:triage, or rename the branch to begin with its issue's number"
         ]
+    if issue is not None:
+        ticket = issue.id  # The tracker's own form of the number: `014` on a branch is issue #14.
     found = []
     if issue is None:
         found.append(f"issue #{ticket} doesn't exist")

@@ -272,3 +272,8 @@ def test_find_issue_tells_a_missing_issue_from_a_failure(gh, tmp_path: Path, mon
     monkeypatch.setenv("FAKE_GH_FAIL", "1")
     with pytest.raises(tracker.TrackerError, match="could not reach"):
         remote.find_issue("34")
+
+
+def test_find_issue_reads_an_older_gh_s_missing_issue_wording(gh, tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_ISSUE_MISSING", "old")
+    assert tracker.get(cfg(), tmp_path).find_issue("34") is None

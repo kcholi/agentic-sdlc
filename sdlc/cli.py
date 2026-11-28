@@ -681,14 +681,14 @@ def cmd_pr(args: argparse.Namespace) -> int:
 def cmd_pr_check(args: argparse.Namespace) -> int:
     root = _root()
     cfg = config.load(root)
-    try:
-        body = Path(args.body_file).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        raise UsageError(f"can't read the PR's description from `{args.body_file}`: {error}") from error
     branch = args.branch
     if prcheck.exempt(cfg, branch):
         print(f"sdlc: branch `{branch}` is exempt from the ticket check")
         return 0
+    try:
+        body = Path(args.body_file).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise UsageError(f"can't read the PR's description from `{args.body_file}`: {error}") from error
     ticket = lookup.ticket_from_branch(branch, cfg["ticket_pattern"])
     issue = None
     if ticket is not None:
@@ -702,7 +702,7 @@ def cmd_pr_check(args: argparse.Namespace) -> int:
         for problem in found:
             print(f"  - {problem}", file=sys.stderr)
         return 1
-    print(f"sdlc: PR check passed: #{ticket} is open, has {prcheck.tier_of(issue)}, and this PR closes it.")
+    print(f"sdlc: PR check passed: #{issue.id} is open, has {prcheck.tier_of(issue)}, and this PR closes it.")
     return 0
 
 

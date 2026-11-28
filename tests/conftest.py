@@ -85,8 +85,11 @@ if args[:2] == ["issue", "create"]:
 elif args[:2] == ["issue", "view"] and "FAKE_GH_ISSUE_RAW" in os.environ:
     print(os.environ["FAKE_GH_ISSUE_RAW"])
 elif args[:2] == ["issue", "view"] and os.environ.get("FAKE_GH_ISSUE_MISSING"):
-    sys.stderr.write("GraphQL: Could not resolve to an issue or pull request "
-                     f"with the number of {args[2]}. (repository.issue)\\n")
+    if os.environ["FAKE_GH_ISSUE_MISSING"] == "old":
+        sys.stderr.write(f"GraphQL: Could not resolve to an Issue with the number of {args[2]}. (repository.issue)\\n")
+    else:
+        sys.stderr.write("GraphQL: Could not resolve to an issue or pull request "
+                         f"with the number of {args[2]}. (repository.issue)\\n")
     sys.exit(1)
 elif args[:2] == ["issue", "view"]:
     labels = json.loads(os.environ.get("FAKE_GH_ISSUE_LABELS", '["tier:1", "stage:triage", "bug"]'))
