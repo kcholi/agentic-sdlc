@@ -264,7 +264,7 @@ Refs: #34
 | Not a branch, such as `refs/for/main`, pushed from a branch | the local ticket | the local ticket |
 | Not a branch, pushed from something that isn't one either, such as a tag to a tag | not judged | not judged |
 
-`main` and `master` are always shared, even when a loose `ticket_pattern` matches their names. A deletion isn't judged either. "No ticket" means that commits are judged for the form, the breaking mark and working commits, but not for the `Refs:` footer. Commits pushed under a name with no ticket, such as `34-x:wip`, then count as known to the remote, so a later push to `34-x` doesn't judge their footers: `commit-msg` and CI's check on the PR do.
+A push to `main` or `master` is shared even when a loose `ticket_pattern` matches the name. A deletion isn't judged either. "No ticket" means that commits are judged for the form, the breaking mark and working commits, but not for the `Refs:` footer. Commits pushed under a name with no ticket, such as `34-x:wip`, then count as known to the remote, so a later push to `34-x` doesn't judge their footers: `commit-msg` and CI's check on the PR do.
 
 The message check also runs in CI on the PR, since a local hook can be skipped. On a branch with no ticket, only the conventional form is checked.
 
