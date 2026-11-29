@@ -1,0 +1,13 @@
+issue: "72"
+slug: remove-m1-plan-branches
+tier: 1
+tier_reasons: ["blast 0: docs only, one link in REVIEW.md", "newness 0: no behaviour change", "reversibility 1: a deleted remote branch is restorable from its SHA"]
+scores: [0, 0, 1]
+autopilot: true
+stage: done
+accepted:
+  design: {hash: c04ca1684ed05795, date: 2026-11-29, by: autopilot}
+build: {batch: 1, phase: green, failed: []}
+bypasses: []
+reviewed_patch: ac5e6ea4c6f1e3c8745dc26730eda2d80ddab88b
+brief_url: null
