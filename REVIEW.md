@@ -20,7 +20,7 @@ A finding cites a file and a line, and says what input or state makes it fail. A
 
 - `uv.lock`
 - `.venv/`, `.pytest_cache/`, `.ruff_cache/`
-- `docs/design.md` and `docs/m1-plan.md` (reference documents, reviewed when they are written)
+- `docs/design.md` (a reference document, reviewed when it is written)
 
 ## Summaries
 
