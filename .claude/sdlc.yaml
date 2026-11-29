@@ -15,7 +15,7 @@ features_dir: docs/features
 open_paths: [docs/**]
 
 # Paths that raise a ticket to at least tier 2.
-protected_paths: ["hooks/**", ".github/workflows/**", "sdlc/gate.py", "sdlc/bypass.py", "sdlc/lookup.py", "sdlc/paths.py", "sdlc/config.py", "sdlc/yamlish.py", "sdlc/status.py", "sdlc/commits.py", "sdlc/githooks.py", "sdlc/accept.py", "sdlc/autopilot.py"]
+protected_paths: ["hooks/**", ".github/workflows/**", "sdlc/gate.py", "sdlc/bypass.py", "sdlc/lookup.py", "sdlc/paths.py", "sdlc/config.py", "sdlc/yamlish.py", "sdlc/status.py", "sdlc/commits.py", "sdlc/githooks.py", "sdlc/accept.py", "sdlc/autopilot.py", "sdlc/markdown.py"]
 
 # Where the tests are.
 test_globs: ["tests/**"]

@@ -243,3 +243,21 @@ def test_a_branch_with_leading_zeros_passes_through_the_tracker(gh, repo, monkey
 
 def test_an_unmatched_backtick_before_the_keyword_does_not_hide_it():
     assert prcheck.closes("a `Closes #14", "14") is True
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Text <!-- a\nCloses #14 -->\nmore",
+        "Run `sdlc\nCloses #14` now",
+        "Intro\n\n    Closes #14",
+        "> ```\n> Closes #14\n> ```",
+        "> Run `x\nCloses #14` now",
+        "- a\n\n  ```\n  Closes #14\n  ```",
+        "- Uses `x\nCloses #14` here",
+        "Intro `x\n2. Closes #14` y",
+        "> <!--\n> note\n\nCloses #14",
+    ],
+)
+def test_a_closing_line_in_each_hidden_form_does_not_count(body):
+    assert prcheck.closes(body, "14") is False

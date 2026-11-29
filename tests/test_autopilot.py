@@ -493,6 +493,7 @@ def test_an_interrupt_after_the_commit_keeps_the_acceptance(feature: Path, monke
     [
         "Edits b.py\n\n<!--\n- **Files:** `src/a.py`\n-->",
         "- **Files:** `src/a.py`\n- **Tests:** `t`\n\n<!-->\n\n[NEEDS DECISION] which?\n\n<!-- x -->",
+        "Edits b.py\n\n    - **Files:** `src/a.py`",
     ],
 )
 def test_auto_accept_refuses_what_only_hidden_text_satisfies(feature: Path, files):

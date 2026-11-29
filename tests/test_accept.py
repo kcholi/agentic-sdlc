@@ -256,3 +256,20 @@ def test_only_a_real_fence_opens_code():
     assert accept.open_decisions("```js `x`\n[NEEDS DECISION] a\n") == [2]
     assert accept.open_decisions("    ```\n[NEEDS DECISION] a\n") == [2]
     assert accept.open_decisions("   ```\n[NEEDS DECISION] a\n```\n") == []
+
+
+def test_markers_and_review_lines_in_code_blocks_are_hidden():
+    review = "## Review\n\n"
+    hidden = [
+        "Intro\n\n    [NEEDS DECISION] a or b\n",
+        "- a\n\n  ```\n  [NEEDS DECISION] a or b\n  ```\n",
+        "<!-->\n\nx\n\n<!-- `[NEEDS DECISION]` -->\n",
+    ]
+    for text in hidden:
+        assert accept.open_decisions(text) == [], text
+    assert accept.open_decisions("<!-->\n\n[NEEDS DECISION] which?\n\n<!-- x -->\n") == [3]
+    assert accept.open_decisions("Uses `a\n## Decisions\n[NEEDS DECISION] pick` one\n") == [3]
+    assert not accept.has_review(review + "    Reviewer: NO FINDINGS, 2026-11-28\n")
+    assert not accept.has_review(review + "- a\n\n  ```\n  Reviewer: NO FINDINGS\n  ```\n")
+    assert not accept.has_review(review + "Note `x\nReviewer: NO FINDINGS` here\n")
+    assert accept.has_review(review + "<!-->\nReviewer: NO FINDINGS, 2026-11-28\n")
