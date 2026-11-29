@@ -4,7 +4,7 @@ Issue #11. As of 2026-11-14.
 
 ## Problem
 
-The sdlc process starts from a GitHub issue, but nothing enforces that. The gate only acts on a branch whose name starts with an issue number (the project's `ticket_pattern`). A branch named `fix-wheels`, or the default branch, is left alone, so the process is skipped by simply not opening an issue. The first project to run a feature through the chain (brick-set-generator) wants starting work without an issue by accident to be impossible.
+The sdlc process starts from a GitHub issue, but nothing enforces that. The gate only acts on a branch whose name starts with an issue number (the project's `ticket_pattern`). A branch named `fix-typo`, or the default branch, is left alone, so the process is skipped by simply not opening an issue. The first project to run a feature through the chain (a web app with a shared schema package) wants starting work without an issue by accident to be impossible.
 
 ## Proposed outcome
 
