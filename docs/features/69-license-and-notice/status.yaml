@@ -4,7 +4,7 @@ tier: 1
 tier_reasons: ["blast 0: docs and plugin metadata only", "newness 0: no behaviour changes", "reversibility 1: a published license is hard to take back once the repo is public"]
 scores: [0, 0, 1]
 autopilot: false
-stage: review
+stage: done
 accepted:
   design: {hash: 7d84f65b750f95f5, date: 2026-11-30}
 build: {batch: 1, phase: green, failed: []}
