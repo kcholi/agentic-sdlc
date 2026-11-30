@@ -9,7 +9,8 @@
     {
       "name": "sdlc",
       "source": "./",
-      "description": "An AI-native SDLC for Claude Code"
+      "description": "An AI-native SDLC for Claude Code",
+      "license": "MIT"
     }
   ]
 }
