@@ -4,8 +4,9 @@ tier: 2
 tier_reasons: ["blast 1: CI workflow only, but every project's hook install pins the tags it pushes", "newness 2: new behaviour in the release process; first workflow that writes to the repo", "reversibility 2: a revert removes the workflow, but a wrongly pushed tag needs cleanup and may already be pinned", "protected path: .github/workflows/** sets tier 2 at least"]
 scores: [1, 2, 2]
 autopilot: false
-stage: design
-accepted: {}
+stage: build
+accepted:
+  design: {hash: 48322d0602be98ef, date: 2026-11-30}
 build: {}
 bypasses: []
 reviewed_patch: null
