@@ -8,7 +8,7 @@ Issue #69. As of 2026-11-30.
 
 ## What changed from the design
 
-Nothing.
+- `.claude-plugin/marketplace.json` also got `"license": "MIT"` (17a0e34), at the author's request after the review. The design's file list didn't include it. The commit has no `Departure:` line, so it is recorded here. No R changes.
 
 ## Flags
 
