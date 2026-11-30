@@ -1,6 +1,6 @@
 # AI SDLC plugin: design
 
-As of 2026-11-18. A design for a Claude Code plugin, `sdlc`, that runs feature work from a GitHub issue to a reviewed pull request, following the shape of Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook): intent, design, build, review. An issue's number names its feature folder. The plugin lives in this repo, so that brick-set-generator, `familycfo`, `splitproof` and later projects share one copy.
+As of 2026-11-18. A design for a Claude Code plugin, `sdlc`, that runs feature work from a GitHub issue to a reviewed pull request, following the shape of Anthropic's [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook): intent, design, build, review. An issue's number names its feature folder. The plugin lives in this repo, so that every project that adopts it shares one copy.
 
 The first version ran each ticket through an interview, three documents (intent, spec, plan) and up to three rounds of four reviewers (a "grill"). Issue #40 cut it down to what earned its place on the first tickets. The evidence is on that issue. In short, 96% of interview answers were the recommended option, later grill rounds mostly re-checked their own fixes, and the real bugs were found by code review of the diff.
 
@@ -45,7 +45,7 @@ T0 needs an issue and a PR, and a folder that holds only `status.yaml`.
 
 **The rubric.** The skill scores blast radius, newness and reversibility from 0 to 3. The tier is the highest score, with a 3 read as T2. Size doesn't set the tier: work of more than about a week is split into issues.
 
-**Hard rules.** Each project lists rules in `sdlc.yaml`. A rule can raise the rubric's tier, never lower it. A rule written for the old four tiers, `min_tier: 3`, is read as T2. For brick-set-generator:
+**Hard rules.** Each project lists rules in `sdlc.yaml`. A rule can raise the rubric's tier, never lower it. A rule written for the old four tiers, `min_tier: 3`, is read as T2. For an example project:
 
 - An issue that touches an agreed Pydantic schema, or makes a decision the project records as an ADR, is T2.
 - An issue that touches a protected path is at least T2.
@@ -349,7 +349,7 @@ The max and ultra levels run only when the author asks.
 
 ## Per-project settings
 
-`.claude/sdlc.yaml`, written by `init` and committed. Brick-set-generator's, as an example:
+`.claude/sdlc.yaml`, written by `init` and committed. An example project's:
 
 ```yaml
 tracker: github                  # the only one built; see Out of scope

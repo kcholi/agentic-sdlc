@@ -9,18 +9,18 @@ def cfg(**over):
     return out
 
 
-BRICKS = dict(
+EXAMPLE = dict(
     tier_rules=[
         {"paths": ["packages/**/schemas/**"], "min_tier": 3},
         {"needs_adr": True, "min_tier": 3},
     ],
-    protected_paths=["config/parts.yaml"],
+    protected_paths=["config/items.yaml"],
 )
 
 
 @pytest.mark.parametrize("rubric", [0, 1, 2])
 def test_rule_min_tier_three_raises_to_two(rubric):
-    result = tiers.apply_rules(rubric, ["packages/engine/src/brickgen/schemas/part.py"], False, cfg(**BRICKS))
+    result = tiers.apply_rules(rubric, ["packages/core/src/app/schemas/item.py"], False, cfg(**EXAMPLE))
     assert result.tier == 2
     named = any("packages/**/schemas/**" in reason for reason in result.raised_by)
     assert named is (rubric < 2)
@@ -28,20 +28,20 @@ def test_rule_min_tier_three_raises_to_two(rubric):
 
 @pytest.mark.parametrize(("rubric", "expected"), [(0, 2), (1, 2), (2, 2)])
 def test_a_protected_path_gives_at_least_tier_two(rubric, expected):
-    result = tiers.apply_rules(rubric, ["config/parts.yaml"], False, cfg(**BRICKS))
+    result = tiers.apply_rules(rubric, ["config/items.yaml"], False, cfg(**EXAMPLE))
     assert result.tier == expected
     assert bool(result.raised_by) is (rubric < 2)
 
 
 def test_needing_an_adr_gives_tier_two():
-    result = tiers.apply_rules(1, [], True, cfg(**BRICKS))
+    result = tiers.apply_rules(1, [], True, cfg(**EXAMPLE))
     assert result.tier == 2
     assert any("ADR" in reason for reason in result.raised_by)
 
 
 @pytest.mark.parametrize("rubric", [0, 1, 2])
 def test_no_matching_rule_leaves_the_rubrics_tier(rubric):
-    result = tiers.apply_rules(rubric, ["packages/viewer/src/app.ts"], False, cfg(**BRICKS))
+    result = tiers.apply_rules(rubric, ["packages/web/src/app.ts"], False, cfg(**EXAMPLE))
     assert result.tier == rubric
     assert result.raised_by == []
 
