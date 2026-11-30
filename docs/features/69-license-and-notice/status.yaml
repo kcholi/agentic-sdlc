@@ -1,0 +1,12 @@
+issue: "69"
+slug: license-and-notice
+tier: 1
+tier_reasons: ["blast 0: docs and plugin metadata only", "newness 0: no behaviour changes", "reversibility 1: a published license is hard to take back once the repo is public"]
+scores: [0, 0, 1]
+autopilot: false
+stage: design
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
