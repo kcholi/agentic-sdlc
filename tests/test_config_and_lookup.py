@@ -256,3 +256,30 @@ def test_lacks_ticket_follows_the_ticket_pattern():
     cfg = ticket_cfg(require_ticket=True, ticket_pattern=r"[A-Z]+-\d+")
     assert lookup.lacks_ticket(cfg, "PROJ-123-fix") is False
     assert lookup.lacks_ticket(cfg, "34-x") is True
+
+
+def test_architecture_defaults_to_none(tmp_path: Path):
+    assert config.load(tmp_path)["architecture"] is None
+    write_config(tmp_path, "architecture:\n")
+    assert config.load(tmp_path)["architecture"] is None
+
+
+def test_architecture_is_read_as_a_path(tmp_path: Path):
+    write_config(tmp_path, "architecture: docs/architecture.md\n")
+    assert config.load(tmp_path)["architecture"] == "docs/architecture.md"
+
+
+@pytest.mark.parametrize(
+    "value", ["42", "[docs/a.md]", "''", "'  '", "/etc/architecture.md", "../other/architecture.md", "docs/../../a.md"]
+)
+def test_a_bad_architecture_is_refused(tmp_path: Path, value: str):
+    write_config(tmp_path, f"architecture: {value}\n")
+    with pytest.raises(config.ConfigError, match="`architecture` must be a path inside the repo"):
+        config.load(tmp_path)
+
+
+def test_the_template_has_the_architecture_setting_with_a_comment():
+    template = Path(__file__).resolve().parent.parent / "templates" / "sdlc.yaml"
+    lines = template.read_text().splitlines()
+    assert "architecture:" in lines
+    assert lines[lines.index("architecture:") - 1].startswith("#")

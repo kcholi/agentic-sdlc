@@ -58,3 +58,8 @@ mutation:
 
 # A model per agent, by alias: {reviewer: opus}. Empty keeps the plugin's defaults.
 models: {}
+
+# A document that records the project's components, the volatility each encapsulates, and the
+# rules for which may call which. Designs at tier 2 are checked against it. Empty: none.
+# Needs sdlc 0.7.0 or later everywhere: run `sdlc hooks install` (and `sdlc ci-workflow`) first.
+architecture:
