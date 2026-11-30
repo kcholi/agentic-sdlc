@@ -1,0 +1,12 @@
+issue: "75"
+slug: readme-prereqs-update
+tier: 0
+tier_reasons: ["blast 0: README only", "newness 0: no behaviour change", "reversibility 0: revert a doc edit"]
+scores: [0, 0, 0]
+autopilot: true
+stage: done
+accepted: {}
+build: {batch: 1, phase: green, failed: []}
+bypasses: []
+reviewed_patch: null
+brief_url: null

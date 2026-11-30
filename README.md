@@ -18,6 +18,23 @@ claude plugin install sdlc@agentic-sdlc
 
 Then, in a project, run `/sdlc:init` once.
 
+### What a project needs
+
+Before `/sdlc:init`, have these installed:
+
+- python3 3.10 or later
+- git
+- the GitHub CLI, `gh`, signed in (`gh auth login`)
+- [prek](https://prek.j178.dev) or pre-commit, to run the git hooks
+
+### Update
+
+Update the plugin, then run `sdlc hooks install` again in each project that uses it. That moves the `rev` in the project's `.pre-commit-config.yaml` to the new version.
+
+```sh
+claude plugin update sdlc@agentic-sdlc
+```
+
 ## How it works
 
 Each GitHub issue gets a tier, and the tier decides what is written and reviewed before the code.
