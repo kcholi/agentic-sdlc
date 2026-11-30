@@ -47,3 +47,9 @@ def test_the_reviewer_checks_the_design_against_the_architecture():
         assert part in one, part
     four = text[text.index("4. **Is anything over-built?**") :]
     assert "unless it encapsulates a volatility the architecture document names" in four
+
+
+def test_the_reviewer_makes_no_architecture_check_without_the_line():
+    text = " ".join((ROOT / "agents" / "reviewer.md").read_text().split())
+    assert "Without that line, make no architecture check" in text
+    assert "with a `The architecture:` line in the brief: unless it encapsulates" in text

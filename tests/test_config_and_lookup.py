@@ -286,7 +286,13 @@ def test_the_template_has_the_architecture_setting_with_a_comment():
 
 
 @pytest.mark.parametrize("value", ["C:/arch.md", "'..\\\\outside.md'", "'docs\\\\a.md'", "~/arch.md", "' docs/a.md'"])
-def test_an_architecture_outside_the_repo_by_another_spelling_is_refused(tmp_path: Path, value: str):
+def test_an_architecture_in_another_spelling_is_refused(tmp_path: Path, value: str):
     write_config(tmp_path, f"architecture: {value}\n")
     with pytest.raises(config.ConfigError, match="`architecture` must be a path inside the repo"):
         config.load(tmp_path)
+
+
+@pytest.mark.parametrize("value", ["a:b.md", "~arch.md", "docs/~draft.md"])
+def test_an_architecture_that_only_looks_like_a_drive_or_home_is_read(tmp_path: Path, value: str):
+    write_config(tmp_path, f"architecture: '{value}'\n")
+    assert config.load(tmp_path)["architecture"] == value

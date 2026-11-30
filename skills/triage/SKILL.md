@@ -69,7 +69,7 @@ Score each of the first three from 0 to 3. The rubric's tier is the highest of t
 
 Score blast radius by **what others see change**, not by how many folders the diff touches. Two lines in each of three packages, to keep them in step, is a 2. A new surface that others will call is a 3, even in one file.
 
-When the architecture document was read in section 3, a ticket that adds a component, or a kind of call between components that the document doesn't have, is a decision about the architecture, and scores 3 for newness.
+When the settings name an architecture document that can be read, a ticket that adds a component, or a kind of call between components that the document doesn't have, is a decision about the architecture, and scores 3 for newness.
 
 Then judge **size**, which doesn't set the tier: if the work is more than about a week or has parts that could ship alone, propose splitting it into several issues before going on.
 

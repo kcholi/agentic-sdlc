@@ -159,3 +159,19 @@ def test_init_asks_about_an_architecture_document_only_when_found():
     assert "question 8's answer to `architecture`" in text
     assert "A refresh doesn't ask question 8" in text
     assert "Don't ask about anything else" in text
+
+
+def test_a_tier_raised_to_two_in_autopilot_owes_the_tier_two_design():
+    text = flat("skills", "design", "SKILL.md")
+    handover = text[text.index("## 5. Hand over") :]
+    assert "A tier that rises to 2 owes what tier 2 holds" in handover
+    assert "run the review again with the tier 2 brief, replacing the `## Review` section" in handover
+
+
+def test_triage_applies_the_architecture_rule_only_to_a_readable_document():
+    assert "When the settings name an architecture document that can be read, a ticket that adds" in triage_text()
+
+
+def test_init_refresh_rewrites_the_ci_ticket_check_before_the_key():
+    text = flat("skills", "init", "SKILL.md")
+    assert re.search(r"A refresh doesn't ask question 8.{0,400}replaced with `sdlc ci-workflow`'s output", text)
