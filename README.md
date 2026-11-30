@@ -47,3 +47,7 @@ The git hooks that check commit messages and pushes run from a `.pre-commit-conf
 ## Design
 
 The design is in [docs/design.md](docs/design.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Credits for adapted ideas are in [NOTICE](NOTICE).
