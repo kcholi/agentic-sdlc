@@ -48,7 +48,7 @@ If a branch for this issue exists but has no folder (a tier-0 branch made before
 
 ## 3. Learn enough to judge
 
-Read what the issue touches: the code it names, the ADRs in the project's docs, and the settings in `.claude/sdlc.yaml`. Keep this short. You need to know which paths will change and whether a decision is being made, not how to build it. List the paths you expect the work to touch.
+Read what the issue touches: the code it names, the ADRs in the project's docs, the settings in `.claude/sdlc.yaml`, and the document named by `architecture` in those settings, if set. If that setting names something that isn't a readable file, say so in one line and score without it. Keep this short. You need to know which paths will change and whether a decision is being made, not how to build it. List the paths you expect the work to touch.
 
 ## 4. Score the rubric
 
@@ -68,6 +68,8 @@ Score each of the first three from 0 to 3. The rubric's tier is the highest of t
 | 3 | Several packages, a public surface, or an agreed schema | A new concept, surface or decision that deserves an ADR | Others will depend on it: stored data, a schema, a published interface |
 
 Score blast radius by **what others see change**, not by how many folders the diff touches. Two lines in each of three packages, to keep them in step, is a 2. A new surface that others will call is a 3, even in one file.
+
+When the settings name an architecture document that can be read, a ticket that adds a component, or a kind of call between components that the document doesn't have, is a decision about the architecture, and scores 3 for newness.
 
 Then judge **size**, which doesn't set the tier: if the work is more than about a week or has parts that could ship alone, propose splitting it into several issues before going on.
 

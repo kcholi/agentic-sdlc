@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sdlc import githooks, yamlish
@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
     "models": {},
     "require_ticket": False,
     "exempt_branches": [],
+    "architecture": None,
 }
 LISTS = (
     "open_paths", "protected_paths", "test_globs", "tier_rules", "breaking_paths",
@@ -123,3 +124,18 @@ def _validate(cfg: dict[str, Any], path: Path) -> None:
     for entry in cfg["exempt_branches"]:
         if not isinstance(entry, str):
             raise ConfigError(f"{path}: `exempt_branches` entries must be text, not {entry!r}")
+    if cfg["architecture"] is not None and not _inside_repo(cfg["architecture"]):
+        raise ConfigError(
+            f"{path}: `architecture` must be a path inside the repo, relative, with `/` between parts "
+            f"and no padding, not {cfg['architecture']!r}"
+        )
+
+
+def _inside_repo(value: Any) -> bool:
+    """Unpadded text that names a relative path, with `/` between parts and no `..`, home or drive."""
+    if not isinstance(value, str) or not value or value != value.strip():
+        return False
+    if "\\" in value or value == "~" or value.startswith("~/") or re.match(r"[A-Za-z]:[/\\]", value):
+        return False
+    relative = PurePosixPath(value)
+    return not relative.is_absolute() and ".." not in relative.parts

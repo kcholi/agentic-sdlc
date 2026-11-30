@@ -20,7 +20,10 @@ Non-goals: what this doesn't build, and what must not change. -->
 
 <!-- Tier 2. The approach. The interfaces that change, exactly: signatures, command output,
 settings keys, file formats. How it fails: what happens on bad input, a missing file, a
-dependency that is down. Delete this section at tier 1 unless an interface changes. -->
+dependency that is down. When the project's settings name an architecture document, say where it
+lands: the components touched or added, the volatility each encapsulates, and each new call
+between components with the rule that allows it. Delete this section at tier 1 unless an
+interface changes. -->
 
 ## Decisions
 

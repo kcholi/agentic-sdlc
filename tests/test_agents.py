@@ -36,3 +36,20 @@ def test_the_reviewer_returns_findings_in_the_form_the_skill_reads():
 
 def test_the_design_skill_names_the_reviewer_as_a_plugin_agent():
     assert "sdlc:reviewer" in (ROOT / "skills" / "design" / "SKILL.md").read_text()
+
+
+def test_the_reviewer_checks_the_design_against_the_architecture():
+    text = " ".join((ROOT / "agents" / "reviewer.md").read_text().split())
+    given = text[text.index("## What you are given") : text.index("## Four questions")]
+    assert "`The architecture:`" in given
+    one = text[text.index("1. **Does it match the code?**") : text.index("2. **How does it fail?**")]
+    for part in ("`The architecture:` line", "named as new", "follow the document's rules", "extend the component"):
+        assert part in one, part
+    four = text[text.index("4. **Is anything over-built?**") :]
+    assert "unless it encapsulates a volatility the architecture document names" in four
+
+
+def test_the_reviewer_makes_no_architecture_check_without_the_line():
+    text = " ".join((ROOT / "agents" / "reviewer.md").read_text().split())
+    assert "Without that line, make no architecture check" in text
+    assert "with a `The architecture:` line in the brief: unless it encapsulates" in text

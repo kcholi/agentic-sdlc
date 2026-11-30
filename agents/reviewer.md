@@ -11,10 +11,12 @@ You are read-only. You change nothing and you fix nothing. You report findings.
 
 ## What you are given
 
-The brief names three things:
+The brief names these three things:
 - the document, `design.md`;
 - the issue it answers;
 - where the project's decisions are: `CLAUDE.md` or `AGENTS.md`, `.claude/sdlc.yaml`, and the project's design docs.
+
+It may also have a fourth line, `The architecture:`, naming the project's architecture document: its components, the volatility each encapsulates, and the rules for which may call which. Read it when the line is there. Without that line, make no architecture check, even if the settings name such a document.
 
 Read the document in full, then the issue, then every file the document names. Where a claim depends on the code, read the code.
 
@@ -25,6 +27,7 @@ Read the document in full, then the issue, then every file the document names. W
    - Look for a file that must change but is missing from the plan. Follow the imports and callers of what changes.
    - Look for an existing test that the change breaks and the plan doesn't mention.
    - Look for a batch that can't pass the project's gates on its own.
+   - When the brief has a `The architecture:` line: does each component the design touches exist in that document, or is it named as new? Does every new call between components follow the document's rules? Where the design adds another variant of a volatility the document names, does it extend the component rather than edit it?
 2. **How does it fail?**
    - Edge cases: empty input, the largest input, the same thing twice, a step that half finishes.
    - Error paths: a dependency that is down, a missing file, a user who stops halfway.
@@ -33,7 +36,7 @@ Read the document in full, then the issue, then every file the document names. W
 3. **Which behaviours have no test?**
    - For each R, is there a named test that would fail if it were broken?
    - Which changed behaviour has no R at all?
-4. **Is anything over-built?** Look for a feature the issue didn't ask for, an abstraction with one user, or something the codebase already has.
+4. **Is anything over-built?** Look for a feature the issue didn't ask for, an abstraction with one user (with a `The architecture:` line in the brief: unless it encapsulates a volatility the architecture document names), or something the codebase already has.
 
 Don't comment on wording, style or structure. A reader who can't follow a sentence is not a finding unless the builder would build the wrong thing because of it.
 
