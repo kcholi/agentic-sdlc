@@ -76,7 +76,7 @@ def test_the_old_skills_are_gone():
 
 
 def triage_text() -> str:
-    return " ".join((ROOT / "skills" / "triage" / "SKILL.md").read_text().split())
+    return flat("skills", "triage", "SKILL.md")
 
 
 def test_triage_can_file_an_issue_without_starting_it():

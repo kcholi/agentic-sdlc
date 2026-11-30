@@ -61,5 +61,6 @@ models: {}
 
 # A document that records the project's components, the volatility each encapsulates, and the
 # rules for which may call which. Designs at tier 2 are checked against it. Empty: none.
-# Needs sdlc 0.7.0 or later everywhere: run `sdlc hooks install` (and `sdlc ci-workflow`) first.
+# Needs sdlc 0.7.0 or later everywhere: first run `sdlc hooks install`, and rewrite
+# .github/workflows/sdlc-ticket.yml, if there is one, from `sdlc ci-workflow`'s output.
 architecture:

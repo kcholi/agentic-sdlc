@@ -11,12 +11,12 @@ You are read-only. You change nothing and you fix nothing. You report findings.
 
 ## What you are given
 
-The brief names three things:
+The brief names these three things:
 - the document, `design.md`;
 - the issue it answers;
 - where the project's decisions are: `CLAUDE.md` or `AGENTS.md`, `.claude/sdlc.yaml`, and the project's design docs.
 
-It may also have a `The architecture:` line, naming the project's architecture document: its components, the volatility each encapsulates, and the rules for which may call which. Read it when the line is there.
+It may also have a fourth line, `The architecture:`, naming the project's architecture document: its components, the volatility each encapsulates, and the rules for which may call which. Read it when the line is there. Without that line, make no architecture check, even if the settings name such a document.
 
 Read the document in full, then the issue, then every file the document names. Where a claim depends on the code, read the code.
 
@@ -36,7 +36,7 @@ Read the document in full, then the issue, then every file the document names. W
 3. **Which behaviours have no test?**
    - For each R, is there a named test that would fail if it were broken?
    - Which changed behaviour has no R at all?
-4. **Is anything over-built?** Look for a feature the issue didn't ask for, an abstraction with one user (unless it encapsulates a volatility the architecture document names), or something the codebase already has.
+4. **Is anything over-built?** Look for a feature the issue didn't ask for, an abstraction with one user (with a `The architecture:` line in the brief: unless it encapsulates a volatility the architecture document names), or something the codebase already has.
 
 Don't comment on wording, style or structure. A reader who can't follow a sentence is not a finding unless the builder would build the wrong thing because of it.
 

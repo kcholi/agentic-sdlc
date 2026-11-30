@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 import re
 import sys
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from sdlc import githooks, yamlish
@@ -129,8 +129,10 @@ def _validate(cfg: dict[str, Any], path: Path) -> None:
 
 
 def _inside_repo(value: Any) -> bool:
-    """Non-blank text that names a relative path with no `..` part."""
-    if not isinstance(value, str) or not value.strip():
+    """Text that names a relative path, with `/` between parts and no `..`, `~` or drive."""
+    if not isinstance(value, str) or not value.strip() or value != value.strip():
+        return False
+    if "\\" in value or value.startswith("~") or PureWindowsPath(value).drive:
         return False
     relative = PurePosixPath(value)
     return not relative.is_absolute() and ".." not in relative.parts

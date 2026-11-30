@@ -283,3 +283,10 @@ def test_the_template_has_the_architecture_setting_with_a_comment():
     lines = template.read_text().splitlines()
     assert "architecture:" in lines
     assert lines[lines.index("architecture:") - 1].startswith("#")
+
+
+@pytest.mark.parametrize("value", ["C:/arch.md", "'..\\\\outside.md'", "'docs\\\\a.md'", "~/arch.md", "' docs/a.md'"])
+def test_an_architecture_outside_the_repo_by_another_spelling_is_refused(tmp_path: Path, value: str):
+    write_config(tmp_path, f"architecture: {value}\n")
+    with pytest.raises(config.ConfigError, match="`architecture` must be a path inside the repo"):
+        config.load(tmp_path)

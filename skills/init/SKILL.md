@@ -63,7 +63,9 @@ sdlc labels ensure
 
 If the author chose the CI ticket check (question 6), run `sdlc ci-workflow` and write its output to `.github/workflows/sdlc-ticket.yml`, only if that file doesn't exist.
 
-On a refresh, which skips step 3: if `.github/workflows/sdlc-ticket.yml` is missing, ask question 6 now. A refresh doesn't ask question 8: a project that already uses the plugin sets `architecture` by hand, as the settings template's comment says, after `sdlc hooks install` has moved the hooks to the new version. On a yes, write the file as above, and if `exempt_branches` is empty, ask question 7 too and set it in step 7.
+On a refresh, which skips step 3: if `.github/workflows/sdlc-ticket.yml` is missing, ask question 6 now. On a yes, write the file as above, and if `exempt_branches` is empty, ask question 7 too and set it in step 7.
+
+A refresh doesn't ask question 8: a project that already uses the plugin sets `architecture` by hand, as the settings template's comment says, once `sdlc hooks install` has moved the hooks to the new version and an existing `.github/workflows/sdlc-ticket.yml` has been replaced with `sdlc ci-workflow`'s output.
 
 Then copy these, each only if the project doesn't have one:
 
