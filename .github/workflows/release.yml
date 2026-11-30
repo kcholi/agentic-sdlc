@@ -1,0 +1,24 @@
+# Pushes v<version> when a push to main changes the version in .claude-plugin/plugin.json (#73).
+# It runs on every push to main, unfiltered, so a bump can't go untagged without a red run; the script
+# does nothing when the version is unchanged. See docs/features/73-auto-release-tag/design.md (D7).
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the version
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: python3 scripts/release_tag.py --before "$BEFORE" --after "$AFTER"

@@ -220,3 +220,24 @@ def test_a_bad_manifest_at_after_fails(repo, origin, content, reason):
     assert result.returncode == 1
     assert f"plugin.json at {after}: {reason}" in result.stderr
     assert remote_tags(origin) == {}
+
+
+def test_the_release_workflow_tags_on_push_to_main_only():
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+    assert "on:\n  push:\n    branches: [main]\n" in text
+    for absent in ("pull_request", "paths:", "concurrency"):
+        assert absent not in text
+    assert "permissions:\n  contents: write\n" in text
+    assert "fetch-depth: 0" in text
+    assert "BEFORE: ${{ github.event.before }}" in text
+    assert "AFTER: ${{ github.sha }}" in text
+    run_line = next(line for line in text.splitlines() if line.strip().startswith("run:"))
+    assert run_line.strip() == 'run: python3 scripts/release_tag.py --before "$BEFORE" --after "$AFTER"'
+
+
+def test_the_design_doc_names_the_release_workflow():
+    text = (ROOT / "docs" / "design.md").read_text()
+    paragraph = text[text.index("**Releases.**") :].split("\n\n", 1)[0]
+    assert "`release` workflow" in paragraph
+    assert "never moved" in paragraph
+    assert "git tag v<version> <merge commit> && git push origin v<version>" in paragraph
