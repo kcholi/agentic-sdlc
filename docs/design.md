@@ -43,7 +43,7 @@ The old milestones 2 to 4 (build guardrails, a five-pass review stage, evals) we
 
 T0 needs an issue and a PR, and a folder that holds only `status.yaml`.
 
-**The rubric.** The skill scores blast radius, newness and reversibility from 0 to 3. The tier is the highest score, with a 3 read as T2. Size doesn't set the tier: work of more than about a week is split into issues.
+**The rubric.** The skill scores blast radius, newness and reversibility from 0 to 3. The tier is the highest score, with a 3 read as T2. Size doesn't set the tier: work of more than about a week is split into issues. When the project names an architecture document (see Design review), a ticket that adds a component, or a kind of call between components the document doesn't have, scores 3 for newness (#80).
 
 **Hard rules.** Each project lists rules in `sdlc.yaml`. A rule can raise the rubric's tier, never lower it. A rule written for the old four tiers, `min_tier: 3`, is read as T2. For an example project:
 
@@ -137,6 +137,8 @@ With `--file-only`, or when the author chooses "file it, don't start", it only c
 
 A choice the repo can't settle is written as `[NEEDS DECISION]` and put to the author. `sdlc accept` refuses the document while one is left outside code. At T2 the skill then runs the reviewer (see Design review). It asks for acceptance once.
 
+When `sdlc.yaml` names an `architecture` document, the skill reads it, and a T2 design's Design section says where the change lands: the components touched or added, the volatility each encapsulates, and each new call between components with the rule that allows it (#80).
+
 The document's sections:
 
 - **Why and what:** the issue linked, and non-goals. For a bug: observed, expected and the root cause.
@@ -200,6 +202,8 @@ The design skill checks each finding against the code:
 - Where only a conversation outside the files shows the finding is wrong, the author decides.
 
 A second pass runs only when a blocker changed the approach. The skill then writes a `## Review` section: one `Reviewer:` line with the counts and the date, and the declined blockers and majors with their reasons. `sdlc accept` at T2 refuses a design without that line.
+
+**The architecture** (#80). A project can name a document that records its components, the volatility each encapsulates, and the rules for which may call which, as `architecture` in `sdlc.yaml`. The idea is Juval Löwy's IDesign method: decompose by what is likely to change, and close the layering. The plugin doesn't require IDesign's roles; the document is the project's. At T2 the reviewer's brief names the document on a `The architecture:` line, and the reviewer checks the design against it: components that exist or are named as new, calls the rules allow, and a new variant of a named volatility added by extending its component rather than editing it. That is where open-closed applies; elsewhere an abstraction with one user is still over-built. A T1 design, reviewed or not, isn't checked against it. The key needs sdlc 0.7.0 or later wherever the file is read, so the hook `rev` moves first.
 
 One reviewer, not four: on the first tickets, one generalist reviewer (the old `critic`) found 49 of the 59 real items, and splitting the job mostly produced duplicates.
 
@@ -373,6 +377,7 @@ mutation:
   ci_only: true
   tools: []
 models: {}                       # such as {reviewer: opus}; empty keeps the default
+architecture: docs/architecture.md   # checked against at T2 (#80); empty: none
 ```
 
 ## Failure handling

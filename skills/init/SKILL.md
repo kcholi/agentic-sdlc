@@ -26,6 +26,7 @@ Find, without asking:
 - **Paths that must not change casually:** candidates for `protected_paths`.
 - **Whether the project has ADRs.** If it does, propose the rule `{needs_adr: true, min_tier: 2}`.
 - **Files a new worktree would lack:** `.env`, installed dependencies. These give the worktree setup commands.
+- **An architecture document:** one that records the project's components, the volatility each encapsulates, and the rules for which may call which (IDesign's Managers, Engines, ResourceAccess and Utilities are one way to write it). It is the candidate for question 8.
 
 ## 3. Ask the author
 
@@ -38,12 +39,13 @@ One question each, with what you found as the recommended answer:
 5. Whether to require every branch to start from a ticket (default no). Say what this does: a branch has a ticket when its name begins with a ticket id, then `-` or the end of the name (`11-fix-wheels`). When the rule is on, a source edit on any other branch, `main` included, is refused by the edit gate, and so is a push of such a branch, unless the branch is listed as exempt. The settings file `.claude/sdlc.yaml` is under the same gate, so on a branch with no ticket it can be edited only after the author runs `/sdlc:bypass`. Every place that uses the file must have the updated plugin, because an older plugin rejects the two new keys. The answers are written to `.claude/sdlc.yaml`.
 6. Whether to add the CI ticket check (default yes). Say what it does: a workflow, `.github/workflows/sdlc-ticket.yml`, that fails a PR unless its branch starts with an open issue's number, that issue has a tier label, and the PR's description closes it (`Closes #N`, or another of GitHub's closing keywords). It re-runs when the PR is edited, not when the issue's labels change, so after labelling an issue the author re-runs the job. It pins the plugin's version and checks out the plugin's repo, which must be public, or the project adds a read-only `SDLC_PLUGIN_TOKEN` secret. It applies whatever the answer to 5.
 7. Only if the answer to 5 is yes, or to question 6 (the CI ticket check) is yes: which branches need no ticket (default none), as globs on the whole branch name. `*` stays inside one `/` and `**` crosses it, so `release/*` does not cover `release/1.2/rc` but `release/**` does. `main` is refused for source edits and for pushes unless it is listed. Recommend `sdlc-init` as the first choice, because it is the branch this setup works on and a push of a branch with no ticket is refused while the rule is on (`/sdlc:bypass` does not cover a push). The CI ticket check honours the same list, so without `sdlc-init` in it, the setup PR fails its own check.
+8. Only if you found an architecture document in step 2: whether to name it as `architecture`, so that tier 2 designs are checked against it. Say that the key needs sdlc 0.7.0 or later everywhere the file is read, the git hooks and the CI ticket check included, and that an older plugin refuses it.
 
 Don't ask about anything else. The defaults hold for the rest.
 
 ## 4. Write the settings
 
-Copy `${CLAUDE_PLUGIN_ROOT}/templates/sdlc.yaml` to `.claude/sdlc.yaml` and fill in the answers to questions 2 to 4. The answer to question 1, the checks, goes to the hook config in section 6, not here. Leave `require_ticket: false` and `exempt_branches: []` as the template has them for now: if the rule were on, the edit gate would refuse the files that steps 5 and 6 write, none of which is under `open_paths`. Keep the file in the template's simple form: one line per value, lists in brackets or as `- item` lines, no multi-line text.
+Copy `${CLAUDE_PLUGIN_ROOT}/templates/sdlc.yaml` to `.claude/sdlc.yaml` and fill in the answers to questions 2 to 4, and question 8's answer to `architecture`. The answer to question 1, the checks, goes to the hook config in section 6, not here. Leave `require_ticket: false` and `exempt_branches: []` as the template has them for now: if the rule were on, the edit gate would refuse the files that steps 5 and 6 write, none of which is under `open_paths`. Keep the file in the template's simple form: one line per value, lists in brackets or as `- item` lines, no multi-line text.
 
 Check that it reads:
 
@@ -61,7 +63,7 @@ sdlc labels ensure
 
 If the author chose the CI ticket check (question 6), run `sdlc ci-workflow` and write its output to `.github/workflows/sdlc-ticket.yml`, only if that file doesn't exist.
 
-On a refresh, which skips step 3: if `.github/workflows/sdlc-ticket.yml` is missing, ask question 6 now. On a yes, write the file as above, and if `exempt_branches` is empty, ask question 7 too and set it in step 7.
+On a refresh, which skips step 3: if `.github/workflows/sdlc-ticket.yml` is missing, ask question 6 now. A refresh doesn't ask question 8: a project that already uses the plugin sets `architecture` by hand, as the settings template's comment says, after `sdlc hooks install` has moved the hooks to the new version. On a yes, write the file as above, and if `exempt_branches` is empty, ask question 7 too and set it in step 7.
 
 Then copy these, each only if the project doesn't have one:
 

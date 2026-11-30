@@ -112,3 +112,50 @@ def test_init_offers_the_ticket_check_without_overwriting():
     # A refresh offers it when the file is missing.
     assert re.search(r"refresh.{0,300}sdlc-ticket\.yml.{0,40}missing", text, re.IGNORECASE | re.DOTALL)
     assert re.search(r"sdlc-ticket\.yml.{0,80}only if (that|the) file doesn't exist", text, re.DOTALL)
+
+
+def flat(*parts: str) -> str:
+    return " ".join((ROOT.joinpath(*parts)).read_text().split())
+
+
+def test_the_design_skill_reads_the_architecture_and_asks_where_it_lands():
+    text = flat("skills", "design", "SKILL.md")
+    for rule in [
+        "the document named by `architecture`",
+        "**Where it lands**",
+        "`The architecture: <path>`",
+        "Only at tier 2 does the brief have the `The architecture:` line",
+    ]:
+        assert rule in text, rule
+    brief = text[text.index("Review the design for issue") :]
+    assert brief.index("The project's decisions:") < brief.index("The architecture: <path>")
+
+
+def test_the_design_skill_goes_on_without_a_missing_architecture():
+    text = flat("skills", "design", "SKILL.md")
+    assert "isn't a readable file" in text
+    assert re.search(r"isn't a readable file.{0,300}as if the setting were empty.{0,200}not a stop", text)
+
+
+def test_the_design_template_asks_where_it_lands():
+    text = flat("templates", "design.md")
+    design = text[text.index("## Design") : text.index("## Decisions")]
+    assert "architecture document" in design
+    assert "where it lands" in design
+
+
+def test_triage_reads_the_architecture_and_scores_a_new_component_as_new():
+    text = triage_text()
+    learn = text[text.index("## 3. Learn enough to judge") : text.index("## 4. Score the rubric")]
+    assert "the document named by `architecture`" in learn
+    assert "isn't a readable file" in learn
+    score = text[text.index("## 4. Score the rubric") : text.index("## 5.")]
+    assert re.search(r"adds a component, or a kind of call between components.{0,200}scores 3 for newness", score)
+
+
+def test_init_asks_about_an_architecture_document_only_when_found():
+    text = flat("skills", "init", "SKILL.md")
+    assert re.search(r"8\. Only if you found .{0,40}architecture document", text)
+    assert "question 8's answer to `architecture`" in text
+    assert "A refresh doesn't ask question 8" in text
+    assert "Don't ask about anything else" in text

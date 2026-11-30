@@ -27,7 +27,7 @@ The ticket's folder is `<features_dir>/<issue>-<slug>/`, with `features_dir` fro
 Read, in this order, as much as the document needs:
 
 1. The issue: `sdlc issue view <number>`. It is the intent. Link it in the document; don't restate it.
-2. The project's rules: `CLAUDE.md` or `AGENTS.md`, its design docs, `.claude/sdlc.yaml`.
+2. The project's rules: `CLAUDE.md` or `AGENTS.md`, its design docs, `.claude/sdlc.yaml`, and the document named by `architecture` in those settings, if set. That document records the project's components, the volatility each encapsulates, and the rules for which may call which. If the setting names something that isn't a readable file (missing, or a directory), tell the author in one line and go on as if the setting were empty. In autopilot that line goes in the hand-over; it is not a stop.
 3. The code the work touches. Read it closely enough to name the files, the interfaces that change and the tests that already pin them.
 
 Never ask the author something the repo answers.
@@ -46,6 +46,7 @@ Rules that the later stages depend on:
 - **Behaviours are numbered** R1, R2 and so on, one each, never renumbered. The tests, the review and the PR all point at these numbers.
 - **The plan lists files and tests, not steps.** Each batch is one commit that passes the project's checks alone. It names every file it touches and each test with the R it proves. Don't write code bodies: the builder decides how, within the interfaces stated here.
 - **Each batch is marked** `red-first`, `after` or `none`. `red-first` is the default and is mandatory for a bug fix. `after` and `none` need a reason.
+- **Where it lands**: at tier 2 when the architecture document was read: a short note in `## Design` that names the components the ticket changes or adds (a new one is named as new), the volatility each encapsulates, and each new call between components with the rule that allows it. Where the ticket adds another variant of a volatility the document names, say how it extends the component rather than editing it. At tier 1 there is no such note.
 
 ## 3. Settle the real decisions
 
@@ -69,7 +70,10 @@ Review the design for issue #<number>, "<title>".
 Document: <path to design.md>
 The issue: `sdlc issue view <number>`
 The project's decisions: <CLAUDE.md or AGENTS.md, the design docs, .claude/sdlc.yaml>
+The architecture: <path>
 ```
+
+Only at tier 2 does the brief have the `The architecture:` line, and only when the architecture document was read. It names the document's path from the settings, as `The architecture: <path>`. At tier 1 in autopilot, leave it out: a tier 1 design has no Where it lands note to check.
 
 It returns `FINDING ... END` blocks, or `NO FINDINGS`. A timeout or an error isn't a clean result: run it once more, and if it fails again tell the author.
 
