@@ -4,7 +4,7 @@ tier: 2
 tier_reasons: ["blast radius 3: every project's pinned hooks and CI read .claude/sdlc.yaml, so its contract is a public surface", "newness 3: a decision on how settings stay compatible across pinned versions, possibly a new key", "reversibility 3: projects will rely on the new behaviour, and released tags never move", "protected paths touched: sdlc/config.py, sdlc/gate.py, hooks/** (already tier 2 by the rubric)"]
 scores: [3, 3, 3]
 autopilot: false
-stage: review
+stage: done
 accepted:
   design: {hash: 8c93d82ad0abfdbd, date: 2026-12-05}
 build: {batch: 3, phase: green, failed: []}
