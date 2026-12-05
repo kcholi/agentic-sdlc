@@ -492,7 +492,7 @@ def cmd_ship(args: argparse.Namespace) -> int:
         raise UsageError(f"the PR body {args.pr_body} can't be read: {error}") from error
     branch = lookup.current_branch(root)
     # Before the review's check: a merge would show there as a changed diff, not as what it is.
-    fold_base, lease = _prepare_fold(root, cfg, branch, push=not args.no_push)
+    fold_base, lease = _prepare_fold(root, folder, cfg, branch, push=not args.no_push)
     if data["tier"] != 0:
         _check_review(root, folder, data)
     for note in build.run_checks(root):
@@ -530,7 +530,14 @@ def cmd_ship(args: argparse.Namespace) -> int:
             folded = history.fold(root, folder, fold_base, history.docs_message(data))
         except BaseException as error:
             undone, why = _undo_ship(root, folder, branch, names, before, head, committed)
-            if not isinstance(error, history.HistoryError):  # an interrupt: undone, and it goes on as one
+            if not isinstance(error, history.HistoryError):  # an interrupt: it goes on as one, after saying so
+                if not undone:
+                    print(
+                        f"sdlc: the fold was interrupted, and the ship couldn't be undone ({why}). The ticket is at "
+                        f"`done` and nothing was pushed. Push by hand with `--force-with-lease`, then set the PR's "
+                        "description and mark it ready.",
+                        file=sys.stderr,
+                    )
                 raise
             if not undone:
                 raise UsageError(
@@ -616,7 +623,7 @@ def _remote_tip(root: Path, branch: str) -> str | None:
     return tips[0] if tips else None
 
 
-def _prepare_fold(root: Path, cfg: dict, branch: str | None, push: bool) -> tuple[str | None, str | None]:
+def _prepare_fold(root: Path, folder: Path, cfg: dict, branch: str | None, push: bool) -> tuple[str | None, str | None]:
     """The base to fold against and the sha to lease the push on, checked before ship writes anything.
 
     The base is None when the fold is off or skipped. Refuses a branch that can't be folded, and a
@@ -633,23 +640,33 @@ def _prepare_fold(root: Path, cfg: dict, branch: str | None, push: bool) -> tupl
         history.check(root, base)
     except history.HistoryError as error:
         raise UsageError(f"the branch can't be folded: {error}") from error
-    refused = _refused_by_pre_push(root, base, branch, cfg)
+    refused = _refused_by_pre_push(root, folder, base, branch, cfg)
     if refused:
+        left = "pushed as it is" if push else "left as it is"
         print(
             "sdlc: the fold is skipped: the pre-push hook would judge the rebuilt commits again and refuse "
-            f"this one: {refused}. The branch is pushed as it is.",
+            f"this one: {refused}. The branch is {left}.",
             file=sys.stderr,
         )
         return None, None
     lease = None
-    if not push:  # no network: the tracking ref, unless there is none and origin may have the branch
+    if not push:  # the tracking ref; origin only when there is none, and an unreadable origin isn't an error
         tracking = build.git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
         lease = tracking.stdout.strip() or None
-    if push or lease is None:
+        if lease is None:
+            try:
+                lease = _remote_tip(root, str(branch))
+            except UsageError as error:
+                print(f"sdlc: {error}. The push printed below has no lease sha: check origin first.", file=sys.stderr)
+    else:
         lease = _remote_tip(root, str(branch))
     if lease is not None and build.git(root, "merge-base", "--is-ancestor", lease, "HEAD").returncode != 0:
+        if build.git(root, "cat-file", "-e", f"{lease}^{{commit}}").returncode != 0:
+            build.git(root, "fetch", "-q", "--no-tags", "origin", f"refs/heads/{branch}")
         subject = build.git(root, "log", "-1", "--format=%s", lease).stdout.strip()
-        if subject == history.SUBJECT:
+        rel = folder.resolve().relative_to(Path(root).resolve()).as_posix()
+        same = build.git(root, "diff", "--quiet", lease, "HEAD", "--", ".", f":(exclude){rel}").returncode == 0
+        if subject == history.SUBJECT and same:
             raise UsageError(
                 f"the remote's branch already holds a folded ship of this ticket ({lease[:7]}): an earlier push "
                 f"landed. Move summary.md aside, run `git fetch origin` and `git reset --keep origin/{branch}`, "
@@ -658,17 +675,21 @@ def _prepare_fold(root: Path, cfg: dict, branch: str | None, push: bool) -> tupl
         raise UsageError(
             f"the remote's branch has commits this one doesn't (its tip is {lease[:7]}): merge or rebase them "
             "first, then run `sdlc ship` again. A forced push would overwrite them. If an earlier `sdlc ship` "
-            f"pushed it, its tip is `{history.SUBJECT}`: fetch it and `git reset --keep origin/{branch}` instead."
+            f"pushed it, its tip is `{history.SUBJECT}`: rebase this branch's newer commits onto it instead."
         )
     return base, lease
 
 
-def _refused_by_pre_push(root: Path, base: str, branch: str | None, cfg: dict) -> str:
-    """The first of the branch's commits, outside the folder's bookkeeping, that the pre-push hook would
-    refuse once rebuilt with a new sha. Empty when there is none. Commits already on the remote weren't
-    judged when they were pushed under another name, or were made on GitHub."""
+def _refused_by_pre_push(root: Path, folder: Path, base: str, branch: str | None, cfg: dict) -> str:
+    """The first of the branch's commits that the fold keeps and the pre-push hook would refuse once rebuilt
+    with a new sha. Empty when there is none. A commit already on the remote may never have been judged:
+    one made on GitHub, say. Folder-only commits are dropped by the fold, so they aren't judged."""
     ticket = lookup.ticket_from_branch(branch, cfg["ticket_pattern"]) if branch else None
+    rel = folder.resolve().relative_to(Path(root).resolve()).as_posix() + "/"
     for sha in commits.commits_in(root, "HEAD", "--not", base, *commits.base_refs(root)):
+        changed = build.git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", sha).stdout.split("\n")
+        if all(path.startswith(rel) for path in changed if path):
+            continue
         problems = commits.check_commit(root, sha, ticket, cfg)
         if problems:
             return problems[0]

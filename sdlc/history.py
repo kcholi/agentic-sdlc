@@ -133,9 +133,9 @@ def _original(root: Path, sha: str) -> _Original:
 
 
 def _commit_tree(root: Path, tree: str, parent: str | None, message: bytes, original: _Original | None) -> str:
-    args = ["commit-tree", tree]
-    if original is not None and original.encoding:
-        args = ["-c", f"i18n.commitEncoding={original.encoding}", *args]
+    # Always named: else a user's i18n.commitEncoding would label UTF-8 bytes as something else.
+    encoding = (original.encoding if original is not None else None) or "UTF-8"
+    args = ["-c", f"i18n.commitEncoding={encoding}", "commit-tree", tree]
     if parent is not None:
         args += ["-p", parent]
     if _run(root, "config", "--type=bool", "commit.gpgsign").stdout.strip() == "true":

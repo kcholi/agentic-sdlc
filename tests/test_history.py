@@ -240,3 +240,11 @@ def test_fold_keeps_an_encoded_message_and_a_non_ascii_author(branch: Path):
 
     assert author(after) == author(raw)
     assert "José".encode() in author(after)
+
+
+def test_a_user_commit_encoding_does_not_relabel_utf8_commits(branch: Path):
+    git(branch, "config", "i18n.commitEncoding", "latin1")
+    history.fold(branch, folder(branch), BASE, MESSAGE)
+    for rev in ("HEAD", "HEAD~1", "HEAD~2"):
+        raw = subprocess.run(["git", "cat-file", "commit", rev], cwd=branch, capture_output=True, check=True).stdout
+        assert b"\nencoding " not in raw.partition(b"\n\n")[0]

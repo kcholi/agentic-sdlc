@@ -322,7 +322,9 @@ def test_an_earlier_folded_ship_on_the_remote_says_to_reset(repo: Path, gh, tmp_
     # The push landed, but the checkout went back to before the ship, as after an unsure undo.
     git(repo, "reset", "-q", "--hard", head)
     (folder / "summary.md").write_text("# Summary\n")
-    git(repo, "fetch", "-q", "origin")
+    git(repo, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")
+    git(repo, "reflog", "expire", "--expire=now", "--all")
+    git(repo, "gc", "-q", "--prune=now")  # the folded tip is only on the remote now
     result = sdlc("ship", cwd=repo)
     assert result.returncode == 1
     assert "already holds a folded ship" in result.stderr
@@ -357,3 +359,41 @@ def test_an_interrupted_fold_undoes_ship(repo: Path, gh, monkeypatch):
     assert git(repo, "rev-parse", "HEAD") == head
     assert status.load(folder)["stage"] == "review"
     assert (folder / "summary.md").read_text() == "# Summary\n"
+
+
+def test_a_newer_local_commit_gets_no_reset_advice(repo: Path, gh, tmp_path: Path):
+    folder = at_review(repo)
+    with_remote(repo, tmp_path)
+    head = git(repo, "rev-parse", "HEAD")
+    ok("ship", cwd=repo)
+    git(repo, "reset", "-q", "--hard", head)
+    (repo / "fix.py").write_text("z = 3\n")
+    git(repo, "add", "fix.py")
+    git(repo, "commit", "-q", "-m", "fix(app): after the ship\n\nRefs: #34")
+    (folder / "summary.md").write_text("# Summary\n")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "git reset --keep" not in result.stderr
+    assert "rebase" in result.stderr
+
+
+def test_no_push_offline_without_a_tracking_ref_still_folds(repo: Path, gh, tmp_path: Path):
+    at_review(repo)
+    git(repo, "remote", "add", "origin", str(tmp_path / "missing.git"))
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "tidied:" in out
+    assert "couldn't be read" in out
+
+
+def test_a_folder_only_commit_with_a_loose_message_does_not_skip_the_fold(repo: Path, gh, tmp_path: Path):
+    folder = at_review(repo)
+    (folder / "design.md").write_text("# Design, edited on GitHub\n")
+    git(repo, "add", str(folder))
+    git(repo, "commit", "-q", "-m", "Update design.md", "--no-verify")
+    data = status.load(folder)
+    status.record_acceptance(data, folder, "design", date="2026-12-05")
+    save(repo, folder, data, "docs(design): accept the changed design")
+    with_remote(repo, tmp_path)
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "the fold is skipped" not in out
+    assert "tidied:" in out
