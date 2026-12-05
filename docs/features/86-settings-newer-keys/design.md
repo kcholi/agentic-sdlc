@@ -36,18 +36,18 @@ Non-goals, and what must not change:
 sdlc_version: 0.9.0
 ```
 
-In `templates/sdlc.yaml` it is empty, under this comment:
+In `templates/sdlc.yaml` it is commented out, under this comment. sdlc 0.7.0 and older refuse the key even when it is empty, so a new project's file doesn't carry it:
 
 ```yaml
 # The sdlc version these settings were written for. An sdlc older than it ignores the keys it
-# doesn't know and says so; that version or a newer one refuses them as mistakes. Empty: every
+# doesn't know and says so; that version or a newer one refuses them as mistakes. Left out: every
 # sdlc refuses a key it doesn't know. Set it to the version that added the newest key in this
 # file. Needs sdlc 0.8.0 or later everywhere first: run `sdlc hooks install`, and replace
 # .github/workflows/sdlc-ticket.yml, if there is one, with `sdlc ci-workflow`'s output.
-sdlc_version:
+# sdlc_version: 0.8.0
 ```
 
-- **Form:** three numbers joined by dots, with no `v`. Empty or absent means none.
+- **Form:** three numbers joined by dots, each of at most nine digits, with no `v`. Empty or absent means none.
 - **This sdlc's version:** `sdlc.__version__`, which `tests/test_skeleton.py` already holds equal to `version` in `.claude-plugin/plugin.json`.
 - **Comparison:** by the three numbers, not as text, so `0.10.0` is newer than `0.9.0`.
 
@@ -123,7 +123,7 @@ sdlc: this project's settings are written for sdlc v0.9.0 and this plugin is v0.
   - **A minimum version that refuses with a clear message** (the issue's second option). The hooks and CI still fail until their `rev` moves, the edit gate stays off for an older plugin, and the key is set by hand all the same.
 - **D2. The name `sdlc_version` over `min_version`,** because an older reader still runs, so the version is not a minimum.
 - **D3. Sub-keys of `worktrees` and `mutation` follow the same rule** over top-level keys only, because a newer sdlc can add either kind and the cost is the same check.
-- **D4. `init` and the template leave the key empty** over writing the plugin's version into each new project. A version in the template would be rewritten at every release, and `templates/**` is a breaking path. A project sets the line when it adopts a key that some reader doesn't have yet.
+- **D4. `init` leaves the key out, and the template carries it commented out,** over writing the plugin's version into each new project. A version in the template would be rewritten at every release, and `templates/**` is a breaking path. A project sets the line when it adopts a key that some reader doesn't have yet. The line is commented out, not empty, because sdlc 0.7.0 and older refuse the key itself (changed after the code review, on the author's word).
 - **D5. A notice plus a session-start line** over stderr alone, because neither the session-start hook's stderr nor a passing git hook's output is shown.
 - **D6. One exact form for the version, `N.N.N`,** over also taking `v0.9.0` or `0.9`, because one form needs one check and the refusal shows the form.
 - **D7. No table of which version added which key** over checking that the version line covers the keys in use. It would have to be kept by hand for every key, and a wrong line already fails in a way that explains itself.
@@ -143,7 +143,7 @@ Examples take this sdlc as 0.8.0.
 - **R9.** With an R4 file, the edit gate still blocks a source edit before the design is accepted, and no longer answers "not checking this edit".
 - **R10.** With an R4 file, `sdlc commit-msg` exits 0 and adds the ticket footer.
 - **R11.** With an R4 file that has ignored keys, the session-start hook prints the line that names both versions and the keys: after the ticket's lines on a ticket branch, alone on a branch with no ticket folder, after the "no ticket" line in a project that requires a ticket, and after the "can't read this ticket's state" line.
-- **R12.** The settings template carries `sdlc_version` empty, under a comment that says what the key does and that every reader must be at 0.8.0 or newer first. The template still reads as the defaults.
+- **R12.** The settings template carries `sdlc_version` commented out, under a comment that says what the key does and that every reader must be at 0.8.0 or newer first. The template still reads as the defaults, and an sdlc that doesn't know the key can read it.
 - **R13.** The plugin's version is 0.8.0 in `.claude-plugin/plugin.json` and in `sdlc.__version__`.
 - **R14.** With an R4 file, `sdlc status` prints on stdout what it prints today: the ticket's line, or "this branch has no ticket folder". The ignored keys are named only on stderr.
 - **R15.** With an R4 file, `sdlc pr-check` judges the PR as usual and passes one that meets its rules.
@@ -167,7 +167,7 @@ Examples take this sdlc as 0.8.0.
   - `tests/test_commits.py::test_commit_msg_runs_under_settings_for_a_newer_sdlc` (R10)
   - `tests/test_pr_check.py::test_pr_check_runs_under_settings_for_a_newer_sdlc` (R15)
   - `tests/test_hooks.py::test_the_status_command_keeps_its_output_under_a_newer_version` (R14; on a ticket branch and on a branch with no ticket folder. It fails today, when `sdlc status` says it can't read the project's state, and it then guards batch 2's change to `cmd_status`)
-  - `tests/test_config_and_lookup.py::test_the_template_has_the_sdlc_version_setting_with_a_comment` (R12; the line is there, and the comment above it names 0.8.0, `sdlc hooks install` and `sdlc ci-workflow`)
+  - `tests/test_config_and_lookup.py::test_the_template_has_the_sdlc_version_setting_with_a_comment` (R12; the commented line is there, and the comment above it names 0.8.0, `sdlc hooks install` and `sdlc ci-workflow`)
   - `tests/test_templates.py::test_the_settings_template_reads_as_the_defaults` (R12; it exists and stays green, so it is not in the red run)
   - `tests/test_githooks.py::test_rev_and_repo_come_from_the_plugin_manifest` (R13; it exists and pins `0.7.0` today)
 - **Red first:** today every file with `sdlc_version` is refused for that key, and the refusal lists the settings, `models` among them. So three tests must assert on the new text to fail before the code: R3's on the refusal blaming `feature_dir` and not `sdlc_version`, R5's on `worktrees.mode` with the bad value, and R8's on "must be a version such as". R6's test loads the file twice in a subprocess, as `tests/test_checks.py` does for the `gates` notice, because the once-flag outlives a test in the same process.
