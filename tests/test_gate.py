@@ -306,3 +306,15 @@ def test_gate_blocks_at_design_opens_at_build(feature: Path):
     assert "plan" not in decision.message
     put(feature, 2, "build")
     assert not gate.decide(repo, repo / "src" / "app.py", session_id="s1").blocked
+
+
+# #86 R9
+def test_the_gate_holds_under_settings_for_a_newer_sdlc(feature: Path):
+    repo = feature.parents[2]
+    put(feature, 2, "design")
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("sdlc_version: 99.0.0\nreview_depth: deep\n")
+    decision = gate.decide(repo, repo / "src" / "app.py", session_id="s1")
+    assert decision.blocked
+    assert "design is accepted" in decision.message
+    assert decision.warning is None

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import sdlc
 from sdlc import status
 from tests.conftest import git
 
@@ -305,6 +306,75 @@ def test_the_status_command_prints_the_same_line(feature: Path):
     assert "tier 2" in result.stdout
 
 
+# #86 R11: the keys that this plugin ignores in settings written for a newer sdlc.
+NEWER_SETTINGS = "sdlc_version: 99.0.0\nreview_depth: deep\n"
+IGNORED_LINE = (
+    f"sdlc: this project's settings are written for sdlc v99.0.0 and this plugin is v{sdlc.__version__}, "
+    "so these keys are ignored: `review_depth`. Update the plugin."
+)
+
+
+def test_session_start_names_the_keys_an_older_plugin_ignores(feature: Path):
+    repo = at_spec(feature)
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text(NEWER_SETTINGS)
+    result = start_output(repo)
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    assert "#34" in lines[0]
+    assert "the git hooks aren't set up here" in lines[1]
+    assert lines[2:] == [IGNORED_LINE]
+
+
+def test_session_start_names_ignored_keys_without_a_ticket_line(feature: Path):
+    repo = feature.parents[2]
+    (repo / ".claude").mkdir()
+    settings = repo / ".claude" / "sdlc.yaml"
+    settings.write_text(NEWER_SETTINGS)
+
+    # A status file that can't be read.
+    (feature / "status.yaml").write_text("stage: |\n  x\n")
+    broken = start_output(repo)
+    assert broken.returncode == 0
+    lines = broken.stdout.splitlines()
+    assert "can't read this ticket's state" in lines[0]
+    assert lines[1:] == [IGNORED_LINE]
+
+    # A branch with no ticket folder: nothing else to say.
+    git(repo, "switch", "-q", "main")
+    alone = start_output(repo)
+    assert alone.returncode == 0
+    assert alone.stdout == IGNORED_LINE + "\n"
+
+    # A branch with no ticket, in a project that requires one.
+    settings.write_text("require_ticket: true\n" + NEWER_SETTINGS)
+    git(repo, "switch", "-q", "-c", "fix-wheels")
+    ticketless_branch = start_output(repo)
+    assert ticketless_branch.returncode == 0
+    lines = ticketless_branch.stdout.splitlines()
+    assert "fix-wheels" in lines[0] and "/sdlc:triage" in lines[0]
+    assert lines[1:] == [IGNORED_LINE]
+
+
+# #86 R14
+def test_the_status_command_keeps_its_output_under_a_newer_version(feature: Path):
+    repo = at_spec(feature)
+    plain = run(SDLC, "status", cwd=repo)
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("sdlc_version: 99.0.0\nreview_depth: deep\n")
+    newer = run(SDLC, "status", cwd=repo)
+    assert newer.returncode == 0, newer.stderr
+    assert "tier 2" in plain.stdout
+    assert newer.stdout == plain.stdout
+    assert "these keys are ignored: `review_depth`" in newer.stderr
+
+    git(repo, "switch", "-q", "main")
+    off_ticket = run(SDLC, "status", cwd=repo)
+    assert off_ticket.returncode == 0, off_ticket.stderr
+    assert off_ticket.stdout == "sdlc: this branch has no ticket folder.\n"
+    assert "these keys are ignored: `review_depth`" in off_ticket.stderr
+
+
 def test_the_bypass_skill_is_author_only_and_passes_the_session():
     text = (ROOT / "skills" / "bypass" / "SKILL.md").read_text()
     front = text.split("---")[1]
@@ -330,7 +400,7 @@ def test_session_line_has_no_grill_count(feature: Path):
         ("other", None),
         ("missing", "the git hooks aren't set up here. Run `sdlc hooks install`."),
         ("old", "the old git hooks are in place here. Run `sdlc hooks install` to move to the pre-commit config."),
-        ("stale", "the hook config's sdlc `rev` isn't the plugin's version (`v0.7.0`). Run `sdlc hooks install`."),
+        ("stale", "the hook config's sdlc `rev` isn't the plugin's version (`v0.8.0`). Run `sdlc hooks install`."),
     ],
 )  # fmt: skip
 def test_session_start_names_the_hook_state(feature: Path, state, expected):

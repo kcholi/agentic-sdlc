@@ -1,9 +1,14 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+import sdlc
 from sdlc import config, lookup
 from tests.conftest import git
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def write_config(root: Path, text: str) -> None:
@@ -296,3 +301,148 @@ def test_an_architecture_in_another_spelling_is_refused(tmp_path: Path, value: s
 def test_an_architecture_that_only_looks_like_a_drive_or_home_is_read(tmp_path: Path, value: str):
     write_config(tmp_path, f"architecture: '{value}'\n")
     assert config.load(tmp_path)["architecture"] == value
+
+
+# #86: settings written for a newer sdlc. `99.0.0` stands for any version above this one.
+
+
+def load_twice(root: Path) -> subprocess.CompletedProcess:
+    """`config.load`, twice in a fresh process: the notices are printed once in a process."""
+    code = "from sdlc import config; import sys; config.load(sys.argv[1]); config.load(sys.argv[1])"
+    return subprocess.run([sys.executable, "-c", code, str(root)], cwd=ROOT, capture_output=True, text=True)
+
+
+# R1, R2
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [("feature_dir: features\n", "`feature_dir`"), ("worktrees:\n  prune: true\n", "`worktrees.prune`")],
+)
+def test_a_refusal_names_this_version_and_the_ways_out(tmp_path: Path, text: str, name: str):
+    write_config(tmp_path, text)
+    with pytest.raises(config.ConfigError) as caught:
+        config.load(tmp_path)
+    message = str(caught.value)
+    assert f"{name} is not a setting in sdlc v{sdlc.__version__}." in message
+    assert "If a newer sdlc added it, set `sdlc_version` to that version" in message
+    assert "`sdlc hooks install` moves the git hooks" in message
+    assert "`sdlc ci-workflow`'s output replaces the CI check" in message
+    assert "the plugin updates in Claude Code" in message
+
+
+# R3
+@pytest.mark.parametrize("version", ["0.0.1", sdlc.__version__])
+def test_an_unknown_key_is_refused_at_or_above_the_files_version(tmp_path: Path, version: str):
+    write_config(tmp_path, f"sdlc_version: {version}\nfeature_dir: features\n")
+    with pytest.raises(config.ConfigError) as caught:
+        config.load(tmp_path)
+    assert "`feature_dir` is not a setting" in str(caught.value)
+    assert "`sdlc_version` is not a setting" not in str(caught.value)
+
+
+# R4
+def test_an_older_sdlc_ignores_keys_it_does_not_know(tmp_path: Path, monkeypatch):
+    write_config(
+        tmp_path,
+        "review_depth: deep\nworktrees:\n  mode: always\n  prune: true\nmutation:\n  budget: 5\n"
+        "features_dir: features\nsdlc_version: 99.0.0\n",
+    )
+    cfg = config.load(tmp_path)
+    assert "review_depth" not in cfg
+    assert cfg["worktrees"] == {"mode": "always", "dir": "../{repo}-worktrees", "setup": []}
+    assert cfg["mutation"] == {"ci_only": False, "tools": []}
+    assert cfg["features_dir"] == "features"
+
+    # By number, not as text: 0.10.0 is newer than 0.9.0.
+    monkeypatch.setattr(sdlc, "__version__", "0.9.0")
+    write_config(tmp_path, "sdlc_version: 0.10.0\nreview_depth: deep\n")
+    assert "review_depth" not in config.load(tmp_path)
+    monkeypatch.setattr(sdlc, "__version__", "0.10.0")
+    write_config(tmp_path, "sdlc_version: 0.9.0\nreview_depth: deep\n")
+    with pytest.raises(config.ConfigError, match="`review_depth` is not a setting"):
+        config.load(tmp_path)
+
+
+# R5
+def test_a_bad_value_is_refused_under_a_newer_version(tmp_path: Path):
+    write_config(tmp_path, "sdlc_version: 99.0.0\nworktrees:\n  mode: sometimes\n")
+    with pytest.raises(config.ConfigError, match=r"`worktrees\.mode` is `sometimes`"):
+        config.load(tmp_path)
+
+
+# R6
+def test_ignored_keys_are_named_once_on_stderr(tmp_path: Path):
+    write_config(tmp_path, "sdlc_version: 99.0.0\nreview_depth: deep\nworktrees:\n  prune: true\n")
+    ran = load_twice(tmp_path)
+    assert ran.returncode == 0, ran.stderr
+    assert ran.stderr == (
+        f"sdlc: .claude/sdlc.yaml is written for sdlc v99.0.0 and this is v{sdlc.__version__}, so these keys "
+        "are ignored: `review_depth`, `worktrees.prune`. Update this sdlc to use them.\n"
+    )
+
+    write_config(tmp_path, "sdlc_version: 99.0.0\nfeatures_dir: features\n")
+    quiet = load_twice(tmp_path)
+    assert quiet.returncode == 0, quiet.stderr
+    assert quiet.stderr == ""
+
+    # Its own once-flag: the `gates` notice doesn't take its place.
+    write_config(tmp_path, "gates:\n  - uv run pytest -q\nsdlc_version: 99.0.0\nreview_depth: deep\n")
+    both = load_twice(tmp_path)
+    assert both.returncode == 0, both.stderr
+    assert both.stderr.count("no longer read") == 1
+    assert both.stderr.count("these keys are ignored: `review_depth`") == 1
+
+
+# R7
+def test_the_result_holds_the_version_and_the_ignored_keys(tmp_path: Path):
+    assert config.load(tmp_path)["sdlc_version"] is None
+    write_config(tmp_path, "sdlc_version:\n")
+    assert config.load(tmp_path)["sdlc_version"] is None
+    write_config(tmp_path, "sdlc_version: 99.0.0\n")
+    cfg = config.load(tmp_path)
+    assert cfg["sdlc_version"] == "99.0.0"
+    assert "ignored_keys" not in cfg
+    write_config(tmp_path, "worktrees:\n  prune: true\nsdlc_version: 99.0.0\nreview_depth: deep\n")
+    assert config.load(tmp_path)["ignored_keys"] == ["worktrees.prune", "review_depth"]
+    write_config(tmp_path, "sdlc_version: 999999999.0.0\n")
+    assert config.load(tmp_path)["sdlc_version"] == "999999999.0.0"
+
+
+# R8
+@pytest.mark.parametrize(
+    "value",
+    [
+        "0.9",
+        "v0.9.0",
+        "1",
+        "[0, 9, 0]",
+        "0.9.0.1",
+        "0.9.x",
+        "' 0.9.0'",
+        # A number has at most nine digits.
+        "1234567890.0.0",
+        "0.1234567890.0",
+        "0.0.1234567890",
+        pytest.param("9" * 5000 + ".0.0", id="thousands-of-digits"),
+    ],
+)
+def test_a_malformed_sdlc_version_is_refused(tmp_path: Path, value: str):
+    write_config(tmp_path, f"feature_dir: features\nsdlc_version: {value}\n")
+    with pytest.raises(config.ConfigError, match="`sdlc_version` must be a version such as 0.9.0, not "):
+        config.load(tmp_path)
+
+
+# R12
+def test_the_template_has_the_sdlc_version_setting_with_a_comment():
+    lines = (ROOT / "templates" / "sdlc.yaml").read_text().splitlines()
+    # Commented out: sdlc 0.7.0 and older refuse the key even when it is empty.
+    assert not [line for line in lines if line.lstrip().startswith("sdlc_version")]
+    assert "# sdlc_version: 0.8.0" in lines
+    at = lines.index("# sdlc_version: 0.8.0")
+    start = at
+    while start > 0 and lines[start - 1].startswith("#"):
+        start -= 1
+    comment = " ".join(line.lstrip("# ") for line in lines[start:at])
+    assert "An sdlc older than it ignores the keys it doesn't know" in comment
+    assert "Needs sdlc 0.8.0 or later everywhere first" in comment
+    assert "`sdlc hooks install`" in comment
+    assert "`sdlc ci-workflow`'s output" in comment

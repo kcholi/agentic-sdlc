@@ -977,3 +977,16 @@ def test_pre_push_of_commits_already_pushed_under_a_shared_name_does_not_judge_t
     remote(repo, "wip", head)
     again = sdlc("pre-push", cwd=repo, stdin=push_line("refs/heads/34-x", head, "refs/heads/34-x"))
     assert again.returncode == 0, again.stderr
+
+
+# #86 R10
+def test_commit_msg_runs_under_settings_for_a_newer_sdlc(feature: Path):
+    repo = feature.parents[2]
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("sdlc_version: 99.0.0\nreview_depth: deep\n")
+    file = repo / ".git" / "COMMIT_EDITMSG"
+    file.write_text("feat: a thing\n")
+    result = sdlc("commit-msg", str(file), cwd=repo)
+    assert result.returncode == 0, result.stderr
+    assert file.read_text() == "feat: a thing\n\nRefs: #34\n"
+    assert "these keys are ignored: `review_depth`" in result.stderr

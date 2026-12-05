@@ -20,6 +20,7 @@ The first version ran each ticket through an interview, three documents (intent,
 | Order of tests and code | Red tests first, batch by batch, as the design lays out. Mandatory for bug fixes, the default from T1 up; T0 has no design and no tests by default |
 | Commits | Tidied before each push into the fewest commits that each pass the project's checks. Conventional commit messages, with the ticket in a `Refs:` footer |
 | Code review | The built-in `/code-review` at the tier's effort, plus `/security-review` at T2, then one re-review of the fixes |
+| How settings stay readable across versions | The settings can name the sdlc version they were written for. An older sdlc leaves out the keys it doesn't know and says so; that version or a newer one refuses them as mistakes (#86) |
 
 ## Workplan
 
@@ -293,6 +294,8 @@ Plain git, lefthook and husky pass every ref, and CI's message check covers the 
 
 **Releases.** The hook config pins sdlc's hooks to a tag, so a change to the hooks' behaviour or to the settings keys bumps `version` in `.claude-plugin/plugin.json` in its PR. After the merge, the `release` workflow (#73) pushes the tag `v<version>` at the merge commit, when the push to `main` changed the version. A tag is never moved, and the push is never forced: a tag found at a commit off `main`'s history fails the run, and one found earlier on `main` (a reverted bump) is left alone. Until the tag is pushed, a config at that `rev` can't be installed. If the run fails, re-run it, or push the tag by hand: `git tag v<version> <merge commit> && git push origin v<version>`.
 
+**A newer key** (#86). A project adopts a key that a newer sdlc added by setting `sdlc_version` in its settings to the version that added it. A reader older than that version, such as a git hook or a CI check at an earlier `rev`, or a teammate's plugin, leaves out the keys it doesn't know and names them: on stderr, and in a line at session start. A reader at that version or newer refuses an unknown key by name, as every reader does when the settings name no version, so a misspelled key is caught by every up-to-date reader. A reader below the settings' version can't tell a misspelled key from a newer one, so the hook and CI `rev` are best kept at that version. An unknown value of a known key is refused by every reader. sdlc 0.7.0 and older refuse `sdlc_version` itself, so every reader moves to 0.8.0 before a project sets it.
+
 ## Worktrees
 
 Each project sets a policy in `sdlc.yaml`:
@@ -378,6 +381,7 @@ mutation:
   tools: []
 models: {}                       # such as {reviewer: opus}; empty keeps the default
 architecture: docs/architecture.md   # checked against at T2 (#80); empty: none
+sdlc_version: 0.8.0              # the sdlc version these settings were written for (#86); empty: none
 ```
 
 ## Failure handling
@@ -396,6 +400,7 @@ architecture: docs/architecture.md   # checked against at T2 (#80); empty: none
 - **The branch was rebased.** Nothing in the trail changes. The review stands if the diff's patch id is the same.
 - **The tier was wrong.** Raising it is proposed by any stage skill. The author can also bypass and record why.
 - **A ticket from before #40.** It loads as described under Feature folder and state, and carries on.
+- **The settings are written for a newer sdlc** (`sdlc_version` is above this one's). The keys this sdlc doesn't know are left out and named, on stderr and at session start. The gate, the git hooks and the CI check keep working with the rest. With no version, or one this sdlc has reached, an unknown key is refused by name, and the message names the ways out.
 
 ## Testing
 

@@ -60,7 +60,7 @@ def _root() -> Path:
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    text = session.summary(Path.cwd())
+    text = session.summary(Path.cwd(), settings_notice=False)
     print(text or "sdlc: this branch has no ticket folder.")
     return 0
 
