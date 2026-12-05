@@ -152,7 +152,7 @@ def test_the_workflow_pins_the_plugins_repository_and_version(capsys):
         assert permission in text
     assert "write" not in text
     assert "path: .sdlc/plugin" in text
-    assert "token: ${{ secrets.SDLC_PLUGIN_TOKEN || github.token }}" in text
+    assert "token:" not in text and "SDLC_PLUGIN_TOKEN" not in text
 
 
 def test_the_workflow_passes_the_pr_only_through_env(capsys):

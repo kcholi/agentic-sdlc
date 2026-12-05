@@ -1,0 +1,12 @@
+issue: "84"
+slug: drop-plugin-token
+tier: 0
+tier_reasons: ["blast 0: CI template, the product runs the same", "newness 0: no behaviour changes for a public plugin repo", "reversibility 0: a revert restores the line"]
+scores: [0, 0, 0]
+autopilot: true
+stage: done
+accepted: {}
+build: {batch: 1, phase: green, failed: []}
+bypasses: []
+reviewed_patch: null
+brief_url: null
