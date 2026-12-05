@@ -42,13 +42,14 @@ The tests that patch `accept._commit` and `build._git` patch `accept.commit` and
 
 ### The layout test
 
-A test in `tests/test_skeleton.py` parses each `sdlc/*.py` file with `ast` and reports each place where it names a private attribute of another module in the package. A private name starts with one `_` and isn't a dunder. The package's modules are the stems of `sdlc/*.py`. Imports count wherever they appear, in a function as well as at the top of the file. These forms count:
+A test in `tests/test_skeleton.py` parses each `sdlc/*.py` file with `ast` and reports each place where it names a private attribute of another module in the package. A private name starts with `_` and isn't a dunder (`__x__`), so `__x` is private. The package's modules are the stems of `sdlc/*.py`, and the package itself, `sdlc/__init__.py`, counts as one of them. Imports count wherever they appear, in a function as well as at the top of the file. These forms count:
 
-- `<alias>._name`, where `<alias>` is bound in that file to a package module, by `from sdlc import x`, `from sdlc import x as y`, `from . import x`, or `import sdlc.x as y`;
-- `sdlc.x._name`, after `import sdlc` or `import sdlc.x`;
-- `from sdlc.x import _name` and `from .x import _name`.
+- `<alias>._name`, where `<alias>` is bound in that file to a package module, by `from sdlc import x`, `from sdlc import x as y`, `from . import x`, `from sdlc.y import x`, or `import sdlc.x as y`;
+- `sdlc.x._name`, after `import sdlc`, `import sdlc.x` or `import sdlc as s` (as `s.x._name`), and a module reached through another's attribute, such as `accept.commits._git`;
+- `from sdlc.x import _name` and `from .x import _name`;
+- the package's own private names: `from sdlc import _name` and `sdlc._name`.
 
-A module's own private names, dunders such as `sdlc.__version__`, and attributes of names that aren't package modules (such as `subprocess`) don't count. On failure, the test names each place as `<file>:<line> <module>.<name>`.
+A module's own private names, dunders such as `sdlc.__version__`, and attributes of names that aren't package modules (such as `subprocess`) don't count. On failure, the test names each place as `<file>:<line> <module>.<name>`, with the line of the name itself in a multi-line import. Names are bound per file, not per scope, and an imported name that shares a module's name is taken for that module, so a local or a function such as `accept.accept` can be reported in error. That fails loudly, never silently. A private attribute of a class imported from another module is not looked for.
 
 The checker is a function in the test file. It takes a module's source, the module's own name and the set of package module names, and returns the places it found as `(line, "<module>.<name>")`. A second test runs it on small sources, so that a checker that finds nothing can't pass unnoticed.
 
@@ -79,6 +80,10 @@ There is no new runtime path. If the build misses a caller, the call raises `Att
   - In module `accept`, `from sdlc import accept` then `accept._git(r)`, and `from sdlc.accept import _git`: not found, as these are its own names.
   - `sdlc.__version__` and `accept.__doc__`: not found, as dunders.
   - `import subprocess` then `subprocess._args`: not found, as `subprocess` isn't a package module.
+  - `from sdlc import accept` then `accept.commits._git(r)`, and `from sdlc.accept import commits` then `commits._git(r)`: found, as `commits._git`.
+  - `import sdlc as s` then `s.accept._head(r)`: found, as `accept._head`.
+  - `from sdlc import build` then `build.__run(r)`: found, as `build.__run`.
+  - `from sdlc import _ROOT`, `import sdlc` then `sdlc._ROOT`, and `from sdlc import _util`: found, as `sdlc._ROOT` and `sdlc._util`. In `sdlc/__init__.py` itself, `sdlc._ROOT` is not found.
 
 ## Plan
 
@@ -98,3 +103,5 @@ There is no new runtime path. If the build misses a caller, the call raises `Att
 ## Review
 
 Reviewer: 8 findings (1 blocker, 2 majors, 5 nits), 2026-12-05
+
+Changed after acceptance, at the code review: the layout test counts more forms (The layout test, R5).

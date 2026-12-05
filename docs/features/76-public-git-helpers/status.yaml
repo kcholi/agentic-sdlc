@@ -6,7 +6,7 @@ scores: [1, 1, 1]
 autopilot: true
 stage: review
 accepted:
-  design: {hash: 17dd4686870aabe1, date: 2026-12-05}
+  design: {hash: b48031c6e63f9229, date: 2026-12-05}
 build: {batch: 1, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
