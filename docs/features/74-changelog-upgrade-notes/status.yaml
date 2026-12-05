@@ -1,0 +1,13 @@
+issue: "74"
+slug: changelog-upgrade-notes
+tier: 2
+tier_reasons: ["blast 2: the ship skill may gain a changelog step that every project using the plugin sees", "newness 2: a new release artifact and a decision on who writes entries, inside the existing design", "reversibility 1: a revert undoes it"]
+scores: [2, 2, 1]
+autopilot: true
+stage: done
+accepted:
+  design: {hash: 534fb368fa00abcf, date: 2026-12-05, by: autopilot}
+build: {batch: 1, phase: green, failed: []}
+bypasses: []
+reviewed_patch: c7458bf9e1332af7b5acb62781eca17fdaba69e0
+brief_url: null
