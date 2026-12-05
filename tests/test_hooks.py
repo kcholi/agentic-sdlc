@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import sdlc
 from sdlc import status
 from tests.conftest import git
 
@@ -303,6 +304,56 @@ def test_the_status_command_prints_the_same_line(feature: Path):
     result = run(SDLC, "status", cwd=repo)
     assert result.returncode == 0
     assert "tier 2" in result.stdout
+
+
+# #86 R11: the keys that this plugin ignores in settings written for a newer sdlc.
+NEWER_SETTINGS = "sdlc_version: 99.0.0\nreview_depth: deep\n"
+IGNORED_LINE = (
+    f"sdlc: this project's settings are written for sdlc v99.0.0 and this plugin is v{sdlc.__version__}, "
+    "so these keys are ignored: `review_depth`. Update the plugin."
+)
+
+
+def test_session_start_names_the_keys_an_older_plugin_ignores(feature: Path):
+    repo = at_spec(feature)
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text(NEWER_SETTINGS)
+    result = start_output(repo)
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    assert "#34" in lines[0]
+    assert "the git hooks aren't set up here" in lines[1]
+    assert lines[2:] == [IGNORED_LINE]
+
+
+def test_session_start_names_ignored_keys_without_a_ticket_line(feature: Path):
+    repo = feature.parents[2]
+    (repo / ".claude").mkdir()
+    settings = repo / ".claude" / "sdlc.yaml"
+    settings.write_text(NEWER_SETTINGS)
+
+    # A status file that can't be read.
+    (feature / "status.yaml").write_text("stage: |\n  x\n")
+    broken = start_output(repo)
+    assert broken.returncode == 0
+    lines = broken.stdout.splitlines()
+    assert "can't read this ticket's state" in lines[0]
+    assert lines[1:] == [IGNORED_LINE]
+
+    # A branch with no ticket folder: nothing else to say.
+    git(repo, "switch", "-q", "main")
+    alone = start_output(repo)
+    assert alone.returncode == 0
+    assert alone.stdout == IGNORED_LINE + "\n"
+
+    # A branch with no ticket, in a project that requires one.
+    settings.write_text("require_ticket: true\n" + NEWER_SETTINGS)
+    git(repo, "switch", "-q", "-c", "fix-wheels")
+    ticketless_branch = start_output(repo)
+    assert ticketless_branch.returncode == 0
+    lines = ticketless_branch.stdout.splitlines()
+    assert "fix-wheels" in lines[0] and "/sdlc:triage" in lines[0]
+    assert lines[1:] == [IGNORED_LINE]
 
 
 # #86 R14

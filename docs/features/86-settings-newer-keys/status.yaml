@@ -7,7 +7,7 @@ autopilot: false
 stage: build
 accepted:
   design: {hash: 33da2ed2135ee6b4, date: 2026-12-05}
-build: {batch: 1, phase: green, failed: []}
+build: {batch: 2, phase: green, failed: []}
 bypasses: []
 reviewed_patch: null
 brief_url: null
