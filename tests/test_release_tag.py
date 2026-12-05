@@ -310,3 +310,13 @@ def test_an_after_that_isnt_a_commit_fails(repo, origin):
     assert result.returncode == 1
     assert f"{'deadbeef' * 5} isn't a commit in this checkout" in result.stderr
     assert remote_tags(origin) == {}
+
+
+def test_an_empty_after_fails(repo, origin):
+    commit_manifest(repo, version("0.7.0"))
+
+    result = run(repo, ZEROS, "")
+
+    assert result.returncode == 1
+    assert "--after isn't a commit in this checkout" in result.stderr
+    assert remote_tags(origin) == {}

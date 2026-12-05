@@ -56,7 +56,7 @@ def _released_version(after: str) -> str:
 
 
 def _previous_version(before: str) -> str | None:
-    """The version at `before`, or None when it is unknown: all zeros, a commit not in the checkout (a force
+    """The version at `before`, or None when it is unknown: empty, all zeros, a commit not in the checkout (a force
     push), or no readable plugin.json with a version. Unknown counts as changed."""
     commit = _commit(before)
     if commit is None:
