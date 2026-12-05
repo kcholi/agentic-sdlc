@@ -1,0 +1,12 @@
+issue: "90"
+slug: ship-tidy-commits
+tier: 2
+tier_reasons: ["blast 2: changes what sdlc ship and the ship/build skills do for every project, within the ship area", "newness 3: reverses the stated rule that pushed commits are never rewritten; an ADR-worthy decision", "reversibility 2: a revert undoes the code, but branches already rewritten stay rewritten"]
+scores: [2, 3, 2]
+autopilot: false
+stage: design
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
