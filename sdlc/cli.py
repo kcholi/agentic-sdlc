@@ -18,6 +18,7 @@ from sdlc import (
     config,
     gate,
     githooks,
+    history,
     lookup,
     prcheck,
     review,
@@ -489,6 +490,9 @@ def cmd_ship(args: argparse.Namespace) -> int:
         pr_body = Path(args.pr_body).read_text(encoding="utf-8") if args.pr_body else None
     except (OSError, UnicodeDecodeError) as error:
         raise UsageError(f"the PR body {args.pr_body} can't be read: {error}") from error
+    branch = lookup.current_branch(root)
+    # Before the review's check: a merge would show there as a changed diff, not as what it is.
+    fold_base, lease = _prepare_fold(root, cfg, branch, push=not args.no_push)
     if data["tier"] != 0:
         _check_review(root, folder, data)
     for note in build.run_checks(root):
@@ -512,15 +516,48 @@ def cmd_ship(args: argparse.Namespace) -> int:
         (folder / status.FILE).write_bytes(before)
         build.git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
         raise
-    branch = lookup.current_branch(root)
+    folded = None
+    # Ship's own tip, the only one the undo moves the branch from. None when a hook has put another commit
+    # on top of ship's: then neither the fold nor the undo touch the branch.
+    committed: str | None = accept.head(root)
+    if build.git(root, "rev-list", "--parents", "-n", "1", str(committed)).stdout.split()[1:] != [head]:
+        committed = None
+        if fold_base is not None:
+            print("sdlc: another commit is on top of ship's, so the fold is skipped.", file=sys.stderr)
+            fold_base = None
+    if fold_base is not None:
+        try:
+            folded = history.fold(root, folder, fold_base, history.docs_message(data))
+        except history.HistoryError as error:
+            undone, why = _undo_ship(root, folder, branch, names, before, head, committed)
+            if not undone:
+                raise UsageError(
+                    f"the fold failed ({error}), and the ship's commit couldn't be undone ({why}). The ticket is "
+                    f"at `done` and nothing was pushed. Run `git push -u origin refs/heads/{branch}`, then set the "
+                    "PR's description and mark it ready."
+                ) from error
+            raise UsageError(
+                f"the fold failed ({error}). The ship was undone: its commit is removed, the ticket is back at "
+                "`review`, and nothing was pushed. Fix the cause, then run `sdlc ship` again."
+            ) from error
+        if folded is not None:
+            committed = folded.new
+            print(f"tidied: {folded.kept} code commit(s) kept, {folded.dropped} bookkeeping commit(s) folded "
+                  f"into one; the old tip is {folded.old}")  # fmt: skip
+    push = ["push", "-q", "-u", "origin", f"refs/heads/{branch}"]
+    if folded is not None and lease:
+        push.insert(3, f"--force-with-lease=refs/heads/{branch}:{lease}")
+    manual = "git " + " ".join(arg for arg in push if arg != "-q")
+    if args.no_push and folded is not None:
+        print(f"the branch was folded, so push it with: {manual}")
     if not args.no_push:
         made = accept.head(root)  # before the push: a hook or another session may move HEAD during it
-        pushed = build.git(root, "push", "-q", "-u", "origin", f"refs/heads/{branch}")
+        pushed = build.git(root, *push)
         if pushed.returncode != 0:
             # A pre-push hook's report is on stdout, and git's own error on stderr.
             failure = "\n".join(text for text in (pushed.stdout.strip(), pushed.stderr.strip()) if text)
             failure = failure[-build.TAIL :]
-            _settle_failed_push(root, folder, branch, names, before, head, made, failure)
+            _settle_failed_push(root, folder, branch, names, before, head, made, committed, failure, manual)
             print(f"sdlc: the push reported a failure ({failure}), but the remote has the commit.", file=sys.stderr)
     try:
         remote = tracker.get(cfg, root)
@@ -563,27 +600,65 @@ def _landed(root: Path, branch: str, made: str) -> bool | None:
     return {0: True, 1: False}.get(ancestor)
 
 
-def _settle_failed_push(
-    root: Path, folder: Path, branch: str, names: list[str], before: bytes, head: str, made: str, failure: str
-) -> None:
-    """Return if the push landed after all. Otherwise undo ship's commit and raise.
+def _remote_tip(root: Path, branch: str) -> str | None:
+    """The sha of the branch on origin, or None when origin lacks it. Raises when origin can't be read."""
+    url = build.git(root, "remote", "get-url", "--push", "origin")
+    if url.returncode != 0:
+        return None
+    ref = f"refs/heads/{branch}"
+    listed = build.git(root, "ls-remote", url.stdout.strip(), ref)
+    if listed.returncode != 0:
+        detail = listed.stderr.strip() or f"exit {listed.returncode}"
+        raise UsageError(f"origin's branch couldn't be read, so the fold wasn't started: {detail}")
+    tips = [line.split("\t")[0] for line in listed.stdout.splitlines() if line.endswith(f"\t{ref}")]
+    return tips[0] if tips else None
 
-    A rejected push may need a change, and so the review stage: the ticket can't stay at `done`. Only
-    ship's own commit, directly on `head`, is ever removed.
+
+def _prepare_fold(root: Path, cfg: dict, branch: str | None, push: bool) -> tuple[str | None, str | None]:
+    """The base to fold against and the sha to lease the push on, checked before ship writes anything.
+
+    The base is None when the fold is off or skipped. Refuses a branch that can't be folded, and a
+    remote branch with commits this one lacks, which a forced push would overwrite.
     """
-    landed = _landed(root, branch, made)
-    if landed:
-        return
+    if not cfg["ship_tidy"]:
+        return None, None
+    try:
+        base = review.base(root)
+    except review.ReviewError as error:
+        print(f"sdlc: {error} The fold is skipped.", file=sys.stderr)
+        return None, None
+    try:
+        history.check(root, base)
+    except history.HistoryError as error:
+        raise UsageError(f"the branch can't be folded: {error}") from error
+    if not push:
+        tracking = build.git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
+        return base, tracking.stdout.strip() or None
+    lease = _remote_tip(root, str(branch))
+    if lease is not None and build.git(root, "merge-base", "--is-ancestor", lease, "HEAD").returncode != 0:
+        raise UsageError(
+            f"the remote's branch has commits this one doesn't (its tip is {lease[:7]}): merge or rebase them "
+            "first, then run `sdlc ship` again. A forced push would overwrite them."
+        )
+    return base, lease
 
+
+def _undo_ship(
+    root: Path, folder: Path, branch: str, names: list[str], before: bytes, head: str, made: str | None
+) -> tuple[bool, str]:
+    """Move the branch from `made` back to `head`, put the status back and unstage ship's files.
+
+    Returns whether it was undone, and why not. The branch is only ever moved from `made` to `head`.
+    """
     path = folder / status.FILE
-    undone = False
+    undone, why = False, ""
     if lookup.current_branch(root) != branch:
         why = f"the checkout is no longer on {branch}"
     elif accept.head(root) == head:  # a hook or another session has removed it already
         path.write_bytes(before)
         undone = True
-    elif build.git(root, "rev-list", "--parents", "-n", "1", made).stdout.split()[1:] != [head]:
-        why = "HEAD isn't that commit on top of the one before it"
+    elif made is None or accept.head(root) != made:
+        why = "HEAD isn't ship's own commit on top of the one before it"
     else:
         done = path.read_bytes()
         try:
@@ -593,13 +668,39 @@ def _settle_failed_push(
         finally:
             if not undone and accept.head(root) != head:
                 path.write_bytes(done)
+    if undone:
+        build.git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
+    return undone, why
+
+
+def _settle_failed_push(
+    root: Path,
+    folder: Path,
+    branch: str,
+    names: list[str],
+    before: bytes,
+    head: str,
+    made: str,
+    ours: str | None,
+    failure: str,
+    manual: str,
+) -> None:
+    """Return if the push landed after all. Otherwise undo the ship and raise.
+
+    A rejected push may need a change, and so the review stage: the ticket can't stay at `done`. `made` is
+    the tip that was pushed. The branch is only ever moved from `ours`, the tip ship itself made, back to
+    `head`, the one before it: a commit that a hook put on top is never removed.
+    """
+    landed = _landed(root, branch, made)
+    if landed:
+        return
+
+    undone, why = _undo_ship(root, folder, branch, names, before, head, ours)
     if not undone:
         raise UsageError(
             f"the push failed ({failure}), and the ship's commit couldn't be undone ({why}). The ticket is at "
-            f"`done` and the PR wasn't touched. Run `git push -u origin refs/heads/{branch}`, then set the PR's "
-            "description and mark it ready."
+            f"`done` and the PR wasn't touched. Run `{manual}`, then set the PR's description and mark it ready."
         )
-    build.git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
     unsure = (
         ""
         if landed is False

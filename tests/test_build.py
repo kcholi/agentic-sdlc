@@ -66,7 +66,7 @@ def building(feature: Path, gates: list[str] | None = None, tier: int = 1) -> Pa
     status.set_stage(data, "build")
     status.save(feature, data)
     (repo / ".claude").mkdir(exist_ok=True)
-    (repo / ".claude" / "sdlc.yaml").write_text("")
+    (repo / ".claude" / "sdlc.yaml").write_text("ship_tidy: false\n")
     (repo / ".fake-checks").write_text("".join(f"{gate}\n" for gate in gates or ["test -f src/app.py"]))
     hook_config(repo)
     (repo / "src").mkdir()

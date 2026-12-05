@@ -41,7 +41,7 @@ def _hook_tool(hook_tool):
 def tier_zero(repo: Path, gates: list[str] | None = None) -> Path:
     """The repo on branch 34-typo, started at tier 0, with its status file committed."""
     (repo / ".claude").mkdir(exist_ok=True)
-    (repo / ".claude" / "sdlc.yaml").write_text("")
+    (repo / ".claude" / "sdlc.yaml").write_text("ship_tidy: false\n")
     (repo / ".fake-checks").write_text("".join(f"{gate}\n" for gate in gates or ["true"]))
     hook_config(repo)
     git(repo, "add", ".")

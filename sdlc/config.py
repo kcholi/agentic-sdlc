@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
     "mutation": {"ci_only": False, "tools": []},
     "models": {},
     "require_ticket": False,
+    "ship_tidy": True,
     "exempt_branches": [],
     "architecture": None,
     "sdlc_version": None,
@@ -174,6 +175,8 @@ def _validate(cfg: dict[str, Any], path: Path) -> None:
         raise ConfigError(f"{path}: `features_dir` must be a path")
     if not isinstance(cfg["require_ticket"], bool):
         raise ConfigError(f"{path}: `require_ticket` must be true or false")
+    if not isinstance(cfg["ship_tidy"], bool):
+        raise ConfigError(f"{path}: `ship_tidy` must be true or false")
     for entry in cfg["exempt_branches"]:
         if not isinstance(entry, str):
             raise ConfigError(f"{path}: `exempt_branches` entries must be text, not {entry!r}")
