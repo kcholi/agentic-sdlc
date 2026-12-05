@@ -15,6 +15,7 @@ Upgrading across several releases: read every section between the version you ha
 ### Upgrade
 
 - Run `sdlc hooks install` in each project, to move the hook `rev` to `v0.9.0`.
+- If the project has the CI ticket check, `.github/workflows/sdlc-ticket.yml`, delete it and write `sdlc ci-workflow`'s output in its place: it pins the plugin at the version it was written for.
 - A ticket's branch is now rewritten at ship. Rebase a branch onto the main branch instead of merging it in, or ship refuses it. Anyone else working on the same branch should fetch and reset to it after ship, not pull.
 - To keep the old behaviour, set `ship_tidy: false`. It is a new key, so either every reader (the plugin, the hook `rev` and the CI ticket check) is at 0.9.0 first, or the settings also say `sdlc_version: 0.9.0`. That second route needs every reader at 0.8.0 or newer; an older reader then skips the key with a warning.
 
@@ -28,6 +29,7 @@ Upgrading across several releases: read every section between the version you ha
 ### Upgrade
 
 - Run `sdlc hooks install` in each project, to move the hook `rev` to `v0.8.0`.
+- If the project has the CI ticket check, `.github/workflows/sdlc-ticket.yml`, delete it and write `sdlc ci-workflow`'s output in its place: it pins the plugin at the version it was written for.
 - Before setting `sdlc_version`, move every reader to 0.8.0: the plugin, the hook `rev` (`sdlc hooks install`), and the CI ticket check (replace it with `sdlc ci-workflow`'s output). sdlc 0.7.0 and older refuse the key itself.
 - If your CI ticket check points at a private copy of the plugin, add the token to the workflow's checkout step yourself.
 
@@ -37,11 +39,12 @@ Upgrading across several releases: read every section between the version you ha
 
 - A new settings key, `architecture`, names a document that records the project's components and the rules for which may call which. At tier 2 the design's reviewer checks the design against it (#80).
 - `sdlc accept` and the PR check read Markdown prose as GitHub renders it, so a marker or keyword in code, a comment or raw HTML is no longer taken for text (#67).
-- The plugin declares the MIT license.
+- In autopilot, a ticket whose tier the design stage raises to 2 owes the tier 2 sections and a second review of the design, and its acceptance is left to the author (#80).
 
 ### Upgrade
 
 - Run `sdlc hooks install` in each project, to move the hook `rev` to `v0.7.0`.
+- If the project has the CI ticket check, `.github/workflows/sdlc-ticket.yml`, delete it and write `sdlc ci-workflow`'s output in its place: it pins the plugin at the version it was written for.
 - Before setting `architecture`, move the hooks with `sdlc hooks install`, and replace an existing CI ticket check with `sdlc ci-workflow`'s output: an older sdlc refuses the key, and refreshing the hooks doesn't change the CI workflow.
 
 ## 0.6.0

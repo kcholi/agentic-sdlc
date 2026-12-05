@@ -14,13 +14,33 @@ MANIFEST = ROOT / ".claude-plugin" / "plugin.json"
 UNRELEASED = "Unreleased"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 PLACEHOLDERS = {"...", "- ..."}
+HEADING = re.compile(r"#{1,6} ")
+FENCE = re.compile(r"(```|~~~)")
+
+
+def outside_fences(lines: list[str]) -> list[tuple[str, bool]]:
+    """Each line, and whether it is outside a fenced code block, so a `#` in a fence isn't a heading."""
+    marked = []
+    fence = None
+    for line in lines:
+        opener = FENCE.match(line.lstrip())
+        if fence is None and opener:
+            fence = opener.group(1)
+            marked.append((line, False))
+        elif fence is not None:
+            if line.lstrip().startswith(fence):
+                fence = None
+            marked.append((line, False))
+        else:
+            marked.append((line, True))
+    return marked
 
 
 def sections(text: str) -> list[tuple[str, str]]:
     """Each `## ` heading's title and the text under it, up to the next `## ` heading."""
     found: list[tuple[str, list[str]]] = []
-    for line in text.splitlines():
-        if line.startswith("## "):
+    for line, outside in outside_fences(text.splitlines()):
+        if outside and line.startswith("## "):
             found.append((line[3:].strip(), []))
         elif found:
             found[-1][1].append(line)
@@ -60,12 +80,12 @@ def newest_release_problem(text: str, version: str) -> str | None:
 
 def upgrade_note(body: str) -> list[str]:
     """The non-blank lines under `### Upgrade`, up to the next heading."""
-    lines = body.splitlines()
-    for start, line in enumerate(lines):
-        if line.strip() == "### Upgrade":
+    lines = outside_fences(body.splitlines())
+    for start, (line, outside) in enumerate(lines):
+        if outside and line.strip() == "### Upgrade":
             note = []
-            for rest in lines[start + 1 :]:
-                if rest.startswith("#"):
+            for rest, rest_outside in lines[start + 1 :]:
+                if rest_outside and HEADING.match(rest):
                     break
                 if rest.strip():
                     note.append(rest.strip())
@@ -153,6 +173,14 @@ def test_a_placeholder_upgrade_note_fails(placeholder):
 
 def test_covers_each_release_from_0_6_0():
     releases = [title for title, _ in sections(changelog()) if title != UNRELEASED]
+    assert releases, "no release section; 0.6.0 to 0.9.0 are missing"
     assert releases[-1] == "0.6.0"
     for version in ("0.6.0", "0.7.0", "0.8.0", "0.9.0"):
         assert version in releases, f"`## {version}` is missing"
+
+
+def test_a_fence_or_an_issue_number_is_not_a_heading():
+    text = "## 0.9.0\n\n### Upgrade\n\n```markdown\n## Review\n# a comment\n```\n#90 is the issue.\n"
+    assert heading_problems(text) == []
+    assert upgrade_problems(text) == []
+    assert upgrade_note(sections(text)[0][1]) == ["```markdown", "## Review", "# a comment", "```", "#90 is the issue."]
