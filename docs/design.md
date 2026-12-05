@@ -105,6 +105,8 @@ The trail must survive a rebase onto the main branch, which gives every commit o
 
 The content hash also shows an edit that was never accepted: if `design.md` no longer matches its recorded hash, the gate hook warns and `ship` refuses, until it is accepted again.
 
+At ship, the ticket's bookkeeping commits are folded into one (#90): the acceptance footers then live on that last `docs: record the ticket's documents` commit, one `Accepted:` line per artifact, and `git log --grep` still finds them.
+
 A squash merge of the PR replaces the branch's commit messages with one, so the footers are lost; the content hashes still hold. A project that wants the footers on its main branch merges with a merge commit or a rebase merge.
 
 ## Stages
@@ -238,8 +240,10 @@ If a red test turns out to be wrong, changing it is a departure: it is recorded 
 
 Two kinds of commit are left as they are:
 
-- *Pushed commits.* Tidying never rewrites them. The one rewrite of pushed commits that the process allows is a rebase onto the main branch, pushed with `--force-with-lease`.
+- *Pushed commits.* The build's tidying never rewrites them. The process rewrites pushed commits in two places only, each pushed with `--force-with-lease`: a rebase onto the main branch, and ship's fold.
 - *Acceptance commits.* Each is made once, in its final form, as a single documentation commit with its footer.
+
+**The fold at ship** (#90). When `sdlc ship` passes, the branch is rebuilt: each commit that changes something outside the ticket's folder is kept, with its message, author and date, and without its changes to the folder; the commits that change only the folder (triage, acceptances, the review's record, the summary) are dropped; one last commit, `docs: record the ticket's documents`, holds the folder in its final form. The tip's tree is unchanged, so the review's patch id still holds. A branch with a merge commit is refused, and so is a remote branch with commits the local one lacks, which the forced push would overwrite. `ship_tidy: false` in `.claude/sdlc.yaml` turns the fold off.
 
 **Messages** follow the Conventional Commits form, with the ticket in a footer:
 
@@ -381,7 +385,8 @@ mutation:
   tools: []
 models: {}                       # such as {reviewer: opus}; empty keeps the default
 architecture: docs/architecture.md   # checked against at T2 (#80); empty: none
-sdlc_version: 0.8.0              # the sdlc version these settings were written for (#86); empty: none
+sdlc_version: 0.9.0              # the sdlc version these settings were written for (#86); empty: none
+ship_tidy: true                  # fold the ticket's bookkeeping into one commit at ship (#90)
 ```
 
 ## Failure handling

@@ -1,8 +1,9 @@
 """The build stage's exact steps: red tests, the checks, and tidying a batch into one commit.
 
 A batch's working commits (its red tests, a fix-up) exist only locally. Before a push they are
-folded, with whatever is still uncommitted, into one commit that has passed the checks. Pushed
-commits are never rewritten, and an acceptance commit is never folded.
+folded, with whatever is still uncommitted, into one commit that has passed the checks. The build
+never rewrites pushed commits, and never folds an acceptance commit. Only ship rewrites the branch,
+in `sdlc.history`.
 """
 
 from __future__ import annotations
