@@ -528,8 +528,10 @@ def cmd_ship(args: argparse.Namespace) -> int:
     if fold_base is not None:
         try:
             folded = history.fold(root, folder, fold_base, history.docs_message(data))
-        except history.HistoryError as error:
+        except BaseException as error:
             undone, why = _undo_ship(root, folder, branch, names, before, head, committed)
+            if not isinstance(error, history.HistoryError):  # an interrupt: undone, and it goes on as one
+                raise
             if not undone:
                 raise UsageError(
                     f"the fold failed ({error}), and the ship's commit couldn't be undone ({why}). The ticket is "
@@ -631,16 +633,46 @@ def _prepare_fold(root: Path, cfg: dict, branch: str | None, push: bool) -> tupl
         history.check(root, base)
     except history.HistoryError as error:
         raise UsageError(f"the branch can't be folded: {error}") from error
-    if not push:
+    refused = _refused_by_pre_push(root, base, branch, cfg)
+    if refused:
+        print(
+            "sdlc: the fold is skipped: the pre-push hook would judge the rebuilt commits again and refuse "
+            f"this one: {refused}. The branch is pushed as it is.",
+            file=sys.stderr,
+        )
+        return None, None
+    lease = None
+    if not push:  # no network: the tracking ref, unless there is none and origin may have the branch
         tracking = build.git(root, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
-        return base, tracking.stdout.strip() or None
-    lease = _remote_tip(root, str(branch))
+        lease = tracking.stdout.strip() or None
+    if push or lease is None:
+        lease = _remote_tip(root, str(branch))
     if lease is not None and build.git(root, "merge-base", "--is-ancestor", lease, "HEAD").returncode != 0:
+        subject = build.git(root, "log", "-1", "--format=%s", lease).stdout.strip()
+        if subject == history.SUBJECT:
+            raise UsageError(
+                f"the remote's branch already holds a folded ship of this ticket ({lease[:7]}): an earlier push "
+                f"landed. Move summary.md aside, run `git fetch origin` and `git reset --keep origin/{branch}`, "
+                "then set the PR's description and mark it ready."
+            )
         raise UsageError(
             f"the remote's branch has commits this one doesn't (its tip is {lease[:7]}): merge or rebase them "
-            "first, then run `sdlc ship` again. A forced push would overwrite them."
+            "first, then run `sdlc ship` again. A forced push would overwrite them. If an earlier `sdlc ship` "
+            f"pushed it, its tip is `{history.SUBJECT}`: fetch it and `git reset --keep origin/{branch}` instead."
         )
     return base, lease
+
+
+def _refused_by_pre_push(root: Path, base: str, branch: str | None, cfg: dict) -> str:
+    """The first of the branch's commits, outside the folder's bookkeeping, that the pre-push hook would
+    refuse once rebuilt with a new sha. Empty when there is none. Commits already on the remote weren't
+    judged when they were pushed under another name, or were made on GitHub."""
+    ticket = lookup.ticket_from_branch(branch, cfg["ticket_pattern"]) if branch else None
+    for sha in commits.commits_in(root, "HEAD", "--not", base, *commits.base_refs(root)):
+        problems = commits.check_commit(root, sha, ticket, cfg)
+        if problems:
+            return problems[0]
+    return ""
 
 
 def _undo_ship(

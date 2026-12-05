@@ -287,3 +287,73 @@ def test_manual_push_after_fold_is_forced_with_lease(repo: Path, gh, tmp_path: P
     text = result.stdout + result.stderr
     assert f"--force-with-lease=refs/heads/{BRANCH}:{lease}" in text
     assert "git push -u origin refs/heads/" not in text
+
+
+# Review fixes: the lease without a push, an earlier ship that landed, the pre-push hook, an interrupt
+
+
+def test_no_push_refuses_a_fetched_collaborator_commit(repo: Path, gh, tmp_path: Path):
+    folder = at_review(repo)
+    remote = with_remote(repo, tmp_path)
+    remote_commit(remote)
+    git(repo, "fetch", "-q", "origin")
+    head = git(repo, "rev-parse", "HEAD")
+    result = sdlc("ship", "--no-push", cwd=repo)
+    assert result.returncode == 1
+    assert "merge or rebase" in result.stderr
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert status.load(folder)["stage"] == "review"
+
+
+def test_no_push_without_a_tracking_ref_leases_on_the_remote(repo: Path, gh, tmp_path: Path):
+    at_review(repo)
+    remote = with_remote(repo, tmp_path)
+    lease = git(remote, "rev-parse", BRANCH)
+    git(repo, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")
+    out = ok("ship", "--no-push", cwd=repo)
+    assert f"--force-with-lease=refs/heads/{BRANCH}:{lease}" in out
+
+
+def test_an_earlier_folded_ship_on_the_remote_says_to_reset(repo: Path, gh, tmp_path: Path):
+    folder = at_review(repo)
+    remote = with_remote(repo, tmp_path)
+    head = git(repo, "rev-parse", "HEAD")
+    ok("ship", cwd=repo)
+    # The push landed, but the checkout went back to before the ship, as after an unsure undo.
+    git(repo, "reset", "-q", "--hard", head)
+    (folder / "summary.md").write_text("# Summary\n")
+    git(repo, "fetch", "-q", "origin")
+    result = sdlc("ship", cwd=repo)
+    assert result.returncode == 1
+    assert "already holds a folded ship" in result.stderr
+    assert f"git reset --keep origin/{BRANCH}" in result.stderr
+    assert git(remote, "log", "-1", "--format=%s", BRANCH) == history.SUBJECT
+
+
+def test_a_commit_the_hook_would_refuse_skips_the_fold(repo: Path, gh, tmp_path: Path):
+    at_review(repo)
+    (repo / "suggested.py").write_text("x = 2\n")
+    git(repo, "add", "suggested.py")
+    git(repo, "commit", "-q", "-m", "Apply suggestions from code review", "--no-verify")
+    ok("review", cwd=repo)
+    with_remote(repo, tmp_path)
+    out = ok("ship", "--no-push", cwd=repo)
+    assert "the fold is skipped" in out
+    assert "tidied" not in out
+    assert "Apply suggestions from code review" in subjects(repo)
+
+
+def test_an_interrupted_fold_undoes_ship(repo: Path, gh, monkeypatch):
+    folder = at_review(repo)
+    head = git(repo, "rev-parse", "HEAD")
+
+    def interrupted(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(history, "fold", interrupted)
+    monkeypatch.chdir(repo)
+    with pytest.raises(KeyboardInterrupt):
+        cli.main(["ship", "--no-push"])
+    assert git(repo, "rev-parse", "HEAD") == head
+    assert status.load(folder)["stage"] == "review"
+    assert (folder / "summary.md").read_text() == "# Summary\n"

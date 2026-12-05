@@ -36,9 +36,11 @@ class HistoryError(RuntimeError):
 def _run(
     root: Path, *args: str, env: dict[str, str] | None = None, stdin: str | None = None
 ) -> subprocess.CompletedProcess[str]:
+    # UTF-8 whatever the locale, so names and messages aren't decoded in, say, cp1252.
     return subprocess.run(
-        ["git", *args], cwd=root, env=env, input=stdin, capture_output=True, text=True, errors="replace", check=False
-    )
+        ["git", *args], cwd=root, env=env, input=stdin, capture_output=True, text=True, encoding="utf-8",
+        errors="replace", check=False,
+    )  # fmt: skip
 
 
 def _out(root: Path, *args: str, env: dict[str, str] | None = None, stdin: str | None = None) -> str:
@@ -101,32 +103,67 @@ class _Trees:
         return _out(self.root, "write-tree", env=self.env)
 
 
-def _author_env(root: Path, sha: str) -> dict[str, str]:
-    name, email, date = _out(root, "log", "-1", "--format=%an%x00%ae%x00%ad", "--date=raw", sha).split("\0")
-    return {**os.environ, "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": email, "GIT_AUTHOR_DATE": f"@{date}"}
+@dataclass(frozen=True)
+class _Original:
+    """What a rebuilt commit copies, as git stored it: bytes, so no decoding can change it."""
+
+    message: bytes
+    encoding: str | None  # the commit's `encoding` header, when it has one
+    env: dict[str, str]  # the author's name, email and date
 
 
-def _message(root: Path, sha: str) -> str:
-    """The commit's message exactly as stored, after the header's blank line."""
-    raw = _out(root, "cat-file", "commit", sha) + "\n"
-    return raw.split("\n\n", 1)[1] if "\n\n" in raw else ""
+def _original(root: Path, sha: str) -> _Original:
+    raw = subprocess.run(["git", "cat-file", "commit", sha], cwd=root, capture_output=True, check=False)
+    if raw.returncode != 0:
+        raise HistoryError(f"`git cat-file` failed: {raw.stderr.decode(errors='replace').strip()}")
+    header, _, message = raw.stdout.partition(b"\n\n")
+    encoding = None
+    env = dict(os.environ)
+    for line in header.split(b"\n"):
+        if line.startswith(b"encoding "):
+            encoding = line[len(b"encoding ") :].decode("ascii", errors="replace").strip()
+        elif line.startswith(b"author "):
+            who, _, when = line[len(b"author ") :].rpartition(b"> ")
+            name, _, email = who.partition(b" <")
+            # The environment is text: surrogateescape carries bytes that aren't UTF-8 through unchanged.
+            env["GIT_AUTHOR_NAME"] = os.fsdecode(name)
+            env["GIT_AUTHOR_EMAIL"] = os.fsdecode(email)
+            env["GIT_AUTHOR_DATE"] = "@" + when.decode("ascii")
+    return _Original(message=message, encoding=encoding, env=env)
 
 
-def _commit_tree(root: Path, tree: str, parent: str | None, message: str, env: dict[str, str] | None) -> str:
+def _commit_tree(root: Path, tree: str, parent: str | None, message: bytes, original: _Original | None) -> str:
     args = ["commit-tree", tree]
+    if original is not None and original.encoding:
+        args = ["-c", f"i18n.commitEncoding={original.encoding}", *args]
     if parent is not None:
         args += ["-p", parent]
     if _run(root, "config", "--type=bool", "commit.gpgsign").stdout.strip() == "true":
         args.append("-S")
-    return _out(root, *args, "-F", "-", env=env, stdin=message)
+    made = subprocess.run(
+        ["git", *args, "-F", "-"], cwd=root, env=original.env if original else None, input=message,
+        capture_output=True, check=False,
+    )  # fmt: skip
+    if made.returncode != 0:
+        raise HistoryError(f"`git commit-tree` failed: {made.stderr.decode(errors='replace').strip()}")
+    return made.stdout.decode().strip()
 
 
 def fold(root: Path, folder: Path, base: str, message: str) -> Folded | None:
     """Rebuild the branch's own commits with the folder's changes in one last commit.
 
-    None when there is nothing to fold.
+    None when there is nothing to fold: no commit before the last one touches the folder, whether or not
+    the last one changes only the folder. Any failure is a HistoryError, and leaves the branch as it was.
     """
-    root = Path(root)
+    try:
+        return _fold(Path(root), folder, base, message)
+    except HistoryError:
+        raise
+    except (OSError, ValueError) as error:  # a scratch folder that can't be made, output git didn't give
+        raise HistoryError(f"the fold failed: {error}") from error
+
+
+def _fold(root: Path, folder: Path, base: str, message: str) -> Folded | None:
     check(root, base)
     branch = _branch(root)
     entries = _range(root, base, branch)
@@ -152,7 +189,8 @@ def fold(root: Path, folder: Path, base: str, message: str) -> Folded | None:
                 continue
             if not last and tree != _out(root, "rev-parse", f"{sha}^{{tree}}"):
                 untouched = False
-            parent = _commit_tree(root, tree, parent, _message(root, sha), _author_env(root, sha))
+            original = _original(root, sha)
+            parent = _commit_tree(root, tree, parent, original.message, original)
             current = tree
             kept += 1
 
@@ -160,7 +198,7 @@ def fold(root: Path, folder: Path, base: str, message: str) -> Folded | None:
         return None
     final = _out(root, "rev-parse", f"{old}^{{tree}}")
     if current != final:
-        parent = _commit_tree(root, final, parent, message, None)
+        parent = _commit_tree(root, final, parent, message.encode(), None)
     new = parent
     if new is None or _out(root, "rev-parse", f"{new}^{{tree}}") != final:
         raise HistoryError("the folded branch's tree differs from the old one, so nothing was moved")

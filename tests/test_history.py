@@ -212,3 +212,31 @@ def test_local_base_commits_are_not_rebuilt(branch: Path):
         "feat(lib): the second batch",
         "feat(app): the first batch",
     ]
+
+
+# Review fix: what is copied is copied as bytes
+
+
+def test_fold_keeps_an_encoded_message_and_a_non_ascii_author(branch: Path):
+    git(branch, "reset", "-q", "--hard", "HEAD~2")  # back to the second batch
+    (branch / "latin.py").write_text("y = 1\n")
+    git(branch, "add", "latin.py")
+    subprocess.run(
+        ["git", "-c", "i18n.commitEncoding=latin1", "commit", "-q", "-F", "-"],
+        cwd=branch, check=True, input="feat(app): café\n\nRefs: #34\n".encode("latin1"),
+        env={**os.environ, "GIT_AUTHOR_NAME": "José"},
+    )  # fmt: skip
+    commit(branch, {f"{FOLDER}/status.yaml": "stage: done\n"}, "docs: summary of the work\n\nRefs: #34")
+    raw = subprocess.run(["git", "cat-file", "commit", "HEAD~1"], cwd=branch, capture_output=True, check=True).stdout
+    history.fold(branch, folder(branch), BASE, MESSAGE)
+    rebuilt = git(branch, "rev-parse", "HEAD~1")
+    after = subprocess.run(["git", "cat-file", "commit", rebuilt], cwd=branch, capture_output=True, check=True).stdout
+    assert b"encoding latin1" in after
+    assert after.partition(b"\n\n")[2] == raw.partition(b"\n\n")[2]
+
+    def author(text: bytes) -> bytes:
+        line = next(line for line in text.split(b"\n") if line.startswith(b"author "))
+        return line.rpartition(b" ")[0].rpartition(b" ")[0]  # without the date
+
+    assert author(after) == author(raw)
+    assert "José".encode() in author(after)
