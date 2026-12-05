@@ -8,6 +8,7 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import sdlc
 from sdlc import githooks, yamlish
 
 FILE = Path(".claude") / "sdlc.yaml"
@@ -28,6 +29,7 @@ DEFAULTS: dict[str, Any] = {
     "require_ticket": False,
     "exempt_branches": [],
     "architecture": None,
+    "sdlc_version": None,
 }
 LISTS = (
     "open_paths", "protected_paths", "test_globs", "tier_rules", "breaking_paths",
@@ -36,8 +38,15 @@ LISTS = (
 NESTED = ("worktrees", "mutation")
 # Removed in #50: the checks run from .pre-commit-config.yaml. Kept only for `sdlc hooks install` to move.
 LEGACY = "gates"
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+WAYS_OUT = (
+    "If a newer sdlc added it, set `sdlc_version` to that version and an older sdlc will ignore the key, "
+    "or update this one: `sdlc hooks install` moves the git hooks, `sdlc ci-workflow`'s output replaces "
+    "the CI check, and the plugin updates in Claude Code."
+)
 
 _warned = False
+_warned_ignored = False
 
 
 class ConfigError(ValueError):
@@ -59,6 +68,33 @@ def _warn_legacy(root: Path) -> None:
     print(f"sdlc: `gates` in .claude/sdlc.yaml is no longer read: {advice}", file=sys.stderr)
 
 
+def _written_for(raw: dict[str, Any], path: Path) -> str | None:
+    """The sdlc version the file says it was written for, or None when it names none."""
+    value = raw.get("sdlc_version")
+    if value is None:
+        return None
+    if not isinstance(value, str) or not VERSION.fullmatch(value):
+        raise ConfigError(f"{path}: `sdlc_version` must be a version such as 0.9.0, not {value!r}")
+    return value
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def _warn_ignored(written_for: str, ignored: list[str]) -> None:
+    global _warned_ignored
+    if _warned_ignored:
+        return
+    _warned_ignored = True
+    names = ", ".join(f"`{name}`" for name in ignored)
+    print(
+        f"sdlc: {FILE.as_posix()} is written for sdlc v{written_for} and this is v{sdlc.__version__}, "
+        f"so these keys are ignored: {names}. Update this sdlc to use them.",
+        file=sys.stderr,
+    )
+
+
 def load(root: Path) -> dict[str, Any]:
     cfg = copy.deepcopy(DEFAULTS)
     path = Path(root) / FILE
@@ -68,6 +104,10 @@ def load(root: Path) -> dict[str, Any]:
         raw = yamlish.loads(path.read_text(encoding="utf-8"))
     except yamlish.YamlishError as error:
         raise ConfigError(f"{path}: {error}") from error
+    # A file written for a newer sdlc may hold keys this one doesn't know. They are left out, not refused (#86).
+    written_for = _written_for(raw, path)
+    newer = written_for is not None and _numbers(written_for) > _numbers(sdlc.__version__)
+    ignored: list[str] = []
     for key, value in raw.items():
         if key == LEGACY:
             if value is not None and not isinstance(value, list):
@@ -76,15 +116,24 @@ def load(root: Path) -> dict[str, Any]:
             _warn_legacy(root)
             continue
         if key not in DEFAULTS:
-            raise ConfigError(f"{path}: `{key}` is not a setting. Settings: {sorted(DEFAULTS)}")
+            if not newer:
+                raise ConfigError(
+                    f"{path}: `{key}` is not a setting in sdlc v{sdlc.__version__}. "
+                    f"Settings: {sorted(DEFAULTS)}. {WAYS_OUT}"
+                )
+            ignored.append(key)
+            continue
         if key in NESTED:
             value = value or {}
             if not isinstance(value, dict):
                 raise ConfigError(f"{path}: `{key}` must be a map")
-            for sub in value:
-                if sub not in DEFAULTS[key]:
-                    raise ConfigError(f"{path}: `{key}.{sub}` is not a setting")
-            cfg[key].update(value)
+            unknown = [sub for sub in value if sub not in DEFAULTS[key]]
+            if unknown and not newer:
+                raise ConfigError(
+                    f"{path}: `{key}.{unknown[0]}` is not a setting in sdlc v{sdlc.__version__}. {WAYS_OUT}"
+                )
+            ignored.extend(f"{key}.{sub}" for sub in unknown)
+            cfg[key].update({sub: item for sub, item in value.items() if sub not in unknown})
         elif key in LISTS:
             if value is not None and not isinstance(value, list):
                 raise ConfigError(f"{path}: `{key}` must be a list")
@@ -97,6 +146,9 @@ def load(root: Path) -> dict[str, Any]:
             cfg[key] = value
     cfg["worktrees"]["setup"] = [_command(item) for item in cfg["worktrees"]["setup"] or []]
     _validate(cfg, path)
+    if ignored:
+        cfg["ignored_keys"] = ignored
+        _warn_ignored(written_for, ignored)
     return cfg
 
 

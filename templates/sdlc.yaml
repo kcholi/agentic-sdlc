@@ -64,3 +64,10 @@ models: {}
 # Needs sdlc 0.7.0 or later everywhere: first run `sdlc hooks install`, and rewrite
 # .github/workflows/sdlc-ticket.yml, if there is one, from `sdlc ci-workflow`'s output.
 architecture:
+
+# The sdlc version these settings were written for. An sdlc older than it ignores the keys it
+# doesn't know and says so; that version or a newer one refuses them as mistakes. Empty: every
+# sdlc refuses a key it doesn't know. Set it to the version that added the newest key in this
+# file. Needs sdlc 0.8.0 or later everywhere first: run `sdlc hooks install`, and replace
+# .github/workflows/sdlc-ticket.yml, if there is one, with `sdlc ci-workflow`'s output.
+sdlc_version:

@@ -305,6 +305,25 @@ def test_the_status_command_prints_the_same_line(feature: Path):
     assert "tier 2" in result.stdout
 
 
+# #86 R14
+def test_the_status_command_keeps_its_output_under_a_newer_version(feature: Path):
+    repo = at_spec(feature)
+    plain = run(SDLC, "status", cwd=repo)
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("sdlc_version: 99.0.0\nreview_depth: deep\n")
+    newer = run(SDLC, "status", cwd=repo)
+    assert newer.returncode == 0, newer.stderr
+    assert "tier 2" in plain.stdout
+    assert newer.stdout == plain.stdout
+    assert "these keys are ignored: `review_depth`" in newer.stderr
+
+    git(repo, "switch", "-q", "main")
+    off_ticket = run(SDLC, "status", cwd=repo)
+    assert off_ticket.returncode == 0, off_ticket.stderr
+    assert off_ticket.stdout == "sdlc: this branch has no ticket folder.\n"
+    assert "these keys are ignored: `review_depth`" in off_ticket.stderr
+
+
 def test_the_bypass_skill_is_author_only_and_passes_the_session():
     text = (ROOT / "skills" / "bypass" / "SKILL.md").read_text()
     front = text.split("---")[1]
@@ -330,7 +349,7 @@ def test_session_line_has_no_grill_count(feature: Path):
         ("other", None),
         ("missing", "the git hooks aren't set up here. Run `sdlc hooks install`."),
         ("old", "the old git hooks are in place here. Run `sdlc hooks install` to move to the pre-commit config."),
-        ("stale", "the hook config's sdlc `rev` isn't the plugin's version (`v0.7.0`). Run `sdlc hooks install`."),
+        ("stale", "the hook config's sdlc `rev` isn't the plugin's version (`v0.8.0`). Run `sdlc hooks install`."),
     ],
 )  # fmt: skip
 def test_session_start_names_the_hook_state(feature: Path, state, expected):

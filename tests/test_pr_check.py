@@ -261,3 +261,14 @@ def test_an_unmatched_backtick_before_the_keyword_does_not_hide_it():
 )
 def test_a_closing_line_in_each_hidden_form_does_not_count(body):
     assert prcheck.closes(body, "14") is False
+
+
+# #86 R15
+def test_pr_check_runs_under_settings_for_a_newer_sdlc(gh, repo, monkeypatch, capsys):
+    (repo / ".claude").mkdir()
+    (repo / ".claude" / "sdlc.yaml").write_text("sdlc_version: 99.0.0\nreview_depth: deep\n")
+    monkeypatch.setenv("FAKE_GH_ISSUE_LABELS", '["tier:2", "stage:build"]')
+    assert run(repo, monkeypatch, "34-build-mode", "Closes #34") == 0
+    assert "sdlc: PR check passed" in capsys.readouterr().out
+    assert run(repo, monkeypatch, "34-build-mode", "No closing line.") == 1
+    assert CLOSES_LINE in capsys.readouterr().err
