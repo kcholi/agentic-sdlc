@@ -403,11 +403,27 @@ def test_the_result_holds_the_version_and_the_ignored_keys(tmp_path: Path):
     assert "ignored_keys" not in cfg
     write_config(tmp_path, "worktrees:\n  prune: true\nsdlc_version: 99.0.0\nreview_depth: deep\n")
     assert config.load(tmp_path)["ignored_keys"] == ["worktrees.prune", "review_depth"]
+    write_config(tmp_path, "sdlc_version: 999999999.0.0\n")
+    assert config.load(tmp_path)["sdlc_version"] == "999999999.0.0"
 
 
 # R8
 @pytest.mark.parametrize(
-    "value", ["0.9", "v0.9.0", "1", "[0, 9, 0]", "0.9.0.1", "0.9.x", "' 0.9.0'", "9" * 5000 + ".0.0"]
+    "value",
+    [
+        "0.9",
+        "v0.9.0",
+        "1",
+        "[0, 9, 0]",
+        "0.9.0.1",
+        "0.9.x",
+        "' 0.9.0'",
+        # A number has at most nine digits.
+        "1234567890.0.0",
+        "0.1234567890.0",
+        "0.0.1234567890",
+        pytest.param("9" * 5000 + ".0.0", id="thousands-of-digits"),
+    ],
 )
 def test_a_malformed_sdlc_version_is_refused(tmp_path: Path, value: str):
     write_config(tmp_path, f"feature_dir: features\nsdlc_version: {value}\n")
@@ -419,7 +435,7 @@ def test_a_malformed_sdlc_version_is_refused(tmp_path: Path, value: str):
 def test_the_template_has_the_sdlc_version_setting_with_a_comment():
     lines = (ROOT / "templates" / "sdlc.yaml").read_text().splitlines()
     # Commented out: sdlc 0.7.0 and older refuse the key even when it is empty.
-    assert not [line for line in lines if line.startswith("sdlc_version")]
+    assert not [line for line in lines if line.lstrip().startswith("sdlc_version")]
     assert "# sdlc_version: 0.8.0" in lines
     at = lines.index("# sdlc_version: 0.8.0")
     start = at
