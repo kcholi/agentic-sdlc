@@ -15,46 +15,49 @@ UNRELEASED = "Unreleased"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 PLACEHOLDERS = {"...", "- ..."}
 HEADING = re.compile(r"#{1,6} ")
-FENCE = re.compile(r"(`{3,}|~{3,})(.*)")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+CLOSER = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")
+PROSE, DELIMITER, CODE = "prose", "delimiter", "code"
 
 
 def fence_opener(line: str) -> str | None:
-    """The run of backticks or tildes that opens a fenced code block on this line, as CommonMark reads it."""
-    found = FENCE.fullmatch(line.strip())
+    """The run of backticks or tildes that opens a fenced code block on this line: at most three
+    spaces in, and for backticks no backtick after the run, as CommonMark reads it."""
+    found = FENCE.fullmatch(line.rstrip())
     if not found or (found.group(1)[0] == "`" and "`" in found.group(2)):
         return None
     return found.group(1)
 
 
 def closes(line: str, fence: str) -> bool:
-    """Whether the line closes the fence: the same character, at least as many, and nothing else."""
-    run = line.strip()
-    return len(run) >= len(fence) and set(run) == {fence[0]}
+    """Whether the line closes the fence: at most three spaces in, the same character, at least as many."""
+    found = CLOSER.fullmatch(line)
+    return bool(found) and found.group(1)[0] == fence[0] and len(found.group(1)) >= len(fence)
 
 
-def outside_fences(lines: list[str]) -> list[tuple[str, bool]]:
-    """Each line, and whether it is prose outside a fenced code block. A fence's delimiters count as
-    inside it, so a `#` in a fence isn't a heading."""
+def outside_fences(lines: list[str]) -> list[tuple[str, str]]:
+    """Each line, and what it is: prose, a fence's opening or closing line, or code inside a fence,
+    so a `#` in a fence isn't a heading. A fence inside a list item is read as if the item weren't
+    there: one left open in an item runs to the end of the file, where GitHub ends it with the item."""
     marked = []
     fence = None
     for line in lines:
         if fence is None and (opener := fence_opener(line)):
             fence = opener
-            marked.append((line, False))
-        elif fence is not None:
-            if closes(line, fence):
-                fence = None
-            marked.append((line, False))
+            marked.append((line, DELIMITER))
+        elif fence is not None and closes(line, fence):
+            fence = None
+            marked.append((line, DELIMITER))
         else:
-            marked.append((line, True))
+            marked.append((line, PROSE if fence is None else CODE))
     return marked
 
 
 def sections(text: str) -> list[tuple[str, str]]:
     """Each `## ` heading's title and the text under it, up to the next `## ` heading."""
     found: list[tuple[str, list[str]]] = []
-    for line, outside in outside_fences(text.splitlines()):
-        if outside and line.startswith("## "):
+    for line, kind in outside_fences(text.splitlines()):
+        if kind == PROSE and line.startswith("## "):
             found.append((line[3:].strip(), []))
         elif found:
             found[-1][1].append(line)
@@ -95,13 +98,13 @@ def newest_release_problem(text: str, version: str) -> str | None:
 def upgrade_note(body: str) -> list[str]:
     """The non-blank lines under `### Upgrade`, up to the next heading."""
     lines = outside_fences(body.splitlines())
-    for start, (line, outside) in enumerate(lines):
-        if outside and line.strip() == "### Upgrade":
+    for start, (line, kind) in enumerate(lines):
+        if kind == PROSE and line.strip() == "### Upgrade":
             note = []
-            for rest, rest_outside in lines[start + 1 :]:
-                if rest_outside and HEADING.match(rest):
+            for rest, rest_kind in lines[start + 1 :]:
+                if rest_kind == PROSE and HEADING.match(rest):
                     break
-                if rest.strip() and not (fence_opener(rest) or (not rest_outside and closes(rest, rest.strip()))):
+                if rest_kind != DELIMITER and rest.strip():
                     note.append(rest.strip())
             return note
     return []
@@ -210,3 +213,15 @@ def test_fences_close_as_commonmark_reads_them():
 
 def test_an_empty_fence_is_not_an_upgrade_note():
     assert upgrade_problems("## 0.9.0\n\n### Upgrade\n\n```\n```\n") == ["`## 0.9.0` has no `### Upgrade` note"]
+
+
+def test_a_fenced_note_keeps_its_lines():
+    assert upgrade_problems("## 0.9.0\n\n### Upgrade\n\n```sh\ny\n```\n") == []
+    note = upgrade_note("### Upgrade\n\n````md\n```yaml\n---\nx\n```\n````\n")
+    assert note == ["```yaml", "---", "x", "```"]
+
+
+def test_an_indented_code_block_is_not_a_fence():
+    text = "## 0.9.0\n\nExample:\n\n    ```\n\n### Upgrade\n\n- a\n\n## 0.8.0\n\n### Changed\n\n- b\n"
+    assert [title for title, _ in sections(text)] == ["0.9.0", "0.8.0"]
+    assert upgrade_problems(text) == ["`## 0.8.0` has no `### Upgrade` note"]

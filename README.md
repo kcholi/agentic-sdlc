@@ -37,7 +37,7 @@ Update the plugin, then run `sdlc hooks install` again in each project that uses
 claude plugin update sdlc@agentic-sdlc
 ```
 
-If the project has the CI ticket check, rewrite it too, since it pins the plugin's version, and add back any change made to it by hand, such as a private plugin repo's token:
+If the project has the CI ticket check, rewrite it too, since it pins the plugin's version. Run this from the project's root in a Claude Code session, where `sdlc` is on the path, then use `git diff` on the file to add back any change made to it by hand, such as a private plugin repo's token:
 
 ```sh
 sdlc ci-workflow > .github/workflows/sdlc-ticket.yml
