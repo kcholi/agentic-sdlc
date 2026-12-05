@@ -4,8 +4,9 @@ tier: 2
 tier_reasons: ["blast 2: changes what sdlc ship and the ship/build skills do for every project, within the ship area", "newness 3: reverses the stated rule that pushed commits are never rewritten; an ADR-worthy decision", "reversibility 2: a revert undoes the code, but branches already rewritten stay rewritten"]
 scores: [2, 3, 2]
 autopilot: false
-stage: design
-accepted: {}
+stage: build
+accepted:
+  design: {hash: d3aa9322d2a9e32e, date: 2026-12-05}
 build: {}
 bypasses: []
 reviewed_patch: null
