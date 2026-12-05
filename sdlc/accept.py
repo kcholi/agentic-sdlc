@@ -28,14 +28,15 @@ def _git(root: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
-def _head(root: Path) -> str:
+def head(root: Path) -> str:
     """The current commit, or an empty string on a branch with none. It never raises for a git error."""
     result = subprocess.run(["git", "rev-parse", "-q", "--verify", "HEAD"],
                             cwd=root, capture_output=True, text=True, check=False)  # fmt: skip
     return result.stdout.strip()
 
 
-def _commit(root: Path, folder: Path, names: list[str], message: str, ticket: str) -> None:
+def commit(root: Path, folder: Path, names: list[str], message: str, ticket: str) -> None:
+    """Stage and commit the named files of the folder that exist, with the ticket's footer."""
     paths = [str(folder / name) for name in names if (folder / name).exists()]
     _git(root, "add", "--", *paths)
     _git(root, "commit", "-q", "-m", commits.add_refs(message, ticket), "--", *paths)
@@ -118,15 +119,15 @@ def accept(
     if not again:
         status.set_stage(data, tiers.next_stage(tier, data["stage"]))
     before = (Path(folder) / status.FILE).read_bytes()
-    head = _head(root)
+    before_head = head(root)
     verb = "accept the changed" if changed else "accept the"
     message = f"docs({artifact}): {verb} {artifact}\n\nAccepted: {artifact}\n"
     try:
         status.save(folder, data)
-        _commit(root, folder, [path.name, status.FILE], message, data["issue"])
+        commit(root, folder, [path.name, status.FILE], message, data["issue"])
     except BaseException:
         # Else the gate would be open with no acceptance commit, and accepting again refused.
-        if _head(root) not in ("", head):  # interrupted after the commit was made
+        if head(root) not in ("", before_head):  # interrupted after the commit was made
             raise
         (Path(folder) / status.FILE).write_bytes(before)
         names = [str(Path(folder) / name) for name in (path.name, status.FILE)]

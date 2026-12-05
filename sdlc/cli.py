@@ -234,8 +234,9 @@ def _push_lines(root: Path) -> list[str]:
         # Not a push: `pre-commit run --hook-stage pre-push` names no branches. CI checks a PR's
         # commits with `sdlc commit-check --range` instead.
         return []
-    sha = os.environ.get("PRE_COMMIT_TO_REF") or commits._git(
-        root, "rev-parse", "-q", "--verify", f"{local}^{{commit}}"
+    sha = (
+        os.environ.get("PRE_COMMIT_TO_REF")
+        or build.git(root, "rev-parse", "-q", "--verify", f"{local}^{{commit}}").stdout.strip()
     )
     if not sha:
         raise UsageError(f"the pushed ref `{local}` doesn't resolve to a commit, so the push can't be checked")
@@ -496,25 +497,25 @@ def cmd_ship(args: argparse.Namespace) -> int:
     names = ["summary.md", status.FILE]
     message = "docs: summary of the work\n" if has_summary else "docs: ship the tier-0 work\n"
     before = (folder / status.FILE).read_bytes()
-    head = accept._head(root)
+    head = accept.head(root)
     status.set_stage(data, "done")
     try:
         status.save(folder, data)
-        accept._commit(root, folder, names, message, data["issue"])
+        accept.commit(root, folder, names, message, data["issue"])
     except BaseException:
         # Else the ticket would be done with nothing committed or pushed, and shipping again refused.
         # HEAD moving doesn't show by itself that the commit was made: a hook or another session may have moved it.
-        left = build._git(root, "status", "--porcelain", "--", str(folder / status.FILE))
-        moved = accept._head(root) not in ("", head)
+        left = build.git(root, "status", "--porcelain", "--", str(folder / status.FILE))
+        moved = accept.head(root) not in ("", head)
         if moved and left.returncode == 0 and not left.stdout:  # interrupted after the commit was made
             raise
         (folder / status.FILE).write_bytes(before)
-        build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
+        build.git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
         raise
     branch = lookup.current_branch(root)
     if not args.no_push:
-        made = accept._head(root)  # before the push: a hook or another session may move HEAD during it
-        pushed = build._git(root, "push", "-q", "-u", "origin", f"refs/heads/{branch}")
+        made = accept.head(root)  # before the push: a hook or another session may move HEAD during it
+        pushed = build.git(root, "push", "-q", "-u", "origin", f"refs/heads/{branch}")
         if pushed.returncode != 0:
             # A pre-push hook's report is on stdout, and git's own error on stderr.
             failure = "\n".join(text for text in (pushed.stdout.strip(), pushed.stderr.strip()) if text)
@@ -541,11 +542,11 @@ def cmd_ship(args: argparse.Namespace) -> int:
 
 def _landed(root: Path, branch: str, made: str) -> bool | None:
     """Whether the remote's branch holds the commit. None when that can't be told."""
-    url = build._git(root, "remote", "get-url", "--push", "origin")
+    url = build.git(root, "remote", "get-url", "--push", "origin")
     if url.returncode != 0:
         return None
     ref = f"refs/heads/{branch}"
-    listed = build._git(root, "ls-remote", url.stdout.strip(), ref)
+    listed = build.git(root, "ls-remote", url.stdout.strip(), ref)
     if listed.returncode != 0:
         return None
     # A pattern also matches refs that end with it, so take the exact one.
@@ -555,10 +556,10 @@ def _landed(root: Path, branch: str, made: str) -> bool | None:
     if tips[0] == made:
         return True
     # The tip that was listed, not FETCH_HEAD, which another fetch may rewrite.
-    ancestor = build._git(root, "merge-base", "--is-ancestor", made, tips[0]).returncode
+    ancestor = build.git(root, "merge-base", "--is-ancestor", made, tips[0]).returncode
     if ancestor not in (0, 1):  # the tip isn't here yet
-        build._git(root, "fetch", "-q", "--no-tags", "--no-recurse-submodules", url.stdout.strip(), ref)
-        ancestor = build._git(root, "merge-base", "--is-ancestor", made, tips[0]).returncode
+        build.git(root, "fetch", "-q", "--no-tags", "--no-recurse-submodules", url.stdout.strip(), ref)
+        ancestor = build.git(root, "merge-base", "--is-ancestor", made, tips[0]).returncode
     return {0: True, 1: False}.get(ancestor)
 
 
@@ -578,19 +579,19 @@ def _settle_failed_push(
     undone = False
     if lookup.current_branch(root) != branch:
         why = f"the checkout is no longer on {branch}"
-    elif accept._head(root) == head:  # a hook or another session has removed it already
+    elif accept.head(root) == head:  # a hook or another session has removed it already
         path.write_bytes(before)
         undone = True
-    elif build._git(root, "rev-list", "--parents", "-n", "1", made).stdout.split()[1:] != [head]:
+    elif build.git(root, "rev-list", "--parents", "-n", "1", made).stdout.split()[1:] != [head]:
         why = "HEAD isn't that commit on top of the one before it"
     else:
         done = path.read_bytes()
         try:
             path.write_bytes(before)  # first, so the ticket is never left at `done` without its commit
-            moved = build._git(root, "update-ref", f"refs/heads/{branch}", head, made)
+            moved = build.git(root, "update-ref", f"refs/heads/{branch}", head, made)
             undone, why = moved.returncode == 0, moved.stderr.strip()
         finally:
-            if not undone and accept._head(root) != head:
+            if not undone and accept.head(root) != head:
                 path.write_bytes(done)
     if not undone:
         raise UsageError(
@@ -598,7 +599,7 @@ def _settle_failed_push(
             f"`done` and the PR wasn't touched. Run `git push -u origin refs/heads/{branch}`, then set the PR's "
             "description and mark it ready."
         )
-    build._git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
+    build.git(root, "reset", "-q", "--", *(str(folder / name) for name in names))
     unsure = (
         ""
         if landed is False
@@ -649,7 +650,7 @@ def cmd_review(args: argparse.Namespace) -> int:
     else:
         data["reviewed_patch"] = patch
         status.save(folder, data)
-        accept._commit(root, folder, [status.FILE], "docs: record the code review\n", data["issue"])
+        accept.commit(root, folder, [status.FILE], "docs: record the code review\n", data["issue"])
     print(f"reviewed: {patch}")
     print(f"base: {ref}")
     return 0

@@ -475,13 +475,13 @@ def test_an_interrupt_after_the_commit_keeps_the_acceptance(feature: Path, monke
     from sdlc import accept
 
     repo = ready(feature)
-    commit = accept._commit
+    commit = accept.commit
 
     def interrupted(*args):
         commit(*args)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(accept, "_commit", interrupted)
+    monkeypatch.setattr(accept, "commit", interrupted)
     with pytest.raises(KeyboardInterrupt):
         accept.accept(repo, feature, "design", date="2026-11-23")
     assert status.load(feature)["stage"] == "build"
