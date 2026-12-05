@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 MANIFEST = ".claude-plugin/plugin.json"
-VERSION = re.compile(r"\d+\.\d+\.\d+")
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")  # ASCII only: \d takes any Unicode digit
 
 
 class Failed(Exception):
@@ -23,6 +23,12 @@ class Failed(Exception):
 
 def _git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], capture_output=True, text=True)
+
+
+def _commit(name: str) -> str | None:
+    """The full sha of the commit `name` names in the checkout, or None when there is none."""
+    resolved = _git("rev-parse", "--verify", "--quiet", f"{name}^{{commit}}")
+    return resolved.stdout.strip() if name and resolved.returncode == 0 else None
 
 
 def _version(commit: str) -> str:
@@ -52,10 +58,20 @@ def _released_version(after: str) -> str:
 def _previous_version(before: str) -> str | None:
     """The version at `before`, or None when it is unknown: all zeros, a commit not in the checkout (a force
     push), or no readable plugin.json with a version. Unknown counts as changed."""
+    commit = _commit(before)
+    if commit is None:
+        return None
     try:
-        return _version(before)
+        return _version(commit)
     except ValueError:
         return None
+
+
+def _names_version(commit: str, version: str) -> bool:
+    try:
+        return _version(commit) == version
+    except ValueError:
+        return False
 
 
 def _remote_tag(remote: str, tag: str) -> str | None:
@@ -71,6 +87,10 @@ def _remote_tag(remote: str, tag: str) -> str | None:
 
 def release_tag(before: str, after: str, remote: str) -> str:
     """Tag `after` when the version changed, and return the line to print. Raises Failed otherwise."""
+    commit = _commit(after)
+    if commit is None:
+        raise Failed(f"{after or '--after'} isn't a commit in this checkout")
+    after = commit
     version = _released_version(after)
     if _previous_version(before) == version:
         return f"version {version} unchanged; nothing to tag"
@@ -80,7 +100,12 @@ def release_tag(before: str, after: str, remote: str) -> str:
         return f"{tag} is already at {after}; nothing to do"
     if tagged is not None:
         if _git("merge-base", "--is-ancestor", tagged, after).returncode == 0:
-            return f"{tag} is already at {tagged}, an ancestor of {after}; nothing to do"
+            if _names_version(tagged, version):
+                return f"{tag} is already at {tagged}, an ancestor of {after}; nothing to do"
+            raise Failed(
+                f"{tag} is at {tagged}, an ancestor of {after}, but plugin.json there isn't {version}; "
+                "a tag is never moved"
+            )
         raise Failed(f"{tag} already exists at {tagged}, not {after}; a tag is never moved")
     pushed = _git("push", remote, f"{after}:refs/tags/{tag}")
     if pushed.returncode != 0:

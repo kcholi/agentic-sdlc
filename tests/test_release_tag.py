@@ -241,3 +241,72 @@ def test_the_design_doc_names_the_release_workflow():
     assert "`release` workflow" in paragraph
     assert "never moved" in paragraph
     assert "git tag v<version> <merge commit> && git push origin v<version>" in paragraph
+
+
+# Code review fixes.
+
+
+def test_a_tag_at_an_ancestor_with_another_version_is_never_moved(repo, origin):
+    first = commit_manifest(repo, version("0.7.0"))
+    after = commit_manifest(repo, version("0.8.0"))
+    git(repo, "push", "-q", "origin", f"{first}:refs/tags/v0.8.0")  # tagged by hand at the wrong commit
+
+    result = run(repo, first, after)
+
+    assert result.returncode == 1
+    assert f"v0.8.0 is at {first}, an ancestor of {after}, but plugin.json there isn't 0.8.0" in result.stderr
+    assert remote_tags(origin) == {"v0.8.0": first}
+
+
+@pytest.mark.parametrize("where", ["ancestor", "off-main"])
+def test_an_unknown_before_still_respects_existing_tags(repo, origin, where):
+    start = git(repo, "rev-parse", "HEAD")
+    released = commit_manifest(repo, version("0.8.0"))
+    after = commit_manifest(repo, version("0.8.0", description="later"))
+    if where == "off-main":
+        git(repo, "switch", "-q", "-c", "side", start)
+        released = commit_manifest(repo, version("0.8.0"), "chore: a reused version off main")
+        git(repo, "switch", "-q", "main")
+    git(repo, "push", "-q", "origin", f"{released}:refs/tags/v0.8.0")
+
+    result = run(repo, ZEROS, after)
+
+    assert remote_tags(origin) == {"v0.8.0": released}
+    if where == "ancestor":
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == f"v0.8.0 is already at {released}, an ancestor of {after}; nothing to do"
+    else:
+        assert result.returncode == 1
+        assert "a tag is never moved" in result.stderr
+
+
+def test_a_non_ascii_version_fails(repo, origin):
+    before = commit_manifest(repo, version("0.7.0"))
+    after = commit_manifest(repo, version("０.８.０"))  # full-width digits
+
+    result = run(repo, before, after)
+
+    assert result.returncode == 1
+    assert "is not N.N.N" in result.stderr
+    assert remote_tags(origin) == {}
+
+
+def test_short_and_empty_commits_are_resolved(repo, origin):
+    commit_manifest(repo, version("0.7.0"))
+    after = commit_manifest(repo, version("0.8.0"))
+
+    result = run(repo, "", after[:10])  # an empty before is unknown; a short after is resolved to the full sha
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == f"tagged v0.8.0 at {after}"
+    assert remote_tags(origin) == {"v0.8.0": after}
+
+
+def test_an_after_that_isnt_a_commit_fails(repo, origin):
+    commit_manifest(repo, version("0.7.0"))
+
+    result = run(repo, ZEROS, "deadbeef" * 5)
+
+    assert result.returncode == 1
+    assert f"{'deadbeef' * 5} isn't a commit in this checkout" in result.stderr
+    assert remote_tags(origin) == {}
