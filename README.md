@@ -29,6 +29,8 @@ Before `/sdlc:init`, have these installed:
 
 ### Update
 
+Before you update, read [CHANGELOG.md](CHANGELOG.md) from the version you have to the new one: each release's upgrade note says what a project must do.
+
 Update the plugin, then run `sdlc hooks install` again in each project that uses it. That moves the `rev` in the project's `.pre-commit-config.yaml` to the new version.
 
 ```sh

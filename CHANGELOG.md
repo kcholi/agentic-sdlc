@@ -1,0 +1,60 @@
+# Changelog
+
+What changed in each release of the `sdlc` plugin, and what a project must do to upgrade to it. Newest first. A release is the tag `v<version>`; its date is the tag's.
+
+Upgrading across several releases: read every section between the version you have and the one you are moving to, and follow each upgrade note, oldest first.
+
+## 0.9.0
+
+### Changed
+
+- `sdlc ship` folds the ticket's bookkeeping commits (triage, acceptances, the review's record, the summary) into one last commit, `docs: record the ticket's documents`, and force-pushes the branch with a lease. The code commits are kept as they were (#90).
+- `sdlc ship` refuses a branch with a merge commit, and a remote branch with commits the local one lacks (#90).
+- A new settings key, `ship_tidy`: `false` turns the fold off (#90).
+
+### Upgrade
+
+- Run `sdlc hooks install` in each project, to move the hook `rev` to `v0.9.0`.
+- A ticket's branch is now rewritten at ship. Rebase a branch onto the main branch instead of merging it in, or ship refuses it. Anyone else working on the same branch should fetch and reset to it after ship, not pull.
+- To keep the old behaviour, set `ship_tidy: false`. It is a new key, so either every reader (the plugin, the hook `rev` and the CI ticket check) is at 0.9.0 first, or the settings also say `sdlc_version: 0.9.0`. That second route needs every reader at 0.8.0 or newer; an older reader then skips the key with a warning.
+
+## 0.8.0
+
+### Changed
+
+- A settings file can name the sdlc version it was written for, as `sdlc_version`. An sdlc older than that leaves out the keys it doesn't know and names them, on stderr and at session start. A reader at that version or newer still refuses an unknown key (#86).
+- The CI ticket-check template no longer falls back to the `SDLC_PLUGIN_TOKEN` secret to check out the plugin (#84).
+
+### Upgrade
+
+- Run `sdlc hooks install` in each project, to move the hook `rev` to `v0.8.0`.
+- Before setting `sdlc_version`, move every reader to 0.8.0: the plugin, the hook `rev` (`sdlc hooks install`), and the CI ticket check (replace it with `sdlc ci-workflow`'s output). sdlc 0.7.0 and older refuse the key itself.
+- If your CI ticket check points at a private copy of the plugin, add the token to the workflow's checkout step yourself.
+
+## 0.7.0
+
+### Changed
+
+- A new settings key, `architecture`, names a document that records the project's components and the rules for which may call which. At tier 2 the design's reviewer checks the design against it (#80).
+- `sdlc accept` and the PR check read Markdown prose as GitHub renders it, so a marker or keyword in code, a comment or raw HTML is no longer taken for text (#67).
+- The plugin declares the MIT license.
+
+### Upgrade
+
+- Run `sdlc hooks install` in each project, to move the hook `rev` to `v0.7.0`.
+- Before setting `architecture`, move the hooks with `sdlc hooks install`, and replace an existing CI ticket check with `sdlc ci-workflow`'s output: an older sdlc refuses the key, and refreshing the hooks doesn't change the CI workflow.
+
+## 0.6.0
+
+### Changed
+
+- `/sdlc:init` offers a CI ticket check, which `sdlc ci-workflow` prints: a PR must come from a ticket's branch, name its issue and close it. Its questions 6 and 7 are renumbered: 6 is the CI check, 7 the exempt branches (#14).
+- `/sdlc:triage --file-only` files an issue without starting it, after searching the open issues for one that covers the idea (#42).
+- `sdlc issue create` needs `--title`, and checks its usage before reading the repo or the tracker. The triage skill searches the open issues with plain words (#42).
+
+### Upgrade
+
+- Run `sdlc hooks install` in each project, to move the hook `rev` to `v0.6.0`.
+- To add the CI ticket check to a project set up earlier, write `sdlc ci-workflow`'s output to `.github/workflows/`.
+- A script that answers `/sdlc:init`'s questions by number must follow the new numbering.
+- A script that calls `sdlc issue create` must pass `--title`.
