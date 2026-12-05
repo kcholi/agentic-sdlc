@@ -25,57 +25,69 @@ MODULES = {path.stem for path in (ROOT / PACKAGE).glob("*.py")}
 
 
 def _private(name: str) -> bool:
-    return name.startswith("_") and not name.startswith("__")
+    """A name that starts with `_`, other than a dunder such as `__version__`."""
+    return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
+
+
+INIT = "__init__"  # the package itself, `sdlc/__init__.py`
 
 
 def borrowed_private_names(source: str, own: str, modules: set[str]) -> list[tuple[int, str]]:
-    """Each place where a module of the package names another package module's private attribute."""
+    """Each place where a module of the package names another package module's private attribute.
+
+    Names are bound per file, not per scope, and an imported name that shares a package module's
+    name is taken for that module: a local, or a function such as `accept.accept`, may be reported
+    in error. Rename it, or import its module instead.
+    """
     tree = ast.parse(source)
-    aliases: dict[str, str] = {}  # a local name bound to a package module
-    package_names: set[str] = set()  # local names bound to the package itself
+    aliases: dict[str, str] = {}  # a local name bound to a package module, or to the package (INIT)
     found: list[tuple[int, str]] = []
+
+    def report(line: int, module: str, name: str) -> None:
+        if module != own:
+            found.append((line, f"{PACKAGE if module == INIT else module}.{name}"))
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 parts = alias.name.split(".")
                 if parts[0] != PACKAGE:
                     continue
-                if alias.asname and len(parts) == 2 and parts[1] in modules:
-                    aliases[alias.asname] = parts[1]
-                elif not alias.asname:
-                    package_names.add(PACKAGE)
+                if alias.asname:
+                    if len(parts) == 1:
+                        aliases[alias.asname] = INIT
+                    elif len(parts) == 2 and parts[1] in modules:
+                        aliases[alias.asname] = parts[1]
+                else:
+                    aliases[PACKAGE] = INIT
         elif isinstance(node, ast.ImportFrom):
-            if node.level == 1 or (node.level == 0 and node.module == PACKAGE):
-                source_module = node.module if node.level == 1 else None
+            if node.level == 1:
+                source_module = node.module or INIT
+            elif node.level == 0 and node.module == PACKAGE:
+                source_module = INIT
             elif node.level == 0 and node.module and node.module.startswith(f"{PACKAGE}."):
                 source_module = node.module.split(".", 1)[1]
             else:
                 continue
-            if source_module is None:  # `from sdlc import x` or `from . import x`
-                for alias in node.names:
-                    if alias.name in modules:
-                        aliases[alias.asname or alias.name] = alias.name
-            elif source_module in modules and source_module != own:
-                for alias in node.names:
-                    if _private(alias.name):
-                        found.append((node.lineno, f"{source_module}.{alias.name}"))
+            for alias in node.names:
+                if _private(alias.name) and (source_module in modules or source_module == INIT):
+                    report(alias.lineno, source_module, alias.name)
+                elif alias.name in modules:  # `from sdlc import accept`, `from sdlc.accept import commits`
+                    aliases[alias.asname or alias.name] = alias.name
+
+    def resolve(node: ast.expr) -> str | None:
+        """The package module an expression names, if it names one."""
+        if isinstance(node, ast.Name):
+            return aliases.get(node.id)
+        if isinstance(node, ast.Attribute) and node.attr in modules and resolve(node.value) is not None:
+            return node.attr
+        return None
+
     for node in ast.walk(tree):
-        if not (isinstance(node, ast.Attribute) and _private(node.attr)):
-            continue
-        value = node.value
-        if isinstance(value, ast.Name) and value.id in aliases:
-            module = aliases[value.id]
-        elif (
-            isinstance(value, ast.Attribute)
-            and isinstance(value.value, ast.Name)
-            and value.value.id in package_names
-            and value.attr in modules
-        ):
-            module = value.attr
-        else:
-            continue
-        if module != own:
-            found.append((node.lineno, f"{module}.{node.attr}"))
+        if isinstance(node, ast.Attribute) and _private(node.attr):
+            module = resolve(node.value)
+            if module is not None:
+                report(node.lineno, module, node.attr)
     return sorted(found)
 
 
@@ -104,10 +116,18 @@ def test_no_module_names_another_modules_private_names():
         ("from sdlc.accept import _git\n", "accept", []),
         ("import sdlc\nfrom sdlc import accept\nsdlc.__version__\naccept.__doc__\n", "cli", []),
         ("import subprocess\nsubprocess._args\n", "cli", []),
+        ("from sdlc import accept\naccept.commits._git(r)\n", "cli", ["commits._git"]),
+        ("from sdlc.accept import commits\ncommits._git(r)\n", "cli", ["commits._git"]),
+        ("import sdlc as s\ns.accept._head(r)\n", "cli", ["accept._head"]),
+        ("from sdlc import build\nbuild.__run(r)\n", "cli", ["build.__run"]),
+        ("from sdlc import _ROOT\n", "cli", ["sdlc._ROOT"]),
+        ("import sdlc\nsdlc._ROOT\n", "cli", ["sdlc._ROOT"]),
+        ("import sdlc\nsdlc._ROOT\n", "__init__", []),
+        ("from sdlc import _util\n", "cli", ["sdlc._util"]),
     ],
 )
 def test_the_private_name_check_finds_each_form(source, own, expected):
-    found = borrowed_private_names(source, own, {"accept", "build", "cli"})
+    found = borrowed_private_names(source, own, {"__init__", "accept", "build", "cli", "commits"})
     assert [name for _, name in found] == expected
 
 
