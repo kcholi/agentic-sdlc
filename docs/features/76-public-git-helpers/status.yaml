@@ -1,0 +1,12 @@
+issue: "76"
+slug: public-git-helpers
+tier: 2
+tier_reasons: ["blast 1: cli.py's calls into accept, build and commits stay inside the sdlc package", "newness 1: a refactor plus a test that enforces an agreed convention; no behaviour changes", "reversibility 1: a revert undoes it", "rule: sdlc/commits.py is a protected path: at least T2"]
+scores: [1, 1, 1]
+autopilot: true
+stage: design
+accepted: {}
+build: {}
+bypasses: []
+reviewed_patch: null
+brief_url: null
