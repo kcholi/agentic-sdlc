@@ -33,10 +33,14 @@ Before you update, read [CHANGELOG.md](CHANGELOG.md) from the version you have t
 
 Update the plugin, then run `sdlc hooks install` again in each project that uses it. That moves the `rev` in the project's `.pre-commit-config.yaml` to the new version.
 
-If the project has the CI ticket check, `.github/workflows/sdlc-ticket.yml`, delete it and run `sdlc ci-workflow` again, which pins the new version.
-
 ```sh
 claude plugin update sdlc@agentic-sdlc
+```
+
+If the project has the CI ticket check, rewrite it too, since it pins the plugin's version, and add back any change made to it by hand, such as a private plugin repo's token:
+
+```sh
+sdlc ci-workflow > .github/workflows/sdlc-ticket.yml
 ```
 
 ## How it works
