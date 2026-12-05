@@ -79,14 +79,22 @@ Fix the cause and run it again.
 
 In autopilot, a check that still fails after three attempts, and uncommitted changes outside the ticket's folder that this session didn't make, are stops: ask the author. So is an automatically accepted design whose scores now call for the author.
 
-When it passes, it commits the summary, pushes, sets the PR's description, marks the PR ready and sets the ticket to done. If GitHub can't be reached it says so: the commit is made, and the PR can be marked ready by hand.
+When it passes, it commits the summary, folds the branch, pushes, sets the PR's description, marks the PR ready and sets the ticket to done.
+
+**The fold** (on unless `.claude/sdlc.yaml` has `ship_tidy: false`). Ship rebuilds the branch: each commit that changes something outside the ticket's folder is kept, with its message, author and date, and without its changes to the folder. The commits that change only the folder (triage, the acceptances, the review's record, the summary) are dropped, and one last commit, `docs: record the ticket's documents`, holds the folder as it now is. The code is unchanged, so the review's record still holds. It prints `tidied:` with the counts and the old tip, which stays in the reflog. Then it pushes with `--force-with-lease`. Before it writes anything, it refuses:
+
+- a branch with a merge commit: rebase it onto the main branch first;
+- a remote branch with commits this one lacks, which the forced push would overwrite: merge or rebase them first, then review what changed;
+- a remote it can't read.
+
+Without a base branch it skips the fold and says so. It skips it too when a hook has put another commit on top of ship's own, and when a commit on the branch, such as one made on GitHub, would fail the pre-push hook's message check once rebuilt. If the remote already holds a folded ship of the ticket, an earlier push landed: ship says to reset to it, not to merge it. With `--no-push`, it folds and prints the push to run, which is forced with a lease: a plain push of a folded branch is rejected. If the fold itself fails, ship undoes its commit, the ticket is back at `review` with `summary.md` kept, and nothing is pushed. If GitHub can't be reached it says so: the commit is made, and the PR can be marked ready by hand.
 
 **If the push fails,** it exits non-zero and doesn't touch the PR. It removes its own commit, so the ticket is back at `review`, with `summary.md` kept. Fix the cause and run it again. If the fix changes the diff, it needs section 1a's review first, then `sdlc review` again. If git reports a failure but the remote has the commit, ship says so and goes on.
 
 Two cases are finished by hand, so tell the author the steps:
 
-- it says the commit couldn't be undone, because another commit is on top of it or the checkout is now on another branch. Push the ticket's branch, by its name, set the PR's description and mark it ready;
-- an earlier push had landed but that couldn't be checked, so the next one is rejected as a non-fast-forward and the remote's branch already holds ship's commit. Move `summary.md` aside, pull the remote's commit (the ticket is `done` there), set the PR's description and mark it ready.
+- it says the commit couldn't be undone, because another commit is on top of it or the checkout is now on another branch. Run the push it names, which after a fold is forced with a lease, set the PR's description and mark it ready;
+- an earlier push had landed but that couldn't be checked, so the next one is rejected and the remote's branch already holds ship's work. Move `summary.md` aside, then `git fetch origin` and `git reset --keep origin/<branch>` (the ticket is `done` there; don't pull, which would merge the unfolded history back in), set the PR's description and mark it ready.
 
 In autopilot, fix a failing pre-push check, within the three attempts above. Any other push failure, such as the network, authentication or a non-fast-forward, is a stop: ask the author.
 

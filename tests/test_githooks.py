@@ -90,8 +90,8 @@ def ours(rev: str) -> str:
 
 def test_rev_and_repo_come_from_the_plugin_manifest():
     manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
-    assert manifest["version"] == "0.8.0"
-    assert githooks.REV == "v0.8.0"
+    assert manifest["version"] == "0.9.0"
+    assert githooks.REV == "v0.9.0"
     assert githooks.HOOKS_REPO == manifest["repository"] == "https://github.com/kcholi/agentic-sdlc"
 
 

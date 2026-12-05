@@ -38,7 +38,7 @@ def _hook_tool(hook_tool):
 def settings(repo: Path) -> None:
     """The project's settings, committed on the current branch, so a ticket's branch doesn't hold them."""
     (repo / ".claude").mkdir(exist_ok=True)
-    (repo / ".claude" / "sdlc.yaml").write_text("")
+    (repo / ".claude" / "sdlc.yaml").write_text("ship_tidy: false\n")
     hook_config(repo)
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "chore: settings")

@@ -36,6 +36,12 @@ require_ticket: false
 # `release/1.2/rc`, `release/**` does.
 exempt_branches: []
 
+# At ship, fold the ticket's bookkeeping commits (triage, acceptances, the review record, the
+# summary) into one commit, keep the code commits, and push the branch with --force-with-lease.
+# On by default. To keep the history as it is, set it to false; that needs sdlc 0.9.0 or later
+# everywhere, or `sdlc_version: 0.9.0` below so that an older sdlc ignores it.
+# ship_tidy: true
+
 # A commit that touches one of these must be marked breaking (`feat!:` or `BREAKING CHANGE:`).
 breaking_paths: []
 

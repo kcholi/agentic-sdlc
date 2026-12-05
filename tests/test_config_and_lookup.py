@@ -197,6 +197,15 @@ def test_require_ticket_must_be_true_or_false(tmp_path: Path):
         config.load(tmp_path)
 
 
+def test_ship_tidy_defaults_to_true_and_must_be_bool(tmp_path: Path):
+    assert config.load(tmp_path)["ship_tidy"] is True
+    write_config(tmp_path, "ship_tidy: false\n")
+    assert config.load(tmp_path)["ship_tidy"] is False
+    write_config(tmp_path, "ship_tidy: maybe\n")
+    with pytest.raises(config.ConfigError, match="ship_tidy.*true or false"):
+        config.load(tmp_path)
+
+
 def test_an_exempt_entry_must_be_text(tmp_path: Path):
     write_config(tmp_path, "exempt_branches: [2024]\n")
     with pytest.raises(config.ConfigError, match="exempt_branches.*text"):
