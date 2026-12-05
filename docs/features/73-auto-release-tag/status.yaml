@@ -1,0 +1,13 @@
+issue: "73"
+slug: auto-release-tag
+tier: 2
+tier_reasons: ["blast 1: CI workflow only, but every project's hook install pins the tags it pushes", "newness 2: new behaviour in the release process; first workflow that writes to the repo", "reversibility 2: a revert removes the workflow, but a wrongly pushed tag needs cleanup and may already be pinned", "protected path: .github/workflows/** sets tier 2 at least"]
+scores: [1, 2, 2]
+autopilot: false
+stage: done
+accepted:
+  design: {hash: 4d6940e5889bc075, date: 2026-12-05}
+build: {batch: 2, phase: green, failed: []}
+bypasses: []
+reviewed_patch: 4f7c3ca47068839df509817c3673b1b6c778e230
+brief_url: null
