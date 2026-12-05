@@ -47,7 +47,7 @@ It prints one line per outcome, and exits:
 | Tag at an ancestor of `--after` | `v<version> is already at <sha>, an ancestor of <after>; nothing to do` | 0 |
 | Tag at an ancestor with another version | `v<version> is at <sha>, an ancestor of <after>, but plugin.json there isn't <version>; a tag is never moved` (stderr) | 1 |
 | Tag at a commit that isn't an ancestor | `v<version> already exists at <sha>, not <after>; a tag is never moved` (stderr) | 1 |
-| `--after` isn't a commit | `<after> isn't a commit in this checkout` (stderr) | 1 |
+| `--after` isn't a commit | `<after> isn't a commit in this checkout`, or `--after isn't ...` when it is empty (stderr) | 1 |
 | Push refused | `could not push v<version>:` plus git's message (stderr) | 1 |
 | Bad `plugin.json` at `--after` | `plugin.json at <after>: <missing / not JSON / no version / version "<v>" is not N.N.N>` (stderr) | 1 |
 | `ls-remote` fails | `could not read tags from <remote>:` plus git's message (stderr) | 1 |
@@ -101,13 +101,13 @@ How it fails: every error exits 1 with nothing pushed, so the run turns red on `
 - **R3.** When the version changed and the remote's `v<version>` already points at `--after` (lightweight, or annotated and peeled to `--after`), the script pushes nothing and exits 0.
 - **R4.** When the version changed and the remote's `v<version>` points at a commit that isn't an ancestor of `--after` (or isn't in the checkout), or at an ancestor whose `plugin.json` doesn't have that version, the script pushes nothing, leaves the tag where it is, names both commits on stderr and exits 1.
 - **R5.** When the remote refuses the push, the script exits 1 with git's message on stderr. The push is never forced.
-- **R6.** When `--before` is empty, all zeros, isn't a commit in the checkout, or has no `plugin.json` with a `version`, the version counts as changed, and R1, R3 or R4 applies.
+- **R6.** When `--before` is empty, all zeros, isn't a commit in the checkout, or has no `plugin.json` with a `version`, the version counts as changed, and R1, R3, R4 or R11 applies.
 - **R7.** When `plugin.json` at `--after` is missing, isn't JSON, has no `version`, or its version doesn't match `N.N.N` (for example `1.0.0-rc1` or `0.8`), the script pushes nothing, says which on stderr and exits 1.
 - **R8.** `.github/workflows/release.yml` runs only on a push to `main`, never on `pull_request`, with no `paths` filter and no `concurrency` group. It has `contents: write`, checks out with `fetch-depth: 0`, passes `github.event.before` and `github.sha` through `env:`, and runs `python3 scripts/release_tag.py --before "$BEFORE" --after "$AFTER"`.
 - **R9.** The "Releases" paragraph of `docs/design.md` names the `release` workflow as what pushes the tag, says a tag is never moved, and keeps the manual command as the fallback.
 - **R10.** When the version changed and the remote's tags can't be read (`git ls-remote` fails), the script pushes nothing, prints `could not read tags from <remote>:` with git's message on stderr and exits 1.
 - **R11.** When the version changed and the remote's `v<version>` points at an ancestor of `--after` whose `plugin.json` has that version, the script pushes nothing, prints `v<version> is already at <sha>, an ancestor of <after>; nothing to do` and exits 0. Example: `main` at 0.8.0 with `v0.8.0` tagged, then a revert of that bump makes `--before` 0.8.0 and `--after` 0.7.0, and `v0.7.0` sits at an older commit on `main`.
-- **R12.** `--after` is resolved to a full commit in the checkout first, so a short sha works. When it is empty or isn't a commit in the checkout, the script pushes nothing, prints `<after> isn't a commit in this checkout` on stderr and exits 1.
+- **R12.** `--after` is resolved to a full commit in the checkout first, so a short sha works. When it is empty or isn't a commit in the checkout, the script pushes nothing, prints `<after> isn't a commit in this checkout` (`--after isn't a commit in this checkout` when it is empty) on stderr and exits 1.
 
 ## Plan
 
@@ -126,7 +126,7 @@ How it fails: every error exits 1 with nothing pushed, so the run turns red on `
   - `tests/test_release_tag.py::test_a_refused_push_fails` (R5, with a pre-receive hook in the bare remote that refuses tags)
   - `tests/test_release_tag.py::test_an_unknown_before_counts_as_changed` (R6: all zeros, a sha not in the repo, and a commit without `plugin.json`)
   - `tests/test_release_tag.py::test_a_bad_manifest_at_after_fails` (R7: missing, not JSON, no version, `1.0.0-rc1`, `0.8`)
-  - Added by the code review: `test_a_tag_at_an_ancestor_with_another_version_is_never_moved` (R4), `test_an_unknown_before_still_respects_existing_tags` (R6 with R4 and R11), `test_a_non_ascii_version_fails` (R7), `test_short_and_empty_commits_are_resolved` (R6, R12) and `test_an_after_that_isnt_a_commit_fails` (R12), all in `tests/test_release_tag.py`.
+  - Added by the code review: `test_a_tag_at_an_ancestor_with_another_version_is_never_moved` (R4), `test_an_unknown_before_still_respects_existing_tags` (R6 with R4 and R11), `test_a_non_ascii_version_fails` (R7), `test_short_and_empty_commits_are_resolved` (R6, R12), `test_an_after_that_isnt_a_commit_fails` (R12) and `test_an_empty_after_fails` (R12), all in `tests/test_release_tag.py`.
 
 ### Batch 2: the workflow and the docs
 
