@@ -20,13 +20,14 @@ class BuildError(RuntimeError):
     """A build step was refused, or failed."""
 
 
-def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """Run git in root. It never raises for a git error; output that isn't UTF-8 is replaced."""
     # Hooks and servers may print bytes that aren't UTF-8.
     return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, errors="replace", check=False)
 
 
 def _out(root: Path, *args: str) -> str:
-    return _git(root, *args).stdout.strip()
+    return git(root, *args).stdout.strip()
 
 
 def _shell(command: str, root: Path) -> tuple[int, str]:
@@ -64,7 +65,7 @@ def run_checks(root: Path) -> list[str]:
     # --all-files lists tracked files only: mark the untracked files intent-to-add for the run, so hooks
     # that take names see a batch's new files, and take the marks off again after it. The paths go to git
     # on stdin, so a large set can't overflow the argument list.
-    untracked = _git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout
+    untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard").stdout
     if untracked:
         _pathspec(root, untracked, "add", "--intent-to-add")
     try:
@@ -107,8 +108,8 @@ def red(root: Path, folder: Path, batch: int, tests: list[str], paths: list[str]
     status.save(folder, data)
     targets = [*paths, str(Path(folder) / status.FILE)]
     message = commits.add_refs(f"test: red tests for batch {batch}\n\nWorking: red\n", data["issue"])
-    added = _git(root, "add", "--", *targets)
-    made = added if added.returncode else _git(root, "commit", "-q", "-m", message, "--", *targets)
+    added = git(root, "add", "--", *targets)
+    made = added if added.returncode else git(root, "commit", "-q", "-m", message, "--", *targets)
     if made.returncode != 0:
         raise BuildError(f"the red commit failed: {made.stderr.strip()}")
 
@@ -182,11 +183,11 @@ def tidy(root: Path, message: str, ticket: str | None, cfg: dict[str, Any]) -> i
     full = check_message(root, message, ticket, cfg, count)
     old = _out(root, "rev-parse", "HEAD")
     if count:
-        _git(root, "reset", "-q", "--soft", f"HEAD~{count}")
-    _git(root, "add", "-A")
-    made = _git(root, "commit", "-q", "-m", full)
+        git(root, "reset", "-q", "--soft", f"HEAD~{count}")
+    git(root, "add", "-A")
+    made = git(root, "commit", "-q", "-m", full)
     if made.returncode != 0:
-        _git(root, "reset", "-q", old)
+        git(root, "reset", "-q", old)
         detail = made.stderr.strip() or made.stdout.strip()
         raise BuildError(f"the commit failed, so the tidy was undone:\n{detail}")
     return count

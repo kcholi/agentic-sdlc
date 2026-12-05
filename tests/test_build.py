@@ -554,7 +554,7 @@ def interrupted_ship(feature: Path, gh, monkeypatch):
     def run(committed: bool) -> Path:
         repo = at_review(feature)
         (feature / "summary.md").write_text("# Summary\n")
-        commit = accept._commit
+        commit = accept.commit
 
         def interrupt(*args):
             if committed:
@@ -563,7 +563,7 @@ def interrupted_ship(feature: Path, gh, monkeypatch):
                 git(repo, "add", "--", str(feature))
             raise KeyboardInterrupt
 
-        monkeypatch.setattr(accept, "_commit", interrupt)
+        monkeypatch.setattr(accept, "commit", interrupt)
         monkeypatch.chdir(repo)
         with pytest.raises(KeyboardInterrupt):
             cli.main(["ship", "--no-push"])
@@ -875,7 +875,7 @@ def test_ship_interrupted_in_its_undo_agrees_with_head(feature: Path, gh, tmp_pa
     (feature / "summary.md").write_text("# Summary\n")
     head = git(repo, "rev-parse", "HEAD")
     hook_script(remote / "hooks" / "pre-receive", "exit 1\n")
-    run = build._git
+    run = build.git
 
     def interrupt(root, *args):
         if args[0] != "update-ref":
@@ -884,7 +884,7 @@ def test_ship_interrupted_in_its_undo_agrees_with_head(feature: Path, gh, tmp_pa
             run(root, *args)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(build, "_git", interrupt)
+    monkeypatch.setattr(build, "git", interrupt)
     monkeypatch.chdir(repo)
     with pytest.raises(KeyboardInterrupt):
         cli.main(["ship"])
