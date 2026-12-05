@@ -38,7 +38,8 @@ LISTS = (
 NESTED = ("worktrees", "mutation")
 # Removed in #50: the checks run from .pre-commit-config.yaml. Kept only for `sdlc hooks install` to move.
 LEGACY = "gates"
-VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+# Each number is bounded: Python refuses to read one of thousands of digits, with an error that isn't ours.
+VERSION = re.compile(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}")
 WAYS_OUT = (
     "If a newer sdlc added it, set `sdlc_version` to that version and an older sdlc will ignore the key, "
     "or update this one: `sdlc hooks install` moves the git hooks, `sdlc ci-workflow`'s output replaces "

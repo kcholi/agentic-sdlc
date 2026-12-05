@@ -406,7 +406,9 @@ def test_the_result_holds_the_version_and_the_ignored_keys(tmp_path: Path):
 
 
 # R8
-@pytest.mark.parametrize("value", ["0.9", "v0.9.0", "1", "[0, 9, 0]", "0.9.0.1", "0.9.x", "' 0.9.0'"])
+@pytest.mark.parametrize(
+    "value", ["0.9", "v0.9.0", "1", "[0, 9, 0]", "0.9.0.1", "0.9.x", "' 0.9.0'", "9" * 5000 + ".0.0"]
+)
 def test_a_malformed_sdlc_version_is_refused(tmp_path: Path, value: str):
     write_config(tmp_path, f"feature_dir: features\nsdlc_version: {value}\n")
     with pytest.raises(config.ConfigError, match="`sdlc_version` must be a version such as 0.9.0, not "):
@@ -416,8 +418,10 @@ def test_a_malformed_sdlc_version_is_refused(tmp_path: Path, value: str):
 # R12
 def test_the_template_has_the_sdlc_version_setting_with_a_comment():
     lines = (ROOT / "templates" / "sdlc.yaml").read_text().splitlines()
-    assert "sdlc_version:" in lines
-    at = lines.index("sdlc_version:")
+    # Commented out: sdlc 0.7.0 and older refuse the key even when it is empty.
+    assert not [line for line in lines if line.startswith("sdlc_version")]
+    assert "# sdlc_version: 0.8.0" in lines
+    at = lines.index("# sdlc_version: 0.8.0")
     start = at
     while start > 0 and lines[start - 1].startswith("#"):
         start -= 1
