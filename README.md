@@ -29,10 +29,18 @@ Before `/sdlc:init`, have these installed:
 
 ### Update
 
+Before you update, read [CHANGELOG.md](CHANGELOG.md) from the version you have to the new one: each release's upgrade note says what a project must do.
+
 Update the plugin, then run `sdlc hooks install` again in each project that uses it. That moves the `rev` in the project's `.pre-commit-config.yaml` to the new version.
 
 ```sh
 claude plugin update sdlc@agentic-sdlc
+```
+
+If the project has the CI ticket check, rewrite it too, since it pins the plugin's version. Run this from the project's root in a Claude Code session, where `sdlc` is on the path, then use `git diff` on the file to add back any change made to it by hand, such as a private plugin repo's token:
+
+```sh
+sdlc ci-workflow > .github/workflows/sdlc-ticket.yml
 ```
 
 ## How it works

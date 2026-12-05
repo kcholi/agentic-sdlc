@@ -12,3 +12,7 @@ This repo uses the `sdlc` plugin. Work starts from a GitHub issue, never from a 
 - **`status.yaml`** is written by the `sdlc` command. Don't edit it by hand.
 
 Settings are in `.claude/sdlc.yaml`.
+
+## Changelog
+
+A PR with a change a project sees, breaking or not, adds its line to `CHANGELOG.md` under `## Unreleased`: in `### Changed`, and in `### Upgrade` when the project must act. The PR that bumps `version` in `.claude-plugin/plugin.json` renames `## Unreleased` to `## <version>`. See **Changelog** in `docs/design.md`.
